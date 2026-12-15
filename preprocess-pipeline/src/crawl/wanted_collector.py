@@ -8,7 +8,18 @@ from playwright.sync_api import sync_playwright
 
 logger = logging.getLogger(__name__)
 
-LIST_URL = "https://www.wanted.co.kr/wdlist"
+# 원티드 직군 id: 개발 (목록 페이지 __NEXT_DATA__ 의 tags.category 에서 확인)
+DEVELOPER_CATEGORY_ID = 518
+# 정렬 키도 같은 데이터(filterData.job_sort)에서 확인한 값. 기본 정렬에 기대지 않고 명시한다
+LATEST_ORDER = "job.latest_order"
+# 경력 범위: 신입(0) ~ 3년. years 를 두 번 주면 범위로 적용된다
+# (실측: 필터 없음 100건 중 37건이 최소 경력 3년 초과, 적용 후 60건 중 0건)
+YEARS_FROM = 0
+YEARS_TO = 3
+LIST_URL = (
+    f"https://www.wanted.co.kr/wdlist/{DEVELOPER_CATEGORY_ID}"
+    f"?job_sort={LATEST_ORDER}&years={YEARS_FROM}&years={YEARS_TO}"
+)
 CARD_SELECTOR = 'a[href^="/wd/"]'
 
 # 정직한 식별자 — 브라우저로 위장하지 않는다
@@ -39,7 +50,11 @@ def is_block_response(url: str, status: int) -> bool:
     return status in BLOCK_STATUSES and is_wanted_host(url)
 
 
-def collect_wanted_list_html(max_scrolls: int, scroll_wait_ms: int = 2_000) -> str:
+def collect_wanted_list_html(
+    max_scrolls: int,
+    scroll_wait_ms: int = 2_000,
+    list_url: str = LIST_URL,
+) -> str:
     """
     원티드 목록 페이지를 헤드리스 브라우저로 렌더링해 HTML 을 반환한다.
 
@@ -64,7 +79,7 @@ def collect_wanted_list_html(max_scrolls: int, scroll_wait_ms: int = 2_000) -> s
             )
 
             response = page.goto(
-                LIST_URL, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS
+                list_url, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS
             )
             if response is None or response.status in BLOCK_STATUSES:
                 raise CollectBlockedError(
@@ -91,7 +106,8 @@ def collect_wanted_list_html(max_scrolls: int, scroll_wait_ms: int = 2_000) -> s
 
                 count = page.locator(CARD_SELECTOR).count()
                 logger.info(
-                    "[CRAWL_WANTED_SCROLL] index=%d, cards=%d", scroll_index + 1, count
+                    "[CRAWL_WANTED_SCROLL]",
+                    extra={"index": scroll_index + 1, "cards": count},
                 )
                 if count <= previous_count:
                     break

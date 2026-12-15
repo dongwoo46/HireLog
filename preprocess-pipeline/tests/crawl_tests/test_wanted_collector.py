@@ -4,7 +4,17 @@
 
 import unittest
 
-from crawl.wanted_collector import is_block_response, is_wanted_host
+from crawl.wanted_collector import LIST_URL, is_block_response, is_wanted_host
+
+
+class ListUrlTest(unittest.TestCase):
+
+    def test_개발_직군_최신순_신입에서_3년차로_고정되어_있다(self):
+        self.assertEqual(
+            LIST_URL,
+            "https://www.wanted.co.kr/wdlist/518"
+            "?job_sort=job.latest_order&years=0&years=3",
+        )
 
 
 class WantedHostTest(unittest.TestCase):
