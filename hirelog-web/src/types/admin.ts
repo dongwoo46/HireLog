@@ -27,6 +27,31 @@ export interface MemberSummaryView {
     status: MemberStatus;
 }
 
+export type AdminCrawlRunState =
+    | 'IDLE'
+    | 'RUNNING'
+    | 'SUCCEEDED'
+    | 'BLOCKED'
+    | 'CONFIG_ERROR'
+    | 'FAILED';
+
+export type AdminCrawlStartOutcome = 'STARTED' | 'ALREADY_RUNNING' | 'COOLDOWN';
+
+export interface AdminCrawlStartResult {
+    outcome: AdminCrawlStartOutcome;
+    state: AdminCrawlRunState;
+    retryAfterSeconds: number;
+}
+
+export interface AdminCrawlStatus {
+    state: AdminCrawlRunState;
+    exitCode: number | null;
+    /** epoch 밀리초. 한 번도 실행하지 않았으면 null */
+    startedAtMillis: number | null;
+    finishedAtMillis: number | null;
+    retryAfterSeconds: number;
+}
+
 export interface AdminPagedResult<T> {
     items: T[];
     totalElements: number;
