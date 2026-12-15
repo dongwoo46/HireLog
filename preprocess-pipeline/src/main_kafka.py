@@ -392,10 +392,14 @@ def main():
     # ==================================================
     # 프로세스 시작
     # ==================================================
+    # 워커 생존 감시 대상. 스케줄러는 여기에 넣지 않는다 (스케줄러는 종료 신호 전까지 안 죽어서
+    # 워커 3개가 모두 죽어도 메인이 감지하지 못하고 컨테이너가 재시작되지 않는다)
     processes = [ocr_process, text_url_process, embedding_process]
 
+    # 시작과 종료 대기만 하는 보조 프로세스
+    auxiliary_processes = []
     if _crawl_schedule_enabled():
-        processes.append(
+        auxiliary_processes.append(
             multiprocessing.Process(
                 target=_run_crawl_scheduler_process,
                 args=(shutdown_event,),
@@ -406,7 +410,7 @@ def main():
     else:
         logger.info("Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)")
 
-    for p in processes:
+    for p in processes + auxiliary_processes:
         p.start()
         logger.info("Worker process started", extra={"process_name": p.name, "child_pid": p.pid})
 
@@ -432,7 +436,7 @@ def main():
     # ==================================================
     logger.info("Waiting for worker processes to finish")
 
-    for p in processes:
+    for p in processes + auxiliary_processes:
         p.join(timeout=worker_config.shutdown_timeout_sec)
         if p.is_alive():
             logger.warning(

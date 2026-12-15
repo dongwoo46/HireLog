@@ -36,6 +36,46 @@ class MainExitCodeTest(unittest.TestCase):
             collect.assert_not_called()
             insert.assert_not_called()
 
+    def test_DB_오류가_나도_비밀번호를_로그에_남기지_않는다(self):
+        secret = "s3cr%zzet"
+        self.fetch_known.side_effect = ValueError(
+            f"invalid percent-encoded token: {secret}"
+        )
+        with _env(), self.assertLogs("crawl.main", level="ERROR") as logs:
+            self.assertEqual(main.run(), main.EXIT_FAILED)
+
+        output = "\n".join(logs.output) + "".join(
+            str(record.exc_info) for record in logs.records
+        )
+        self.assertNotIn(secret, output)
+        self.assertTrue(all(record.exc_info is None for record in logs.records))
+
+    def test_저장_오류가_나도_비밀번호를_로그에_남기지_않는다(self):
+        secret = "s3cr%zzet"
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html", return_value=_CARD
+        ), mock.patch.object(
+            main,
+            "insert_candidates",
+            side_effect=ValueError(f"bad dsn {secret}"),
+        ), self.assertLogs("crawl.main", level="ERROR") as logs:
+            self.assertEqual(main.run(), main.EXIT_FAILED)
+
+        output = "\n".join(logs.output) + "".join(
+            str(record.exc_info) for record in logs.records
+        )
+        self.assertNotIn(secret, output)
+
+    def test_이미_본_URL은_원티드_후보만_조회한다(self):
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html", return_value=_CARD
+        ), mock.patch.object(main, "insert_candidates"):
+            main.run()
+
+        self.fetch_known.assert_called_once_with(
+            "postgresql://u:p@localhost/db", "WANTED"
+        )
+
     def test_이미_본_URL을_수집기에_넘긴다(self):
         self.fetch_known.return_value = {"https://www.wanted.co.kr/wd/9"}
         with _env(), mock.patch.object(

@@ -20,14 +20,18 @@ ON CONFLICT (url) DO NOTHING
 
 # 이미 본 URL 판정용. 최신순 목록이라 최근 것만 있으면 충분하고, 조회량에 상한을 둔다
 _KNOWN_URLS_LIMIT = 5000
-_SELECT_KNOWN_SQL = "SELECT url FROM crawl_candidate ORDER BY id DESC LIMIT %s"
+_SELECT_KNOWN_SQL = (
+    "SELECT url FROM crawl_candidate WHERE platform = %s ORDER BY id DESC LIMIT %s"
+)
+# DB 가 응답하지 않을 때 스케줄러가 영원히 기다리지 않게 한다
+_CONNECT_TIMEOUT_SECONDS = 10
 
 
-def fetch_known_urls(dsn: str) -> Set[str]:
-    """최근에 저장한 후보 URL 집합. 수집 전에 DB 연결을 확인하는 효과도 있다."""
-    with psycopg.connect(dsn) as connection:
+def fetch_known_urls(dsn: str, platform: str) -> Set[str]:
+    """해당 플랫폼의 최근 후보 URL 집합. 수집 전에 DB 연결을 확인하는 효과도 있다."""
+    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
         with connection.cursor() as cursor:
-            cursor.execute(_SELECT_KNOWN_SQL, (_KNOWN_URLS_LIMIT,))
+            cursor.execute(_SELECT_KNOWN_SQL, (platform, _KNOWN_URLS_LIMIT))
             return {row[0] for row in cursor.fetchall()}
 
 
@@ -40,7 +44,7 @@ def insert_candidates(dsn: str, candidates: List[CrawlCandidate]) -> int:
     """
     inserted = 0
 
-    with psycopg.connect(dsn) as connection:
+    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
         with connection.cursor() as cursor:
             for candidate in candidates:
                 cursor.execute(

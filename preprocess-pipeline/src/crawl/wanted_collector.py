@@ -30,9 +30,16 @@ USER_AGENT = "HireLogBot/0.1 (personal job archive; twice daily)"
 
 # 차단 신호. 받으면 우회 없이 즉시 중단한다
 BLOCK_STATUSES = (403, 429)
+# 이미지·CSS 같은 부수 리소스의 403 은 차단이 아니다(없는 로고 하나가 매 회차 오경보를 만든다)
+BLOCK_RESOURCE_TYPES = frozenset({"document", "xhr", "fetch"})
 
 NAVIGATION_TIMEOUT_MS = 30_000
 FIRST_CARD_TIMEOUT_MS = 15_000
+# Playwright 호출 하나가 멈춰 스케줄러 전체가 영원히 기다리는 일을 막는다
+DEFAULT_ACTION_TIMEOUT_MS = 30_000
+
+# 스크롤 뒤 카드가 안 늘어도 일시 지연일 수 있어 이 횟수만큼 더 기다려 본다
+NO_GROWTH_RETRIES = 2
 
 
 class CollectBlockedError(Exception):
@@ -49,8 +56,12 @@ def is_wanted_host(url: str) -> bool:
     return hostname == "wanted.co.kr" or hostname.endswith(".wanted.co.kr")
 
 
-def is_block_response(url: str, status: int) -> bool:
-    return status in BLOCK_STATUSES and is_wanted_host(url)
+def is_block_response(url: str, status: int, resource_type: str) -> bool:
+    return (
+        status in BLOCK_STATUSES
+        and resource_type in BLOCK_RESOURCE_TYPES
+        and is_wanted_host(url)
+    )
 
 
 def collect_wanted_list_html(
@@ -65,10 +76,10 @@ def collect_wanted_list_html(
     정책:
     - 페이지가 스스로 불러오는 요청만 발생한다 (/api/ 직접 호출 없음)
     - 목록 URL 1개만 연다
-    - 403/429 는 페이지 이동뿐 아니라 하위 요청 응답에서도 감지해 중단한다
-    - 스크롤로 카드 수가 늘지 않거나, 새로 불러온 카드가 전부 known_urls 에 있으면 멈춘다
+    - 403/429 는 페이지 이동뿐 아니라 하위 문서·데이터 요청 응답에서도 감지해 중단한다
+    - 스크롤로 새로 불러온 카드가 전부 known_urls 에 있으면 멈춘다
       (최신순 목록이라 그 뒤는 이미 본 공고다)
-    - max_scrolls 는 한 번에 가져올 상한이다
+    - max_scrolls 는 한 번에 가져올 상한이다. 상한에서 끝나면 경고를 남긴다
     """
     blocked_urls: List[str] = []
 
@@ -82,16 +93,19 @@ def collect_wanted_list_html(
             _raise_if_blocked(blocked_urls)
             return page.content()
         finally:
-            browser.close()
+            _close_quietly(browser)
 
 
 def _open_list_page(browser, list_url: str, blocked_urls: List[str]):
     context = browser.new_context(user_agent=USER_AGENT, locale="ko-KR")
+    context.set_default_timeout(DEFAULT_ACTION_TIMEOUT_MS)
     page = context.new_page()
     page.on(
         "response",
         lambda response: blocked_urls.append(response.url)
-        if is_block_response(response.url, response.status)
+        if is_block_response(
+            response.url, response.status, response.request.resource_type
+        )
         else None,
     )
 
@@ -125,10 +139,7 @@ def _scroll_until_done(
     for scroll_index in range(max_scrolls):
         _raise_if_blocked(blocked_urls)
 
-        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        page.wait_for_timeout(scroll_wait_ms)
-
-        current = _card_hrefs(page)
+        current = _scroll_once(page, len(hrefs), scroll_wait_ms)
         new_hrefs = current[len(hrefs):]
         logger.info(
             "[CRAWL_WANTED_SCROLL]",
@@ -147,6 +158,25 @@ def _scroll_until_done(
             )
             return
 
+    # 아는 공고에 닿지 못한 채 상한에서 끝났다. 밀린 공고가 상한보다 많으면 일부가 빠질 수 있다
+    logger.warning(
+        "[CRAWL_WANTED_SCROLL_CAP_REACHED]",
+        extra={"max_scrolls": max_scrolls, "cards": len(hrefs)},
+    )
+
+
+def _scroll_once(page, previous_count: int, wait_ms: int) -> List[str]:
+    """한 번 스크롤하고, 카드가 늘 때까지 정해진 횟수만큼 기다린 뒤 전체 링크를 돌려준다."""
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+
+    current: List[str] = []
+    for _ in range(NO_GROWTH_RETRIES + 1):
+        page.wait_for_timeout(wait_ms)
+        current = _card_hrefs(page)
+        if len(current) > previous_count:
+            break
+    return current
+
 
 def _card_hrefs(page) -> List[str]:
     return page.eval_on_selector_all(
@@ -157,3 +187,11 @@ def _card_hrefs(page) -> List[str]:
 def _raise_if_blocked(blocked_urls: List[str], cause=None) -> None:
     if blocked_urls:
         raise CollectBlockedError(f"blocked response: {blocked_urls[0]}") from cause
+
+
+def _close_quietly(browser) -> None:
+    """종료 실패가 원래의 차단·구조 변경 예외를 덮지 않게 한다."""
+    try:
+        browser.close()
+    except Exception:
+        logger.warning("[CRAWL_WANTED_BROWSER_CLOSE_FAILED]", exc_info=True)

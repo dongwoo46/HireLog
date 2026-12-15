@@ -4,7 +4,93 @@
 
 import unittest
 
-from crawl.wanted_collector import LIST_URL, is_block_response, is_wanted_host
+from crawl.wanted_collector import (
+    LIST_URL,
+    _scroll_until_done,
+    is_block_response,
+    is_wanted_host,
+)
+
+
+def _hrefs(first, last):
+    return [f"/wd/{i}" for i in range(first, last + 1)]
+
+
+def _urls(first, last):
+    return {f"https://www.wanted.co.kr/wd/{i}" for i in range(first, last + 1)}
+
+
+class _FakePage:
+    """eval_on_selector_all 을 부를 때마다 다음 상태를 돌려주는 가짜 page. 마지막 상태는 반복한다."""
+
+    def __init__(self, states):
+        self._states = [list(s) for s in states]
+        self._calls = 0
+        self.scrolls = 0
+
+    def eval_on_selector_all(self, *_args):
+        state = self._states[min(self._calls, len(self._states) - 1)]
+        self._calls += 1
+        return list(state)
+
+    def evaluate(self, *_args):
+        self.scrolls += 1
+
+    def wait_for_timeout(self, *_args):
+        pass
+
+
+class ScrollUntilDoneTest(unittest.TestCase):
+
+    def test_카드가_늦게_늘어도_기다려서_이어간다(self):
+        # 첫 스크롤 직후엔 안 늘다가 두 번째 확인에서 60장이 됐다
+        page = _FakePage([_hrefs(1, 20), _hrefs(1, 20), _hrefs(1, 60)])
+
+        with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
+            _scroll_until_done(page, [], max_scrolls=3, scroll_wait_ms=0, known_urls=set())
+
+        scroll_logs = [r for r in logs.records if r.getMessage() == "[CRAWL_WANTED_SCROLL]"]
+        self.assertEqual(scroll_logs[0].cards, 60)
+
+    def test_새로_불러온_배치가_전부_아는_URL이면_멈춘다(self):
+        page = _FakePage([_hrefs(1, 20), _hrefs(1, 60)])
+
+        with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
+            _scroll_until_done(
+                page, [], max_scrolls=5, scroll_wait_ms=0, known_urls=_urls(21, 60)
+            )
+
+        messages = [r.getMessage() for r in logs.records]
+        self.assertIn("[CRAWL_WANTED_CAUGHT_UP]", messages)
+        self.assertEqual(page.scrolls, 1)
+
+    def test_첫_화면만_아는_URL이면_멈추지_않고_한_번_더_스크롤한다(self):
+        page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
+
+        _scroll_until_done(
+            page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=_urls(1, 20)
+        )
+
+        self.assertEqual(page.scrolls, 2)
+
+    def test_아는_공고에_닿지_못하고_상한에서_끝나면_경고한다(self):
+        page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
+
+        with self.assertLogs("crawl.wanted_collector", level="WARNING") as logs:
+            _scroll_until_done(page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=set())
+
+        self.assertEqual(logs.records[0].getMessage(), "[CRAWL_WANTED_SCROLL_CAP_REACHED]")
+
+    def test_차단_응답이_있으면_스크롤_전에_중단한다(self):
+        from crawl.wanted_collector import CollectBlockedError
+
+        page = _FakePage([_hrefs(1, 20)])
+
+        with self.assertRaises(CollectBlockedError):
+            _scroll_until_done(
+                page, ["https://www.wanted.co.kr/api/x"], 5, 0, known_urls=set()
+            )
+        self.assertEqual(page.scrolls, 0)
 
 
 class ListUrlTest(unittest.TestCase):
@@ -32,14 +118,36 @@ class WantedHostTest(unittest.TestCase):
 
 class BlockResponseTest(unittest.TestCase):
 
-    def test_원티드의_403과_429만_차단이다(self):
-        self.assertTrue(is_block_response("https://www.wanted.co.kr/wdlist", 403))
-        self.assertTrue(is_block_response("https://www.wanted.co.kr/api/x", 429))
+    def test_원티드_문서와_데이터_요청의_403과_429만_차단이다(self):
+        self.assertTrue(
+            is_block_response("https://www.wanted.co.kr/wdlist", 403, "document")
+        )
+        self.assertTrue(
+            is_block_response("https://www.wanted.co.kr/api/x", 429, "xhr")
+        )
+        self.assertTrue(
+            is_block_response("https://www.wanted.co.kr/api/y", 403, "fetch")
+        )
+
+    def test_이미지_같은_부수_리소스의_403은_차단이_아니다(self):
+        # 정적 CDN 의 없는 로고 하나가 매 회차 차단 오경보를 만들면 안 된다
+        self.assertFalse(
+            is_block_response("https://static.wanted.co.kr/logo.png", 403, "image")
+        )
+        self.assertFalse(
+            is_block_response("https://static.wanted.co.kr/a.css", 403, "stylesheet")
+        )
 
     def test_다른_상태코드와_다른_호스트는_차단이_아니다(self):
-        self.assertFalse(is_block_response("https://www.wanted.co.kr/wdlist", 200))
-        self.assertFalse(is_block_response("https://www.wanted.co.kr/wdlist", 404))
-        self.assertFalse(is_block_response("https://cdn.example.com/a.png", 403))
+        self.assertFalse(
+            is_block_response("https://www.wanted.co.kr/wdlist", 200, "document")
+        )
+        self.assertFalse(
+            is_block_response("https://www.wanted.co.kr/wdlist", 404, "document")
+        )
+        self.assertFalse(
+            is_block_response("https://cdn.example.com/a.png", 403, "document")
+        )
 
 
 if __name__ == "__main__":
