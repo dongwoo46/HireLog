@@ -80,6 +80,8 @@ export const JobSummarySearch: React.FC<Props> = ({
     JSON.stringify(initialParams.techStacks || []),
     JSON.stringify(initialParams.companyDomains || []),
     JSON.stringify(initialParams.companySizes || []),
+    initialParams.createdFrom,
+    initialParams.createdTo,
   ]);
 
   const [params, setParams] = useState<JobSummarySearchReq>(stableInitial);
