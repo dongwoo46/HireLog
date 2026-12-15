@@ -10,6 +10,7 @@ import com.hirelog.api.job.application.summary.query.SearchCursor
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.Fields
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.INDEX_NAME
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
+import org.opensearch.client.json.JsonData
 import org.opensearch.client.opensearch.OpenSearchClient
 import org.opensearch.client.opensearch._types.FieldValue
 import org.opensearch.client.opensearch._types.OpenSearchException
@@ -19,10 +20,12 @@ import org.opensearch.client.opensearch._types.query_dsl.BoolQuery
 import org.opensearch.client.opensearch._types.query_dsl.MatchQuery
 import org.opensearch.client.opensearch._types.query_dsl.MultiMatchQuery
 import org.opensearch.client.opensearch._types.query_dsl.Query
+import org.opensearch.client.opensearch._types.query_dsl.RangeQuery
 import org.opensearch.client.opensearch._types.query_dsl.TermsQuery
 import org.opensearch.client.opensearch._types.query_dsl.TextQueryType
 import org.opensearch.client.opensearch.core.SearchRequest
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -178,7 +181,7 @@ class JobSummaryOpenSearchQuery(
         }
     }
 
-    private fun buildQuery(query: JobSummarySearchQuery): Query {
+    internal fun buildQuery(query: JobSummarySearchQuery): Query {
         val boolQuery = BoolQuery.Builder()
 
         if (!query.keyword.isNullOrBlank()) {
@@ -241,6 +244,9 @@ class JobSummaryOpenSearchQuery(
             ?.takeIf { it.isNotEmpty() }
             ?.let { filterQueries += buildStringTermsQuery(Fields.COMPANY_SIZE, it) }
 
+        buildCreatedAtRangeQuery(query.createdFrom, query.createdTo)
+            ?.let { filterQueries += it }
+
         if (filterQueries.isNotEmpty()) {
             filterQueries.forEach { boolQuery.filter(it) }
         }
@@ -250,6 +256,20 @@ class JobSummaryOpenSearchQuery(
         } else {
             Query.of { q -> q.bool(boolQuery.build()) }
         }
+    }
+
+    /**
+     * 등록일 범위 필터. 종료일은 그날을 포함하도록 다음날 0시 미만으로 건다.
+     * 색인된 createdAt 과 같이 시간대 없는 값으로 비교한다.
+     */
+    private fun buildCreatedAtRangeQuery(from: LocalDate?, to: LocalDate?): Query? {
+        if (from == null && to == null) return null
+
+        val range = RangeQuery.Builder().field(Fields.CREATED_AT)
+        from?.let { range.gte(JsonData.of(it.atStartOfDay().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME))) }
+        to?.let { range.lt(JsonData.of(it.plusDays(1).atStartOfDay().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME))) }
+
+        return Query.of { q -> q.range(range.build()) }
     }
 
     private fun buildStringTermsQuery(field: String, values: List<String>): Query {
