@@ -274,6 +274,19 @@ def _run_embedding_server() -> None:
     )
 
 
+def _crawl_schedule_enabled() -> bool:
+    """원티드 수집 스케줄러 사용 여부. 기본은 꺼짐 — 배포만으로 크롤링이 시작되지 않게 한다."""
+    import os
+    return os.environ.get("CRAWL_SCHEDULE_ENABLED", "").strip().lower() == "true"
+
+
+def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
+    """원티드 수집 스케줄러 프로세스 (매일 06:00, 18:00 KST)"""
+    _init_process_logging()
+    from crawl.scheduler import run_scheduler_process
+    run_scheduler_process(shutdown_event)
+
+
 def main():
     """메인 진입점"""
     logger.info("Preprocess Pipeline starting")
@@ -380,6 +393,18 @@ def main():
     # 프로세스 시작
     # ==================================================
     processes = [ocr_process, text_url_process, embedding_process]
+
+    if _crawl_schedule_enabled():
+        processes.append(
+            multiprocessing.Process(
+                target=_run_crawl_scheduler_process,
+                args=(shutdown_event,),
+                name="crawl-scheduler-process",
+                daemon=False,
+            )
+        )
+    else:
+        logger.info("Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)")
 
     for p in processes:
         p.start()
