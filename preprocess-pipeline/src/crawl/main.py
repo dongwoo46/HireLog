@@ -14,7 +14,7 @@ import logging
 import os
 import sys
 
-from crawl.candidate_repository import insert_candidates
+from crawl.candidate_repository import fetch_known_urls, insert_candidates
 from crawl.wanted_collector import (
     CollectBlockedError,
     CollectNoCardsError,
@@ -50,22 +50,34 @@ def run() -> int:
     try:
         max_scrolls = _read_max_scrolls()
     except ValueError as exc:
-        logger.error("[CRAWL_CONFIG_ERROR] %s", exc)
+        logger.error("[CRAWL_CONFIG_ERROR] invalid CRAWL_MAX_SCROLLS", exc_info=exc)
         return EXIT_CONFIG
 
+    # 원티드를 열기 전에 DB 연결부터 확인한다. 연결이 틀렸으면 수집만 낭비하게 된다
     try:
-        html = collect_wanted_list_html(max_scrolls=max_scrolls)
+        known_urls = fetch_known_urls(dsn)
+    except Exception:
+        logger.exception("[CRAWL_DB_ERROR] cannot read known urls")
+        return EXIT_FAILED
+    logger.info("[CRAWL_KNOWN_URLS_LOADED]", extra={"count": len(known_urls)})
+
+    try:
+        html = collect_wanted_list_html(max_scrolls=max_scrolls, known_urls=known_urls)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 오늘 수집을 끝낸다
-        logger.error("[CRAWL_WANTED_BLOCKED] %s", exc)
+        logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)
         return EXIT_BLOCKED
     except CollectNoCardsError as exc:
-        logger.error("[CRAWL_WANTED_EMPTY] %s — selectors may be stale", exc)
+        logger.error(
+            "[CRAWL_WANTED_EMPTY] no job card appeared, selectors may be stale",
+            exc_info=exc,
+        )
         return EXIT_FAILED
 
     candidates, skipped = parse_wanted_list(html)
     logger.info(
-        "[CRAWL_WANTED_PARSED] candidates=%d, skipped=%d", len(candidates), skipped
+        "[CRAWL_WANTED_PARSED]",
+        extra={"candidates": len(candidates), "skipped": skipped},
     )
 
     if not candidates:

@@ -59,7 +59,7 @@ def run_forever(
         now = now_fn()
         target = next_run_after(now)
         wait_seconds = (target - now).total_seconds()
-        logger.info("[CRAWL_SCHEDULE_WAIT] next_run=%s", target.isoformat())
+        logger.info("[CRAWL_SCHEDULE_WAIT]", extra={"next_run": target.isoformat()})
 
         if stop_event.wait(timeout=wait_seconds):
             break
@@ -72,7 +72,7 @@ def run_forever(
 def _run_job_safely(job: Callable[[], int]) -> None:
     try:
         exit_code = job()
-        logger.info("[CRAWL_SCHEDULE_DONE] exit_code=%s", exit_code)
+        logger.info("[CRAWL_SCHEDULE_DONE]", extra={"exit_code": exit_code})
     except Exception:
         logger.exception("[CRAWL_SCHEDULE_JOB_FAILED]")
 
@@ -81,11 +81,11 @@ def run_scheduler_process(stop_event) -> None:
     """자식 프로세스 진입점. 시간대를 KST 로 못 맞추면 시작하지 않는다."""
     if not ensure_kst():
         logger.error(
-            "[CRAWL_SCHEDULE_DISABLED] cannot set timezone to %s (tzdata missing?)",
-            KST_TZ_NAME,
+            "[CRAWL_SCHEDULE_DISABLED] cannot set timezone (tzdata missing?)",
+            extra={"timezone": KST_TZ_NAME},
         )
         return
 
-    logger.info("[CRAWL_SCHEDULE_STARTED] hours=%s", SCHEDULE_HOURS)
+    logger.info("[CRAWL_SCHEDULE_STARTED]", extra={"hours": list(SCHEDULE_HOURS)})
     run_forever(stop_event)
     logger.info("[CRAWL_SCHEDULE_STOPPED]")

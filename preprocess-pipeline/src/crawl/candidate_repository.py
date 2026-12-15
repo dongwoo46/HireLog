@@ -1,7 +1,7 @@
 # src/crawl/candidate_repository.py
 
 import logging
-from typing import List
+from typing import List, Set
 
 import psycopg
 
@@ -16,6 +16,19 @@ INSERT INTO crawl_candidate (url, platform, brand_name, position_name)
 VALUES (%s, %s, %s, %s)
 ON CONFLICT (url) DO NOTHING
 """
+
+
+# 이미 본 URL 판정용. 최신순 목록이라 최근 것만 있으면 충분하고, 조회량에 상한을 둔다
+_KNOWN_URLS_LIMIT = 5000
+_SELECT_KNOWN_SQL = "SELECT url FROM crawl_candidate ORDER BY id DESC LIMIT %s"
+
+
+def fetch_known_urls(dsn: str) -> Set[str]:
+    """최근에 저장한 후보 URL 집합. 수집 전에 DB 연결을 확인하는 효과도 있다."""
+    with psycopg.connect(dsn) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(_SELECT_KNOWN_SQL, (_KNOWN_URLS_LIMIT,))
+            return {row[0] for row in cursor.fetchall()}
 
 
 def insert_candidates(dsn: str, candidates: List[CrawlCandidate]) -> int:
@@ -42,9 +55,11 @@ def insert_candidates(dsn: str, candidates: List[CrawlCandidate]) -> int:
                 inserted += cursor.rowcount
 
     logger.info(
-        "[CRAWL_CANDIDATE_INSERTED] total=%d, inserted=%d, duplicate=%d",
-        len(candidates),
-        inserted,
-        len(candidates) - inserted,
+        "[CRAWL_CANDIDATE_INSERTED]",
+        extra={
+            "total": len(candidates),
+            "inserted": inserted,
+            "duplicate": len(candidates) - inserted,
+        },
     )
     return inserted

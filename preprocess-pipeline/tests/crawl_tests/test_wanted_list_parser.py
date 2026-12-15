@@ -7,8 +7,37 @@ import unittest
 from crawl.wanted_list_parser import (
     MAX_BRAND_NAME_LENGTH,
     MAX_POSITION_NAME_LENGTH,
+    canonical_job_url,
+    is_caught_up,
     parse_wanted_list,
 )
+
+
+class CaughtUpTest(unittest.TestCase):
+
+    KNOWN = {
+        "https://www.wanted.co.kr/wd/1",
+        "https://www.wanted.co.kr/wd/2",
+    }
+
+    def test_href를_저장된_URL_모양으로_바꾼다(self):
+        self.assertEqual(
+            canonical_job_url("/wd/0123?utm=x"), "https://www.wanted.co.kr/wd/123"
+        )
+        self.assertIsNone(canonical_job_url("/company/1"))
+
+    def test_새로_불러온_카드가_전부_이미_알던_URL이면_따라잡은_것이다(self):
+        self.assertTrue(is_caught_up(["/wd/1", "/wd/2?x=1"], self.KNOWN))
+
+    def test_모르는_URL이_하나라도_있으면_따라잡지_못한_것이다(self):
+        self.assertFalse(is_caught_up(["/wd/1", "/wd/3"], self.KNOWN))
+
+    def test_카드가_하나도_없으면_따라잡은_것이_아니다(self):
+        self.assertFalse(is_caught_up([], self.KNOWN))
+        self.assertFalse(is_caught_up(["/company/1"], self.KNOWN))
+
+    def test_알던_URL이_없으면_따라잡지_못한_것이다(self):
+        self.assertFalse(is_caught_up(["/wd/1"], set()))
 
 
 def _card(job_id, position, company, badge=""):

@@ -22,6 +22,31 @@ def _env(**overrides):
 
 class MainExitCodeTest(unittest.TestCase):
 
+    def setUp(self):
+        patcher = mock.patch.object(main, "fetch_known_urls", return_value=set())
+        self.fetch_known = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_DB를_못_읽으면_원티드를_열지_않고_1로_끝난다(self):
+        self.fetch_known.side_effect = RuntimeError("db down")
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html"
+        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+            self.assertEqual(main.run(), main.EXIT_FAILED)
+            collect.assert_not_called()
+            insert.assert_not_called()
+
+    def test_이미_본_URL을_수집기에_넘긴다(self):
+        self.fetch_known.return_value = {"https://www.wanted.co.kr/wd/9"}
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html", return_value=_CARD
+        ) as collect, mock.patch.object(main, "insert_candidates"):
+            main.run()
+            self.assertEqual(
+                collect.call_args.kwargs["known_urls"],
+                {"https://www.wanted.co.kr/wd/9"},
+            )
+
     def test_DSN이_없으면_수집하지_않고_2로_끝난다(self):
         with _env(CRAWL_DB_DSN=""), mock.patch.object(
             main, "collect_wanted_list_html"
@@ -63,7 +88,7 @@ class MainExitCodeTest(unittest.TestCase):
             main, "collect_wanted_list_html", return_value=_CARD
         ) as collect, mock.patch.object(main, "insert_candidates") as insert:
             self.assertEqual(main.run(), main.EXIT_OK)
-            collect.assert_called_once_with(max_scrolls=3)
+            collect.assert_called_once_with(max_scrolls=3, known_urls=set())
             dsn, candidates = insert.call_args.args
             self.assertEqual(dsn, "postgresql://u:p@localhost/db")
             self.assertEqual(candidates[0].url, "https://www.wanted.co.kr/wd/1")

@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -77,6 +77,23 @@ def parse_wanted_list(html: str) -> Tuple[List[CrawlCandidate], int]:
         )
 
     return candidates, skipped
+
+
+def canonical_job_url(href: str) -> Optional[str]:
+    """공고 링크를 crawl_candidate 에 저장되는 URL 모양으로 바꾼다. 공고 링크가 아니면 None."""
+    job_id = _job_id_of(href)
+    return None if job_id is None else f"{WANTED_BASE_URL}/wd/{job_id}"
+
+
+def is_caught_up(hrefs: Iterable[str], known_urls: Set[str]) -> bool:
+    """
+    새로 불러온 카드 링크가 전부 이미 저장된 URL 이면 True.
+
+    목록이 최신순이라 이 배치가 전부 아는 공고면 그 뒤는 더 오래된, 이미 본 공고다.
+    공고 링크가 하나도 없으면 판단할 근거가 없으므로 False.
+    """
+    urls = [url for url in (canonical_job_url(href) for href in hrefs) if url is not None]
+    return bool(urls) and all(url in known_urls for url in urls)
 
 
 def _job_id_of(href: str) -> Optional[str]:
