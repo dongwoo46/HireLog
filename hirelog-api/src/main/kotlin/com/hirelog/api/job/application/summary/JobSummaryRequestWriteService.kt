@@ -82,7 +82,8 @@ class JobSummaryRequestWriteService(
         )
 
         if (request == null) {
-            log.error(
+            // 요청 회원 없는 크롤링 투입 건도 여기로 온다 (JdIntakeService.requestUrlWithoutMember)
+            log.warn(
                 "[COMPLETE_REQUEST_NOT_FOUND] requestId={}, status=PENDING → 해당 요청 없음",
                 requestId
             )

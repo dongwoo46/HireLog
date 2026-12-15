@@ -23,25 +23,6 @@ You are a principal-level Python backend engineer with large-scale production ex
 
 ---
 
-## 3. File Access Policy (CRITICAL)
-
-### Allowed
-- Files explicitly passed using `@filename`
-- Source files located under the current working directory
-
-### Forbidden
-- Scanning the entire project
-- Accessing or inferring from:
-    - site-packages/, .venv/, __pycache__/
-    - build/, dist/, out/
-    - logs/, tmp/, cache/
-    - .git/, .env, infra or deployment configs
-- Assuming the existence of files not explicitly provided
-
-Any file not explicitly provided MUST be treated as non-existent.
-
----
-
 ## 4. Context Control
 
 - Do NOT infer or assume code that was not provided.
@@ -92,7 +73,6 @@ Unless stated otherwise, assume:
 
 ## 8. Hard Constraints
 
-- Do NOT read or infer any files not explicitly provided.
 - Do NOT design or propose features that were not requested.
 - Do NOT increase response length for politeness or verbosity.
 - Do NOT switch response language under any circumstance.

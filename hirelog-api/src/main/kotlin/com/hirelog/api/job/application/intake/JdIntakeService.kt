@@ -126,6 +126,27 @@ class JdIntakeService(
         brandName: String,
         brandPositionName: String,
         url: String,
+    ): UrlIntakeResult = requestUrlInternal(memberId, brandName, brandPositionName, url)
+
+    /**
+     * 요청 회원 없는 URL 기반 JD 전처리 요청 (크롤링 후보 투입용)
+     *
+     * 정책:
+     * - JobSummaryRequest 를 만들지 않는다 → 완료 시 MemberJobSummary·알림·SSE 없음
+     * - 완료 리스너의 completeRequest 는 PENDING 요청이 없으면 null 로 종료한다
+     */
+    @Transactional
+    fun requestUrlWithoutMember(
+        brandName: String,
+        brandPositionName: String,
+        url: String,
+    ): UrlIntakeResult = requestUrlInternal(null, brandName, brandPositionName, url)
+
+    private fun requestUrlInternal(
+        memberId: Long?,
+        brandName: String,
+        brandPositionName: String,
+        url: String,
     ): UrlIntakeResult {
         require(brandName.isNotBlank()) { "brandName is required" }
         require(brandPositionName.isNotBlank()) { "positionName is required" }
@@ -148,7 +169,9 @@ class JdIntakeService(
             url = url,
         )
 
-        jobSummaryRequestWriteService.createRequest(memberId, message.requestId)
+        if (memberId != null) {
+            jobSummaryRequestWriteService.createRequest(memberId, message.requestId)
+        }
         processingWriteService.startProcessing(message.requestId, brandName, brandPositionName)
         appendOutbox(AggregateType.JD_PREPROCESS_URL, message)
 
