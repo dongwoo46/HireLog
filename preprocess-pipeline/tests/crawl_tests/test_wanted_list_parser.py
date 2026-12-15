@@ -170,18 +170,28 @@ class WantedListParserTest(unittest.TestCase):
 
         self.assertEqual(candidates, [])
 
-    def test_제어문자와_보이지_않는_문자만_있는_이름은_건너뛴다(self):
+    def test_보이지_않는_문자는_제거하고_공고는_살린다(self):
+        # 실제 원티드 공고 402352 의 제목에 제로폭 공백(U+200B)이 들어 있었다
+        html = _card(1, "ML Infra ​Engineer", "회사") + _card(2, "백엔드\x00", "회사")
+
+        candidates, skipped = parse_wanted_list(html)
+
+        self.assertEqual(
+            [c.position_name for c in candidates], ["ML Infra Engineer", "백엔드"]
+        )
+        self.assertEqual(skipped, 0)
+
+    def test_보이지_않는_문자만_있는_이름은_건너뛴다(self):
         html = (
-            _card(1, "백엔드\x00", "회사")
-            + _card(2, "​", "회사")
-            + _card(3, "백엔드", "​")
-            + _card(4, "정상", "회사")
+            _card(1, "​", "회사")
+            + _card(2, "백엔드", "​\x00")
+            + _card(3, "정상", "회사")
         )
 
         candidates, skipped = parse_wanted_list(html)
 
-        self.assertEqual([c.url[-1] for c in candidates], ["4"])
-        self.assertEqual(skipped, 3)
+        self.assertEqual([c.url[-1] for c in candidates], ["3"])
+        self.assertEqual(skipped, 2)
 
     def test_이름_안의_공백과_개행은_한_칸으로_정리한다(self):
         html = _card(1, "백엔드\n  엔지니어", "회사")
