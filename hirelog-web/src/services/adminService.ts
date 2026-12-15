@@ -1,5 +1,7 @@
 import { apiClient } from '../utils/apiClient';
 import type {
+  AdminCrawlStartResult,
+  AdminCrawlStatus,
   AdminJobSummaryDirectCreateReq,
   AdminJobSummaryDirectImagesCreateReq,
   AdminJobSummaryDirectUrlCreateReq,
@@ -250,6 +252,16 @@ export const adminService = {
 
   getRagLogById: async (id: number): Promise<AdminRagLogView> => {
     const response = await apiClient.get(`/admin/rag/logs/${id}`);
+    return response.data;
+  },
+
+  startWantedCrawl: async (): Promise<AdminCrawlStartResult> => {
+    const response = await apiClient.post('/admin/crawl/wanted');
+    return response.data;
+  },
+
+  getWantedCrawlStatus: async (): Promise<AdminCrawlStatus> => {
+    const response = await apiClient.get('/admin/crawl/wanted/status');
     return response.data;
   },
 };
