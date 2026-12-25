@@ -8,10 +8,8 @@ const RAW_API_BASE_URL =
   process.env.HIRELOG_API_BASE_URL ??
   process.env.VITE_API_BASE_URL ??
   "https://hirelog.kro.kr";
-// API 서버의 HIRELOG_MCP_SERVICE_KEY 와 같은 값. 없으면 등록과 내 목록 도구만 실패
+// API 서버의 HIRELOG_MCP_SERVICE_KEY 와 같은 값. 없거나 다르면 등록과 내 목록 도구만 HTTP 401
 const SERVICE_KEY = process.env.HIRELOG_MCP_SERVICE_KEY?.trim();
-const SERVICE_KEY_HINT =
-  "On HTTP 401, set the same HIRELOG_MCP_SERVICE_KEY on this server and on the HireLog API.";
 const REGISTER_TOOLS = new Set(["jd_register", "jd_register_text"]);
 
 type Args = Record<string, unknown>;
@@ -82,7 +80,9 @@ async function callApi(
   });
   const body = await res.text();
   if (!res.ok) {
-    throw new Error(`${method} ${url} failed with HTTP ${res.status}\n${body}`);
+    // 로그인 없는 호출자에게 가는 메시지라 주소와 본문은 서버 로그에만
+    console.error(`HireLog API failed: ${method} ${url} HTTP ${res.status}`, body);
+    throw new Error(`HireLog API failed with HTTP ${res.status}`);
   }
   return body;
 }
@@ -322,7 +322,7 @@ export function createHirelogServer() {
       return text(await handler(args ?? {}));
     } catch (error) {
       console.error(`MCP tool failed: ${name}`, error);
-      return { ...text(`${name} failed.\n${errorMessage(error)}\n\n${SERVICE_KEY_HINT}`), isError: true };
+      return { ...text(`${name} failed.\n${errorMessage(error)}`), isError: true };
     }
   });
 

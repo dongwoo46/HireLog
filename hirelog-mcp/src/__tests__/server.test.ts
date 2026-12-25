@@ -79,3 +79,15 @@ test("공고 조회와 장애 기록에는 서버 키를 싣지 않는다", asyn
   assert.equal(calls[0].url, "http://localhost:1/api/public/incidents?status=OPEN&page=0&size=100");
   assert.ok(calls.every((call) => call.headers["X-Mcp-Service-Key"] === undefined));
 });
+
+test("API 가 실패하면 상태 코드만 알리고 내부 주소와 오류 본문은 숨긴다", async () => {
+  globalThis.fetch = (async () =>
+    new Response("internal stack trace", { status: 500 })) as typeof fetch;
+
+  const result = await (await connect()).callTool({ name: "jd_list", arguments: {} });
+
+  const shown = JSON.stringify(result);
+  assert.equal(result.isError, true);
+  assert.match(shown, /HTTP 500/);
+  assert.doesNotMatch(shown, /localhost|stack trace|SERVICE_KEY/);
+});
