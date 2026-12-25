@@ -3,8 +3,6 @@ import os
 import tempfile
 from urllib.parse import urlparse
 
-import requests
-
 from normalize.pipeline import normalize_lines
 from ocr.confidence import classify_confidence
 from ocr.engine import run_ocr
@@ -13,7 +11,7 @@ from ocr.lines import build_lines
 from ocr.postprocess import postprocess_ocr_lines
 from ocr.preprocess import preprocess_image
 from ocr.quality import filter_low_quality_lines
-from url.public_proxy import requests_proxies
+from url.fetcher import download_public
 from utils.rawtext import build_raw_text
 
 logger = logging.getLogger(__name__)
@@ -181,14 +179,12 @@ def _download_remote_image_to_temp(url: str) -> dict:
         if referer:
             headers["Referer"] = referer
 
-        resp = requests.get(url, headers=headers, timeout=15, proxies=requests_proxies())
-        resp.raise_for_status()
+        resp, raw = download_public(url, headers, timeout=15)
 
         suffix = ".jpg"
         content_type = (resp.headers.get("Content-Type") or "").lower()
         # Some job-site image endpoints return octet-stream for image bytes.
         # Accept octet-stream and infer by magic bytes when needed.
-        raw = resp.content or b""
         is_octet_stream = "application/octet-stream" in content_type
         if content_type and ("image" not in content_type) and not is_octet_stream:
             return {"error": f"remote image download failed: non-image content-type ({content_type})"}

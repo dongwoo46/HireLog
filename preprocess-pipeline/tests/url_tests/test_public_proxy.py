@@ -1,13 +1,21 @@
+import sys
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 import requests
 
-from url import public_proxy
+from embedding import admin_router
+from url import fetcher, public_proxy
 from url.fetcher import UrlFetcher
 from url.playwright_fetcher import PlaywrightFetcher
+
+# 시험 환경에 없는 큰 OCR 라이브러리. 내려받기 시험에는 쓰지 않음
+OCR_LIBRARIES = ("paddleocr", "cv2", "numpy", "wordfreq", "symspellpy", "rapidfuzz")
+with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in OCR_LIBRARIES}):
+    from ocr import pipeline as ocr_pipeline
 
 PAGE = "<html><body>자격요건 내부 문서</body></html>".encode()
 
@@ -22,6 +30,11 @@ class InternalServer(BaseHTTPRequestHandler):
             self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/secret")
             self.end_headers()
             return
+        if self.path == "/drip":
+            self.drip()
+            return
+        if self.path == "/slow":
+            time.sleep(0.8)
         body = PAGE
         if self.path == "/embeds":
             body = f'<img src="http://127.0.0.1:{self.server.server_port}/secret">'.encode()
@@ -30,6 +43,18 @@ class InternalServer(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def drip(self):
+        """길이를 알리지 않고 한 글자씩 보내는 응답. 읽기 제한시간에는 걸리지 않음"""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        try:
+            for _ in range(30):
+                self.wfile.write(b"a")
+                time.sleep(0.1)
+        except OSError:
+            self.close_connection = True
 
     def log_message(self, *args):
         pass
@@ -87,6 +112,39 @@ class FetchThroughProxyTest(unittest.TestCase):
         with self.assertRaises(requests.RequestException):
             UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/redirect")
         self.assertEqual(["/page", "/redirect"], InternalServer.paths)
+
+    def test_이미지_내려받기도_내부_주소에_닿지_않는다(self):
+        url = f"http://127.0.0.1:{self.port}/secret"
+        self.assertIsNone(admin_router._download_encode(url, UrlFetcher()))
+        self.assertIn("error", ocr_pipeline._download_remote_image_to_temp(url))
+        self.assertEqual([], InternalServer.paths)
+
+    def test_너무_큰_응답은_다_받지_않고_실패로_끝낸다(self):
+        self.allow_public_name()
+        with mock.patch.object(fetcher, "MAX_BODY_BYTES", len(PAGE) - 1):
+            with self.assertRaises(fetcher.BodyTooLargeError):
+                UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/page")
+            found = ocr_pipeline._download_remote_image_to_temp(f"http://public.test:{self.port}/page")
+        self.assertIn("너무 큼", found["error"])
+
+    def test_조금씩_끝없이_보내는_응답은_전체_시간에서_끊고_실패로_끝낸다(self):
+        self.allow_public_name()
+        started = time.monotonic()
+        with mock.patch.object(public_proxy, "MAX_CONNECTION_SECONDS", 0.5):
+            with self.assertRaises(requests.RequestException):
+                UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/drip")
+        self.assertLess(time.monotonic() - started, 2)
+
+    def test_연결_하나로_받는_양이_넘으면_실패로_끝낸다(self):
+        self.allow_public_name()
+        with mock.patch.object(public_proxy, "MAX_CONNECTION_BYTES", 10):
+            with self.assertRaises(requests.RequestException):
+                UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/drip")
+
+    def test_연결_제한시간보다_늦게_오는_응답도_끝까지_읽는다(self):
+        self.allow_public_name()
+        with mock.patch.object(public_proxy, "CONNECT_TIMEOUT_SECONDS", 0.3):
+            self.assertIn("자격요건", UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/slow"))
 
     def test_브라우저_수집도_내부_주소에_닿지_않는다(self):
         with self.assertRaises(Exception):
