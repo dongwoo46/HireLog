@@ -3,8 +3,8 @@
 - 리뷰어 실행: a4db11d8d67171def · ab338f2bcc58abcd7 · cse_01BYf3hvscPPhYCCUxKzCueK
 - 보안 렌즈 실행: a14a63ae8e6afe8f0
 - 검토 커밋: 코드·정합성·보안 4bae2c4, QA 6d6edbf(클라우드)
-- 확인 못 함: QA의 후속 9건과 사소 2건. 클라우드 답이 기록에서 잘려 표 본문을 읽지 못했다. 아래 건수에 넣지 않았다
-- 출처별 건수: 코드 9, 정합성 11, 보안 5, QA 3(막음만) = 28건. 겹친 3건을 합쳐 25건
+- QA 후속·사소: QA 답이 적은 건수는 후속 9, 사소 2이지만 표 본문은 기록에서 잘려 읽지 못했다. QA 실행 로그의 시험 결과에서 8건(Q4~Q11)을 복원했고 등급은 이 표를 쓴 쪽이 매겼다. 나머지는 확인 못 함. 다음 회차 QA가 1단계 전체를 다시 본다
+- 출처별 건수: 코드 9, 정합성 11, 보안 5, QA 11(막음 3, 로그에서 복원 8) = 36건. 겹친 3건을 합쳐 33건
 
 ## 1. 요약
 
@@ -12,7 +12,7 @@
 |---|---|
 | 의도 판정 | 명확. 원티드 새 공고를 LLM 없이 빠짐없이 저장하고, 실패를 장애로 알림 |
 | 사람 요약 | 원티드 공고 자동 수집·저장과 장애 기록, 로그인 없는 MCP <br> preprocess-pipeline 수집기, hirelog-api 저장·장애, hirelog-mcp, 관리자 화면 |
-| 발견 | 25개 (막음 7, 후속 12, 사소 6). QA 11건은 확인 못 함 |
+| 발견 | 33개 (막음 7, 후속 17, 사소 9) |
 | 위험(LLM) | high. 로그인 없이 공개되는 등록 경로와 공고를 영구히 잃는 경로를 다룸 |
 
 ## 2. 발견 (findings)
@@ -44,6 +44,14 @@
 | P11 | hirelog-api/src/main/kotlin/com/hirelog/api/job/application/crawl/CrawlCandidateSubmitScheduler.kt:59 | 보안 | AE14 | 예외 메시지 원문을 last_error와 장애 상세에 저장 | 사소 | 동작 무관 | 이 변경 | 아니오 | 중간 | — | 정합성 | 고침(보안 사소 2건 커밋) |
 | P10 | hirelog-api/src/main/kotlin/com/hirelog/api/job/application/intake/JdIntakePolicy.kt:102 | 정확성 | label:doc-claim-contradicts-code | core_text에 소개와 혜택이 빠져 설계와 다름 | 사소 | 동작 무관 | 기존 | 아니오 | 높음 | — | 정합성 | 열림. 기존 중복 판정에도 쓰는 함수라 설계 문구 수정 추천 |
 | C9 | preprocess-pipeline/src/crawl/wanted_collector.py:30 | 표준 | C12 | 주석의 컬럼 이름이 틀리고 종결어미 주석이 있음 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 코드 | 컬럼 이름은 고침 ccd1b0d. 종결어미 주석은 열림 |
+| Q4 | hirelog-api/src/main/kotlin/com/hirelog/api/job/application/crawl/WantedPostingMapper.kt:97 | 정확성 | label:failure-or-absence-reported-as-value | 마감일이나 게시일을 읽을 수 없으면 3번 실패 뒤 공고를 버림 | 후속 | 버그·장애 | 이 변경 | 아니오 | 중간 | ./gradlew test --tests '*WantedPostingMapperTest' | QA | 고침 12a6781 |
+| Q5 | preprocess-pipeline/src/crawl/wanted_filter.py:14 | 정확성 | label:doc-claim-contradicts-code | 제목에 BE, Java, 데이터 엔지니어가 있어도 프론트·모바일 전담으로 제외 | 후속 | 버그·장애 | 이 변경 | 아니오 | 중간 | python -m unittest tests.crawl_tests.test_wanted_filter | QA | 고침 12a6781 |
+| Q6 | preprocess-pipeline/src/url/public_proxy.py:59 | 보안 | label:missing-input-validation | IPv4를 담은 IPv6 주소와 사이트 로컬 주소를 공개 주소로 봄 | 후속 | 버그·장애 | 이 변경 | 아니오 | 중간 | python -m unittest tests.url_tests.test_public_proxy | QA | 고침 12a6781 |
+| Q7 | preprocess-pipeline/src/url/public_proxy.py:91 | 정확성 | label:required-state-not-designed | 이름의 첫 주소에 연결할 수 없으면 다음 주소를 쓰지 않고 실패 | 후속 | 버그·장애 | 이 변경 | 아니오 | 중간 | python -m unittest tests.url_tests.test_public_proxy | QA | 고침 12a6781 |
+| Q8 | hirelog-api/src/main/kotlin/com/hirelog/api/job/presentation/controller/dto/request/JobSummaryTextReq.kt:9 | 정확성 | label:missing-input-validation | 등록 회사명은 200자까지 받지만 저장 칸은 100자라 101자부터 저장 실패 | 후속 | 버그·장애 | 이 변경 | 아니오 | 중간 | ./gradlew test --tests '*JobSummaryRegisterReqTest' | QA | 고침 12a6781 |
+| Q9 | preprocess-pipeline/src/url/public_proxy.py:78 | 정확성 | label:required-state-not-designed | 동시 연결 32건부터 중계기 대기열이 넘쳐 일부 요청 실패 | 사소 | 버그·장애 | 이 변경 | 아니오 | 중간 | python -m unittest tests.url_tests.test_public_proxy | QA | 고침 12a6781 |
+| Q10 | preprocess-pipeline/src/url/public_proxy.py:166 | 정확성 | label:required-state-not-designed | 길이를 알리지 않는(chunked) HTTP 요청 본문을 중계하지 않음 | 사소 | 동작 무관 | 이 변경 | 아니오 | 중간 | — | QA | 열림. 공고 읽기는 GET이라 지금 쓰는 경로가 없음 |
+| Q11 | preprocess-pipeline/src/crawl/wanted_filter.py:98 | 정확성 | label:required-state-not-designed | 근무지 값이 «판교»나 «전국»이면 서울·경기 밖으로 제외 | 사소 | 버그·장애 | 이 변경 | 아니오 | 중간 | python -m unittest tests.crawl_tests.test_wanted_filter | QA | 고침 c2a77fd. 원티드가 이런 값을 주는지는 확인하지 못함 |
 
 C2와 C3의 영향 칸은 리뷰어가 적은 설명(등록마다 버리는 조회 2번, 남아 있는 LLM 등록 호출)을 도구가 받는 값으로 옮긴 것이다.
 
