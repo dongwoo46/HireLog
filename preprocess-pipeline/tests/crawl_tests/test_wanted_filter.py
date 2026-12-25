@@ -67,6 +67,25 @@ class FirstFilterTest(unittest.TestCase):
         self.assertPassed(position="웹 개발자", tags=("프론트엔드 개발자", "서버 개발자"))
         self.assertPassed(position="풀스택 개발자", tags=("프론트엔드 개발자",))
 
+    def test_제목에_백엔드나_데이터_일이_있으면_프론트_모바일_분류여도_통과한다(self):
+        for position, tags in (
+            ("웹 개발자 (BE/FE)", ("프론트엔드 개발자",)),
+            ("BE개발자", ("프론트엔드 개발자",)),
+            ("Java/Spring · React Native 개발자", ("안드로이드 개발자",)),
+            ("API 개발 및 앱 개발", ("안드로이드 개발자",)),
+            ("모바일 게임 Java 개발자", ()),
+            ("모바일 서비스 데이터 엔지니어", ()),
+        ):
+            with self.subTest(position=position):
+                self.assertPassed(position=position, tags=tags)
+
+    def test_비슷한_글자가_있어도_프론트_모바일_전담은_제외한다(self):
+        for position in ("JavaScript 프론트엔드 개발자", "Be the first iOS Engineer", "프론트엔드 개발자 (데이터 서비스)"):
+            with self.subTest(position=position):
+                self.assertExcluded(
+                    FilterReason.FRONTEND_MOBILE_ONLY, position=position, tags=("프론트엔드 개발자",)
+                )
+
     def test_분류가_없으면_제목으로_판단한다(self):
         self.assertExcluded(
             FilterReason.FRONTEND_MOBILE_ONLY, position="Frontend Engineer", tags=()

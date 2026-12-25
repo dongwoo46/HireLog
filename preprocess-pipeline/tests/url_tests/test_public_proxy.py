@@ -63,12 +63,14 @@ class InternalServer(BaseHTTPRequestHandler):
 class PublicAddressTest(unittest.TestCase):
     def test_내부에서만_쓰는_주소는_공개_주소가_아니다(self):
         for address in ("127.0.0.1", "10.0.1.6", "172.18.0.2", "192.168.0.1", "169.254.169.254",
-                        "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1"):
+                        "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1",
+                        "::127.0.0.1", "::ffff:0:127.0.0.1", "64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe",
+                        "2002:7f00:1::", "fec0::1"):
             with self.subTest(address):
                 self.assertFalse(public_proxy.is_public(address))
 
     def test_인터넷_주소는_공개_주소다(self):
-        for address in ("8.8.8.8", "2001:4860:4860::8888"):
+        for address in ("8.8.8.8", "2001:4860:4860::8888", "64:ff9b::808:808"):
             with self.subTest(address):
                 self.assertTrue(public_proxy.is_public(address))
 
@@ -93,7 +95,7 @@ class FetchThroughProxyTest(unittest.TestCase):
         original = public_proxy.resolve_public
 
         def resolve(host, port):
-            return ("127.0.0.1", port) if host == "public.test" else original(host, port)
+            return [("127.0.0.1", port)] if host == "public.test" else original(host, port)
 
         patcher = mock.patch.object(public_proxy, "resolve_public", side_effect=resolve)
         patcher.start()
@@ -112,6 +114,15 @@ class FetchThroughProxyTest(unittest.TestCase):
         with self.assertRaises(requests.RequestException):
             UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/redirect")
         self.assertEqual(["/page", "/redirect"], InternalServer.paths)
+
+    def test_첫_주소에_연결할_수_없으면_다음_주소로_읽는다(self):
+        addresses = [("::1", self.port), ("127.0.0.1", self.port)]
+        with mock.patch.object(public_proxy, "resolve_public", return_value=addresses):
+            self.assertIn("자격요건", UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/page"))
+
+    def test_연결이_한꺼번에_몰려도_대기열에서_버리지_않는다(self):
+        public_proxy.proxy_url()
+        self.assertGreaterEqual(public_proxy._server.request_queue_size, 128)
 
     def test_이미지_내려받기도_내부_주소에_닿지_않는다(self):
         url = f"http://127.0.0.1:{self.port}/secret"

@@ -12,7 +12,11 @@ _FRONTEND_MOBILE = re.compile(
     re.IGNORECASE,
 )
 _BACKEND = re.compile(
-    r"백엔드|백앤드|back[\s-]?end|서버|\bserver\b|풀\s*스[택텍]|full[\s-]?stack", re.IGNORECASE
+    r"백엔드|백앤드|back[\s-]?end|서버|\bserver\b|풀\s*스[택텍]|full[\s-]?stack"
+    # 영어 문장의 be 와 JavaScript 는 제외
+    r"|(?<![a-z])(?-i:BE)(?![a-z])|(?<![a-z])(java|spring)(?![a-z])|\bapi\s*(서버|개발)"
+    r"|데이터\s*(엔지니어|분석|사이언)|data\s*(engineer|analyst|scientist)",
+    re.IGNORECASE,
 )
 # 사용자가 고른 직무 (2026-12-26). ID 는 원티드 분류 데이터(static.wanted.co.kr/tags?tags=category)
 PLANNING_JOBS = {

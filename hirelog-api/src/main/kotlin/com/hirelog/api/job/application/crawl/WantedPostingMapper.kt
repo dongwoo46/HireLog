@@ -3,12 +3,14 @@ package com.hirelog.api.job.application.crawl
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.hirelog.api.common.logging.log
 import com.hirelog.api.job.application.summary.command.JobSummaryGenerateCommand
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.JobSourceType
 import com.hirelog.api.job.domain.type.RecruitmentPeriodType
 import org.springframework.stereotype.Component
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 /**
  * 원티드 상세 원본(crawl_candidate.detail)을 공고 저장 명령으로 옮기는 변환기
@@ -44,8 +46,7 @@ class WantedPostingMapper(
             source = JobSourceType.URL,
             sourceUrl = url,
             canonicalMap = toSections(payload),
-            recruitmentPeriodType =
-                if (closedDate == null) RecruitmentPeriodType.OPEN_ENDED else RecruitmentPeriodType.FIXED,
+            recruitmentPeriodType = periodTypeOf(payload.dueTime, closedDate),
             openedDate = parseDate(payload.confirmTime),
             closedDate = closedDate,
             skills = source.techStack.orEmpty().map { it.name },
@@ -92,9 +93,22 @@ class WantedPostingMapper(
         }
     }
 
-    // 시각이 붙은 값도 오므로 날짜 10자만 사용
-    private fun parseDate(raw: String?): LocalDate? =
-        raw?.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it.take(10)) }
+    private fun periodTypeOf(rawDueTime: String?, closedDate: LocalDate?): RecruitmentPeriodType = when {
+        closedDate != null -> RecruitmentPeriodType.FIXED
+        rawDueTime.isNullOrBlank() -> RecruitmentPeriodType.OPEN_ENDED
+        else -> RecruitmentPeriodType.UNKNOWN
+    }
+
+    // 시각이 붙은 값도 오므로 날짜 10자만 사용. 날짜 하나 때문에 공고를 잃지 않게 못 읽은 값은 비움(원문은 detail 에 있음)
+    private fun parseDate(raw: String?): LocalDate? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            LocalDate.parse(raw.take(10))
+        } catch (e: DateTimeParseException) {
+            log.warn("[WANTED_DATE_UNREADABLE] raw={}", raw, e)
+            null
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Detail(

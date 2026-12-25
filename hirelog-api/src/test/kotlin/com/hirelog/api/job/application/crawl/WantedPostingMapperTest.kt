@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 
 @DisplayName("WantedPostingMapper 테스트")
@@ -58,6 +59,24 @@ class WantedPostingMapperTest {
 
         assertThat(command.closedDate).isEqualTo(LocalDate.of(2027, 1, 10))
         assertThat(command.recruitmentPeriodType).isEqualTo(RecruitmentPeriodType.FIXED)
+    }
+
+    @ParameterizedTest(name = "마감일 {0}")
+    @ValueSource(strings = ["상시채용", "2026-02-30"])
+    @DisplayName("마감일을 읽을 수 없어도 공고를 버리지 않고 기간을 모름으로 저장한다")
+    fun keepsPostingWithUnreadableDueDate(raw: String) {
+        val command = mapper.map(detailWith("due_time" to raw), url, "예시회사", "백엔드").command
+
+        assertThat(command.closedDate).isNull()
+        assertThat(command.recruitmentPeriodType).isEqualTo(RecruitmentPeriodType.UNKNOWN)
+    }
+
+    @Test
+    @DisplayName("게시일을 읽을 수 없어도 공고를 버리지 않는다")
+    fun keepsPostingWithUnreadableOpenedDate() {
+        val command = mapper.map(detailWith("confirm_time" to "미정"), url, "예시회사", "백엔드").command
+
+        assertThat(command.openedDate).isNull()
     }
 
     @ParameterizedTest(name = "{0}~{1} 신입={2} 경력={3} → {4}, {5}")

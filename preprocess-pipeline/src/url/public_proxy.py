@@ -22,9 +22,11 @@ CHUNK_BYTES = 65536
 # 브라우저의 페이지 열기 제한 60초보다 길게
 MAX_CONNECTION_SECONDS = 90
 MAX_CONNECTION_BYTES = 50 * 1024 * 1024
+# IPv4 를 끝 32비트에 담는 IPv6 대역. 표준 라이브러리는 공개 주소로 봄
+_IPV4_IN_IPV6 = tuple(ipaddress.ip_network(net) for net in ("::/96", "::ffff:0:0:0/96", "64:ff9b::/96"))
 
 _lock = threading.Lock()
-_server: ThreadingHTTPServer | None = None
+_server: "_ProxyServer | None" = None
 
 
 class PrivateAddressError(OSError):
@@ -57,15 +59,23 @@ class _Allowance:
 def is_public(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     ip = getattr(ip, "ipv4_mapped", None) or ip
-    return ip.is_global and not ip.is_multicast
+    if any(ip in network for network in _IPV4_IN_IPV6):
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global and not ip.is_multicast and not getattr(ip, "is_site_local", False)
 
 
-def resolve_public(host: str, port: int) -> tuple[str, int]:
+def resolve_public(host: str, port: int) -> list[tuple[str, int]]:
     """확인한 주소를 그대로 돌려줘 연결 때 이름을 다시 찾지 않게 함"""
     addresses = [str(info[4][0]) for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
     if not addresses or not all(is_public(address) for address in addresses):
         raise PrivateAddressError(f"공개 주소가 아님: {host}")
-    return addresses[0], port
+    return [(address, port) for address in dict.fromkeys(addresses)]
+
+
+class _ProxyServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # 기본값 5 는 동시 연결 32건부터 일부를 거부
+    request_queue_size = 128
 
 
 def proxy_url() -> str:
@@ -73,10 +83,19 @@ def proxy_url() -> str:
     global _server
     with _lock:
         if _server is None:
-            _server = ThreadingHTTPServer(("127.0.0.1", 0), _ProxyHandler)
-            _server.daemon_threads = True
+            _server = _ProxyServer(("127.0.0.1", 0), _ProxyHandler)
             threading.Thread(target=_server.serve_forever, name="public-proxy", daemon=True).start()
         return f"http://127.0.0.1:{_server.server_port}"
+
+
+def _connect_any(addresses: list[tuple[str, int]]) -> socket.socket:
+    """앞 주소가 안 되면 다음 주소로. IPv6 가 안 되는 서버에서 IPv6 가 먼저 나오는 이름이 있음"""
+    for address in addresses[:-1]:
+        try:
+            return socket.create_connection(address, timeout=CONNECT_TIMEOUT_SECONDS)
+        except OSError:
+            logger.info("다음 주소로 다시 연결", extra={"address": address[0]}, exc_info=True)
+    return socket.create_connection(addresses[-1], timeout=CONNECT_TIMEOUT_SECONDS)
 
 
 def requests_proxies() -> dict[str, str]:
@@ -131,7 +150,7 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         """실패하면 응답 없이 끊음. 오류 응답을 주면 브라우저가 그 글을 페이지 내용으로 읽음"""
         self.close_connection = True
         try:
-            return socket.create_connection(resolve_public(host or "", port), timeout=CONNECT_TIMEOUT_SECONDS)
+            return _connect_any(resolve_public(host or "", port))
         except PrivateAddressError:
             logger.warning("공개 주소가 아닌 요청 거부", extra={"host": host, "port": port})
         except OSError:
@@ -164,8 +183,8 @@ class _ProxyHandler(BaseHTTPRequestHandler):
     def handle(self):
         try:
             super().handle()
-        except ConnectionLimitError as error:
-            logger.warning("중계 한도 초과로 끊음", extra={"target": self.path, "limit": str(error)})
+        except ConnectionLimitError:
+            logger.warning("중계 한도 초과로 끊음", extra={"target": self.path}, exc_info=True)
             self._reset()
         except OSError:
             logger.debug("중계 연결 끊김", exc_info=True)
