@@ -48,7 +48,11 @@ _ROW_HEAD = re.compile(rb"([0-9a-f]*):")
 _TEXT_HEAD = re.compile(rb"T([0-9a-f]+),")
 # 모듈 선언(I[...])과 힌트(HL[...]) 행은 공고 데이터가 아님
 _JSON_STARTS = (b"[", b"{", b'"')
-_REFERENCE = re.compile(r"\$([0-9a-f]+)")
+# $48 은 행 전체, $48:3:address 는 행 안쪽 값
+_REFERENCE = re.compile(r"\$([0-9a-f]+)((?::[^\s:]+)*)")
+# $L77, $@5, $D2026-... 처럼 값으로 풀 수 없는 React 표시
+_UNSUPPORTED_REFERENCE = re.compile(r"\$[@A-Z]\S*")
+_ELEMENT_INDEX = {"type": 1, "key": 2, "props": 3}
 
 
 class DetailParseError(Exception):
@@ -159,10 +163,24 @@ def _resolve_text(text: str, rows: Dict[str, Any]) -> Any:
         return text[1:]
     reference = _REFERENCE.fullmatch(text)
     if reference is None:
+        if _UNSUPPORTED_REFERENCE.fullmatch(text):
+            raise DetailParseError(f"unresolved reference: {text}")
         return text
-    if reference.group(1) not in rows:
-        raise DetailParseError(f"unresolved reference: {text}")
-    return rows[reference.group(1)]
+    try:
+        value = rows[reference.group(1)]
+        for key in reference.group(2).split(":")[1:]:
+            value = _child_of(value, key)
+    except (LookupError, TypeError, ValueError) as exc:
+        raise DetailParseError(f"unresolved reference: {text}") from exc
+    # 글 행은 이미 완성된 글이라 $ 로 시작해도 다시 풀지 않음
+    return value if isinstance(value, str) else _resolve(value, rows)
+
+
+def _child_of(node: Any, key: str) -> Any:
+    if isinstance(node, list):
+        is_element = bool(node) and node[0] == "$"
+        return node[_ELEMENT_INDEX[key] if is_element and key in _ELEMENT_INDEX else int(key)]
+    return node[key]
 
 
 def _require_fields(payload: Dict[str, Any]) -> None:

@@ -67,6 +67,18 @@ class WantedDetailParserTest(unittest.TestCase):
         with self.assertRaisesRegex(DetailParseError, r"\$99"):
             parse_wanted_detail(_page(_payload(benefits="$99")), JOB_ID)
 
+    def test_다른_행의_안쪽을_가리키는_참조를_따라간다(self):
+        payload = _payload(address="$48:3:initialData:company")
+
+        detail = parse_wanted_detail(_page(payload), JOB_ID)
+
+        self.assertEqual(detail.payload["address"]["company_name"], "회사")
+
+    def test_풀지_못하는_참조는_글로_저장하지_않고_실패한다(self):
+        for value in ("$48:3:nowhere", "$L77", "$@5", "$D2026-12-26T00:00:00.000Z"):
+            with self.subTest(value), self.assertRaises(DetailParseError):
+                parse_wanted_detail(_page(_payload(address=value)), JOB_ID)
+
     def test_달러_금액은_참조로_보지_않는다(self):
         detail = parse_wanted_detail(_page(_payload(benefits="$100 지원")), JOB_ID)
 

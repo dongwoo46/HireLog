@@ -172,6 +172,16 @@ class VisitDetailsTest(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(CollectBlockedError):
                 self.visit({"a": status, "b": 200})
 
+    def test_기다리는_사이_차단되면_다음_공고를_열지_않는다(self):
+        blocked = []
+        page = _DetailPage({"a": 200, "b": 200})
+        page.wait_for_timeout = lambda _: blocked.append("https://www.wanted.co.kr/api/x")
+
+        with self.assertRaises(CollectBlockedError):
+            _visit_details(page, ["a", "b"], blocked, lambda *_: None, lambda *_: None, 7)
+
+        self.assertEqual(page.current, "a")
+
     def test_데이터_요청이_차단돼도_중단한다(self):
         with self.assertRaises(CollectBlockedError):
             self.visit({"a": 200}, blocked=["https://www.wanted.co.kr/api/x"])

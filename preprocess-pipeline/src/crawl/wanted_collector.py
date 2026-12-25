@@ -27,7 +27,7 @@ LATEST_ORDER = "job.latest_order"
 # (실측: 필터 없음 100건 중 37건이 최소 경력 3년 초과, 적용 후 60건 중 0건)
 YEARS_FROM = 0
 YEARS_TO = 5
-# 키는 crawl_candidate.source_list 값. 경력 범위가 바뀌면 새 목록으로 보고 기준선을 다시 만든다
+# 키는 crawl_candidate.source_lists 값. 경력 범위가 바뀌면 새 목록이라 기준선 재생성
 LIST_URLS = {
     f"{name}:{YEARS_FROM}-{YEARS_TO}": (
         f"https://www.wanted.co.kr/wdlist/{path}"
@@ -160,6 +160,7 @@ def _visit_details(
     for index, url in enumerate(urls):
         if index:
             page.wait_for_timeout(interval_ms)
+            _raise_if_blocked(blocked_urls)
         try:
             html = _detail_html(page, url)
         except (PlaywrightError, DetailUnavailableError) as exc:

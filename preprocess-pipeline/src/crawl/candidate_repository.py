@@ -33,15 +33,17 @@ ON CONFLICT (url) DO UPDATE
        updated_at = CURRENT_TIMESTAMP
 """
 
-MAX_DETAIL_ATTEMPTS = 3
+# 내려간 공고(404·410)만 포기. 파서 오류나 접속 장애로 포기하면 고친 뒤에도 공고를 잃음
+MAX_GONE_ATTEMPTS = 3
 _SELECT_LISTS_SQL = (
     "SELECT DISTINCT unnest(source_lists) FROM crawl_candidate"
     " WHERE source_lists IS NOT NULL"
 )
+# 계속 실패하는 공고가 새 공고의 자리를 차지하지 않게 실패가 적은 순
 _SELECT_DETAIL_TARGETS_SQL = """
 SELECT url FROM crawl_candidate
  WHERE status = 'PENDING' AND source_lists IS NOT NULL AND detail IS NULL
- ORDER BY id LIMIT %s
+ ORDER BY attempt_count, id LIMIT %s
 """
 # attempt_count 는 Spring 저장 단계와 함께 쓰므로 상세 저장에 성공하면 0 으로 초기화
 _SAVE_DETAIL_SQL = """
@@ -59,7 +61,7 @@ UPDATE crawl_candidate
 _DETAIL_FAILURE_SQL = """
 UPDATE crawl_candidate
    SET attempt_count = attempt_count + 1, last_error = %s, updated_at = CURRENT_TIMESTAMP,
-       status = CASE WHEN attempt_count + 1 >= %s THEN 'FAILED' ELSE status END
+       status = CASE WHEN %s AND attempt_count + 1 >= %s THEN 'FAILED' ELSE status END
  WHERE url = %s AND status = 'PENDING' AND detail IS NULL
 """
 _MAX_ERROR_LENGTH = 500
@@ -101,11 +103,11 @@ def exclude_candidate(dsn: str, url: str, reason: str) -> None:
     _execute(dsn, _EXCLUDE_SQL, (reason, url))
 
 
-def record_detail_failure(dsn: str, url: str, message: str) -> None:
+def record_detail_failure(dsn: str, url: str, message: str, *, gone: bool) -> None:
     _execute(
         dsn,
         _DETAIL_FAILURE_SQL,
-        (message[:_MAX_ERROR_LENGTH], MAX_DETAIL_ATTEMPTS, url),
+        (message[:_MAX_ERROR_LENGTH], gone, MAX_GONE_ATTEMPTS, url),
     )
 
 

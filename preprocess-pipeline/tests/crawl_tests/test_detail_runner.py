@@ -55,6 +55,8 @@ class DetailRunnerTest(unittest.TestCase):
                 with self.assertLogs("crawl.detail_runner", level="WARNING"):
                     result = self.run_details()
                 self.assertEqual((result.gone, result.failed), expected)
+                gone = self.repo["record_detail_failure"].call_args.kwargs["gone"]
+                self.assertEqual(gone, status == 404)
 
     def test_비어_있는_항목과_바뀐_항목을_센다(self):
         self.parse.return_value = _detail(added=("new_field",))
@@ -98,9 +100,19 @@ class DetailRunnerTest(unittest.TestCase):
             result = self.run_details()
 
         self.repo["record_detail_failure"].assert_called_once_with(
-            "dsn", URL, "DetailParseError: broken"
+            "dsn", URL, "DetailParseError: broken", gone=False
         )
         self.assertTrue(result.all_failed)
+
+    def test_예상과_다른_모양의_값은_그_공고만_실패로_기록한다(self):
+        for error in (AttributeError("no get"), UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")):
+            with self.subTest(type(error).__name__):
+                self.repo["record_detail_failure"].reset_mock()
+                self.parse.side_effect = error
+                with self.assertLogs("crawl.detail_runner", level="WARNING"):
+                    result = self.run_details()
+                self.repo["record_detail_failure"].assert_called_once()
+                self.assertEqual((result.saved, result.failed), (0, 1))
 
     def test_DB가_거부하는_값이_든_공고는_실패로_기록하고_넘어간다(self):
         # JSONB 는 NUL 문자를 거부함. 예외가 새면 그 공고가 매 회차 뒤의 공고를 모두 막음

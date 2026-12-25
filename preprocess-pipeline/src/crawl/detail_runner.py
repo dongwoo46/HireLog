@@ -25,6 +25,16 @@ from crawl.wanted_filter import first_filter
 logger = logging.getLogger("crawl.detail_runner")
 
 _JOB_ID = re.compile(r"/wd/([0-9]+)$")
+# 공고 한 건의 값이 예상과 다를 때 나는 예외. DB 연결 오류는 회차 전체를 멈춰야 해서 제외
+_BROKEN_POSTING_ERRORS = (
+    DetailParseError,
+    psycopg.DataError,
+    AttributeError,
+    TypeError,
+    LookupError,
+    ValueError,
+    RecursionError,
+)
 
 
 @dataclass
@@ -68,20 +78,26 @@ def run_details(dsn: str, limit: int, result: DetailResult) -> None:
     def on_failure(url: str, exc: Exception) -> None:
         _count_failure(result, exc)
         logger.warning("[CRAWL_DETAIL_FAILED]", exc_info=exc, extra={"url": url})
-        record_detail_failure(dsn, url, f"{type(exc).__name__}: {exc}")
+        record_detail_failure(
+            dsn, url, f"{type(exc).__name__}: {exc}", gone=_is_gone(exc)
+        )
 
     def on_html(url: str, html: str) -> None:
         try:
             _store(dsn, url, html, result)
-        except (DetailParseError, psycopg.DataError) as exc:
+        except _BROKEN_POSTING_ERRORS as exc:
             on_failure(url, exc)
 
     collect_details(fetch_detail_targets(dsn, limit), on_html, on_failure)
     logger.info("[CRAWL_DETAIL_DONE]", extra=result.metrics())
 
 
+def _is_gone(exc: Exception) -> bool:
+    return isinstance(exc, DetailUnavailableError) and exc.gone
+
+
 def _count_failure(result: DetailResult, exc: Exception) -> None:
-    if isinstance(exc, DetailUnavailableError) and exc.gone:
+    if _is_gone(exc):
         result.gone += 1
         return
     result.failed += 1
