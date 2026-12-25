@@ -3,6 +3,8 @@ import requests
 import logging
 from typing import Optional
 
+from url.public_proxy import requests_proxies
+
 logger = logging.getLogger(__name__)
 
 # 기본 timeout (환경 변수로 오버라이드 가능)
@@ -37,7 +39,9 @@ class UrlFetcher:
         현재는 정적 요청 시도 후 실패하거나 특정 조건에서 JS 렌더링(미구현)을 고려하는 구조.
         """
         try:
-            response = requests.get(url, headers=self.headers, timeout=self.timeout)
+            response = requests.get(
+                url, headers=self.headers, timeout=self.timeout, proxies=requests_proxies()
+            )
             response.raise_for_status()
 
             # requests는 charset 미지정 응답에 ISO-8859-1을 기본 적용할 수 있어
@@ -55,8 +59,8 @@ class UrlFetcher:
                     try:
                         html_content = raw.decode(enc)
                         break
-                    except (UnicodeDecodeError, LookupError):
-                        continue
+                    except UnicodeDecodeError:
+                        logger.debug("Decode failed, trying next encoding", extra={"encoding": enc}, exc_info=True)
                 else:
                     html_content = raw.decode("utf-8", errors="replace")
             else:
@@ -69,8 +73,8 @@ class UrlFetcher:
 
             return html_content
 
-        except requests.RequestException as e:
-            logger.error("URL fetch failed", extra={"url": url, "error": str(e)})
+        except requests.RequestException:
+            logger.exception("URL fetch failed", extra={"url": url})
             raise
 
     def _needs_js_rendering(self, html: str) -> bool:

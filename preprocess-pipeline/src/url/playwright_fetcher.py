@@ -4,6 +4,8 @@ import logging
 import time
 from typing import Optional, List
 
+from url.public_proxy import chromium_proxy
+
 logger = logging.getLogger(__name__)
 
 # Playwright 설치 여부 확인
@@ -96,7 +98,7 @@ class PlaywrightFetcher:
 
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=self.headless)
+                browser = p.chromium.launch(headless=self.headless, proxy=chromium_proxy())
 
                 try:
                     context = browser.new_context(
@@ -116,10 +118,7 @@ class PlaywrightFetcher:
                     time.sleep(2)  # JS 렌더링 대기
 
                     # networkidle 대기 시도 (최대 10초)
-                    try:
-                        page.wait_for_load_state("networkidle", timeout=10000)
-                    except:
-                        pass  # 타임아웃 무시
+                    self._wait_for_load(page, "networkidle", 10000)
 
                     time.sleep(1)  # 추가 대기
 
@@ -145,12 +144,16 @@ class PlaywrightFetcher:
                 finally:
                     browser.close()
 
-        except Exception as e:
-            logger.error(
-                "Playwright fetch failed",
-                extra={"url": url, "error": str(e)},
-            )
+        except Exception:
+            logger.exception("Playwright fetch failed", extra={"url": url})
             raise
+
+    def _wait_for_load(self, page, state: str, timeout_ms: int) -> None:
+        """추가 로딩 대기. 끝나지 않아도 지금까지 열린 화면으로 진행"""
+        try:
+            page.wait_for_load_state(state, timeout=timeout_ms)
+        except Exception:
+            logger.warning("Page load wait failed", extra={"state": state}, exc_info=True)
 
     def _scroll_page(self, page) -> None:
         """페이지를 스크롤하여 lazy load 콘텐츠를 로드한다."""
@@ -178,8 +181,8 @@ class PlaywrightFetcher:
             """)
             time.sleep(0.3)
 
-        except Exception as e:
-            logger.debug("Page scroll failed", extra={"error": str(e)})
+        except Exception:
+            logger.warning("Page scroll failed", exc_info=True)
 
     def _click_expand_buttons(self, page) -> int:
         """
@@ -208,18 +211,15 @@ class PlaywrightFetcher:
                                     extra={"method": "role", "text": text, "index": i},
                                 )
                                 time.sleep(1)
-                                try:
-                                    page.wait_for_load_state("networkidle", timeout=3000)
-                                except:
-                                    pass
+                                self._wait_for_load(page, "networkidle", 3000)
                                 break
-                        except Exception as e:
-                            logger.debug("Expand button click failed", extra={"text": text, "error": str(e)})
+                        except Exception:
+                            logger.warning("Expand button click failed", extra={"text": text}, exc_info=True)
                             continue
                     if clicked_count > 0:
                         continue  # 이 텍스트 패턴은 성공, 다음 패턴으로
-            except Exception as e:
-                logger.debug("Expand button search failed", extra={"text": text, "error": str(e)})
+            except Exception:
+                logger.warning("Expand button search failed", extra={"text": text}, exc_info=True)
 
             # 방법 2: get_by_text 후 부모 button 찾아 클릭
             try:
@@ -255,24 +255,15 @@ class PlaywrightFetcher:
 
                                 clicked_count += 1
                                 time.sleep(1)
-                                try:
-                                    page.wait_for_load_state("networkidle", timeout=3000)
-                                except:
-                                    pass
+                                self._wait_for_load(page, "networkidle", 3000)
                                 break
 
-                        except Exception as click_error:
-                            logger.debug(
-                                "Expand button click failed",
-                                extra={"text": text, "error": str(click_error)},
-                            )
+                        except Exception:
+                            logger.warning("Expand button click failed", extra={"text": text}, exc_info=True)
                             continue
 
-            except Exception as e:
-                logger.debug(
-                    "Expand button search failed",
-                    extra={"text": text, "error": str(e)},
-                )
+            except Exception:
+                logger.warning("Expand button search failed", extra={"text": text}, exc_info=True)
                 continue
 
         # 방법 2: JavaScript로 직접 클릭 (fallback)
@@ -327,13 +318,10 @@ class PlaywrightFetcher:
             if result > 0:
                 logger.debug("JS expand buttons clicked", extra={"clicked_count": result})
                 time.sleep(1)
-                try:
-                    page.wait_for_load_state("networkidle", timeout=3000)
-                except:
-                    pass
+                self._wait_for_load(page, "networkidle", 3000)
 
             return result
 
-        except Exception as e:
-            logger.debug("JS expand click failed", extra={"error": str(e)})
+        except Exception:
+            logger.warning("JS expand click failed", exc_info=True)
             return 0
