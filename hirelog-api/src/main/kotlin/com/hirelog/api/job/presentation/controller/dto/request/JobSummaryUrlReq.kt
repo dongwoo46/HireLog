@@ -15,6 +15,7 @@ data class JobSummaryUrlReq(
     val brandPositionName: String,
 
     @field:NotBlank(message = "url은 필수입니다")
+    @field:Size(max = 1000, message = "url은 1000자를 초과할 수 없습니다")
     @field:URL(message = "유효한 URL 형식이 아닙니다")
     val url: String,
 )

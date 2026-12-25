@@ -33,7 +33,7 @@ class CrawlCandidateSubmitSchedulerTest {
     }
 
     @Test
-    @DisplayName("한 건이 실패해도 실패를 기록하고 나머지를 계속 처리한다")
+    @DisplayName("한 건이 실패해도 예외 종류만 기록하고 나머지를 계속 처리한다")
     fun continuesAfterFailure() {
         every { command.findPendingIds(any()) } returns listOf(1L, 2L, 3L)
         every { submitService.submit(1L) } returns true
@@ -42,7 +42,7 @@ class CrawlCandidateSubmitSchedulerTest {
 
         scheduler.submitPending()
 
-        verify { submitService.recordFailure(2L, "boom") }
+        verify { submitService.recordFailure(2L, "IllegalStateException") }
         verify { submitService.submit(3L) }
     }
 

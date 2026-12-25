@@ -14,5 +14,6 @@ data class JobSummaryTextReq(
     val brandPositionName: String,
 
     @field:NotBlank(message = "jdText는 비어 있을 수 없습니다")
+    @field:Size(max = 50_000, message = "jdText는 50,000자를 초과할 수 없습니다")
     val jdText: String,
 )

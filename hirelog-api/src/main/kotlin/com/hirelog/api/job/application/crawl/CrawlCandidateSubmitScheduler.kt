@@ -53,14 +53,17 @@ class CrawlCandidateSubmitScheduler(
 
     /**
      * 실패 기록 자체가 실패해도 남은 후보 처리를 멈추지 않는다
+     *
+     * 메시지에는 접속 정보나 SQL 이 실릴 수 있어 DB 와 장애 기록에는 예외 종류만 남김
      */
     private fun recordFailureSafely(id: Long, cause: Exception) {
+        log.error("[CRAWL_CANDIDATE_SUBMIT_ERROR] id={}", id, cause)
         try {
-            submitService.recordFailure(id, cause.message)
+            submitService.recordFailure(id, cause.javaClass.simpleName)
         } catch (e: Exception) {
             log.error(
                 "[CRAWL_CANDIDATE_RECORD_FAILURE_FAILED] id={}, cause={}, error={}",
-                id, cause.message, e.message, e
+                id, cause.javaClass.simpleName, e.message, e
             )
         }
     }
