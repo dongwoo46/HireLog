@@ -66,6 +66,23 @@ def _card(job_id, position, company, badge=""):
 
 class WantedListParserTest(unittest.TestCase):
 
+    def test_클래스_앞부분이_배포_해시로_바뀌어도_카드를_읽는다(self):
+        # 2026-12-26 실측. 접두가 JobCard_ 에서 MKiT4W_ 로 바뀌어 전 카드가 버려짐
+        html = (
+            '<a href="/wd/405043">'
+            '<span class="MKiT4W_JobCard__body__position montage-1prdyft">Data Engineer</span>'
+            '<span class="_6IBPeG_CompanyNameWithLocationPeriod__company montage-1err02v">리소리우스</span>'
+            "</a>"
+        )
+
+        candidates, skipped = parse_wanted_list(html)
+
+        self.assertEqual(skipped, 0)
+        self.assertEqual(
+            [(c.position_name, c.brand_name) for c in candidates],
+            [("Data Engineer", "리소리우스")],
+        )
+
     def test_카드에서_회사와_포지션과_URL을_뽑는다(self):
         html = _card(400069, "서버 개발자", "롯데카드")
 

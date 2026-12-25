@@ -14,13 +14,46 @@ _FRONTEND_MOBILE = re.compile(
 _BACKEND = re.compile(
     r"백엔드|백앤드|back[\s-]?end|서버|\bserver\b|풀\s*스[택텍]|full[\s-]?stack", re.IGNORECASE
 )
+# 사용자가 고른 직무 (2026-12-26). ID 는 원티드 분류 데이터(static.wanted.co.kr/tags?tags=category)
+PLANNING_JOBS = {
+    559: "PM·PO",
+    565: "서비스 기획자",
+    656: "데이터 분석가",
+    10809: "AX 컨설턴트",
+}
+UNINTERESTED_JOBS = {
+    672: "하드웨어 엔지니어",
+    658: "임베디드 개발자",
+    900: "C,C++ 개발자",
+    898: "그래픽스 엔지니어",
+    10112: "VR 엔지니어",
+    896: "영상,음성 엔지니어",
+    665: "시스템,네트워크 관리자",
+    1026: "기술지원",
+    676: "QA,테스트 엔지니어",
+    10231: "DBA",
+    10230: "ERP전문가",
+    10531: "RPA 엔지니어",
+    661: ".NET 개발자",
+    893: "PHP 개발자",
+    894: "루비온레일즈 개발자",
+    1027: "블록체인 플랫폼 엔지니어",
+    795: "CTO,Chief Technology Officer",
+    793: "CIO,Chief Information Officer",
+    10536: "테크니컬 라이터",
+    10807: "AI 데이터 제작자",
+}
+# «기획» 단독은 마케팅·광고 기획자까지 통과시킴
 _ALLOWED_NON_DEVELOPMENT = re.compile(
-    r"product\s*owner|프로덕트\s*오너|기획|\bpo\b|\bfde\b|forward[\s-]deployed", re.IGNORECASE
+    r"product\s*(owner|manager)|프로덕트\s*(오너|매니저)|(서비스|제품|웹|앱|화면)\s*기획"
+    r"|\bp[om]\b|\bfde\b|forward[\s-]deployed",
+    re.IGNORECASE,
 )
 
 
 class FilterReason(str, Enum):
     NOT_DEVELOPMENT = "NOT_DEVELOPMENT"
+    UNINTERESTED_JOB = "UNINTERESTED_JOB"
     FRONTEND_MOBILE_ONLY = "FRONTEND_MOBILE_ONLY"
     LOCATION = "LOCATION"
 
@@ -30,7 +63,11 @@ def first_filter(payload: Dict[str, Any]) -> Optional[FilterReason]:
     position = payload.get("position") or ""
     if _is_not_development(payload, position):
         return FilterReason.NOT_DEVELOPMENT
-    if _is_frontend_mobile_only(_child_tags(payload), position):
+    tags = _child_tags(payload)
+    interested = [tag for tag in tags if tag.get("id") not in UNINTERESTED_JOBS]
+    if tags and not interested:
+        return FilterReason.UNINTERESTED_JOB
+    if _is_frontend_mobile_only([tag["text"] for tag in interested], position):
         return FilterReason.FRONTEND_MOBILE_ONLY
     if _is_far(payload):
         return FilterReason.LOCATION
@@ -41,6 +78,8 @@ def _is_not_development(payload: Dict[str, Any], position: str) -> bool:
     parent = (payload.get("category_tag") or {}).get("parent_tag") or {}
     parent_id = parent.get("id")
     if parent_id is None or parent_id == DEVELOPMENT_CATEGORY_ID:
+        return False
+    if any(tag.get("id") in PLANNING_JOBS for tag in _child_tags(payload)):
         return False
     return _ALLOWED_NON_DEVELOPMENT.search(position) is None
 
@@ -59,6 +98,6 @@ def _is_far(payload: Dict[str, Any]) -> bool:
     return not location.startswith(ALLOWED_LOCATIONS)
 
 
-def _child_tags(payload: Dict[str, Any]) -> List[str]:
+def _child_tags(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     tags = (payload.get("category_tag") or {}).get("child_tags") or []
-    return [tag["text"] for tag in tags if tag.get("text")]
+    return [tag for tag in tags if tag.get("text")]

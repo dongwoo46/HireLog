@@ -1,0 +1,90 @@
+# tests/crawl_tests/test_run_repository_db.py
+#
+# 실행·장애 기록 SQL 을 실제 Postgres 에서 확인. CRAWL_TEST_DSN 이 없으면 건너뜀
+# 주의: 두 표를 지우고 다시 만들므로 빈 시험용 DB 만 넘길 것
+
+import os
+import unittest
+from pathlib import Path
+
+import psycopg
+
+from crawl import run_repository as repo
+from crawl.run_report import Incident, Judgement, RunStatus
+
+DSN = os.environ.get("CRAWL_TEST_DSN", "")
+_MIGRATION = (
+    Path(__file__).resolve().parents[3]
+    / "hirelog-api/src/main/resources/db/migration/V17__create_pipeline_run_and_system_incident.sql"
+)
+_BLOCKED = Incident("BLOCKED", "차단", {"status": 403})
+
+
+@unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
+class RunRepositoryDbTest(unittest.TestCase):
+
+    def setUp(self):
+        with psycopg.connect(DSN) as connection:
+            connection.execute("DROP TABLE IF EXISTS pipeline_run, system_incident")
+            connection.execute(_MIGRATION.read_text(encoding="utf-8"))
+
+    def query(self, sql):
+        with psycopg.connect(DSN) as connection:
+            return connection.execute(sql).fetchall()
+
+    def finish(self, found=(), healthy=(), status=RunStatus.SUCCEEDED):
+        run_id = repo.start_run(DSN).run_id
+        repo.finish_run(DSN, run_id, status, {"n": 1}, Judgement(list(found), list(healthy)))
+
+    def test_실행_결과를_남긴다(self):
+        self.finish(status=RunStatus.BLOCKED)
+
+        self.assertEqual(
+            self.query("SELECT job_name, status, metrics, finished_at IS NOT NULL FROM pipeline_run"),
+            [("wanted-crawl", "BLOCKED", {"n": 1}, True)],
+        )
+
+    def test_같은_장애는_한_행에_횟수만_올린다(self):
+        self.finish([_BLOCKED])
+        self.finish([_BLOCKED])
+
+        self.assertEqual(
+            self.query("SELECT source, type, status, occurrence_count FROM system_incident"),
+            [("wanted-crawl", "BLOCKED", "OPEN", 2)],
+        )
+
+    def test_정상으로_판정한_종류만_자동으로_해결한다(self):
+        self.finish([_BLOCKED, Incident("LIST_EMPTY", "빈 목록", {})])
+        self.finish(healthy=["BLOCKED"])
+
+        self.assertEqual(
+            self.query("SELECT type, status, resolution FROM system_incident ORDER BY type"),
+            [("BLOCKED", "RESOLVED", "AUTO"), ("LIST_EMPTY", "OPEN", None)],
+        )
+
+    def test_해결된_뒤_다시_나면_새_장애로_남긴다(self):
+        self.finish([_BLOCKED])
+        self.finish(healthy=["BLOCKED"])
+        self.finish([_BLOCKED])
+
+        self.assertEqual(
+            self.query("SELECT status, occurrence_count FROM system_incident ORDER BY id"),
+            [("RESOLVED", 1), ("OPEN", 1)],
+        )
+
+    def test_오래_멈춘_실행만_끊긴_것으로_본다(self):
+        self.assertFalse(repo.start_run(DSN).interrupted)
+        # 수동 수집과 정기 수집은 겹쳐 돌 수 있음
+        self.assertFalse(repo.start_run(DSN).interrupted)
+        with psycopg.connect(DSN) as connection:
+            connection.execute("UPDATE pipeline_run SET started_at = started_at - interval '4 hours'")
+
+        self.assertTrue(repo.start_run(DSN).interrupted)
+        self.assertEqual(
+            self.query("SELECT status, count(*) FROM pipeline_run GROUP BY status ORDER BY status"),
+            [("FAILED", 2), ("RUNNING", 1)],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

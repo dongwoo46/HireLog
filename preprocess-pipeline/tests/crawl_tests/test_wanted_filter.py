@@ -7,12 +7,26 @@ import unittest
 from crawl.wanted_filter import FilterReason, first_filter
 
 
+# 2026-12-26 원티드 분류 데이터의 직무 ID
+_IDS = {
+    "서버 개발자": 872,
+    "C,C++ 개발자": 900,
+    "임베디드 개발자": 658,
+    "QA,테스트 엔지니어": 676,
+    "PM·PO": 559,
+    "서비스 기획자": 565,
+    "데이터 분석가": 656,
+    "AX 컨설턴트": 10809,
+    "사업개발·기획자": 564,
+}
+
+
 def _payload(position="백엔드 개발자", parent=518, tags=("서버 개발자",), location="서울", remote=False):
     return {
         "position": position,
         "category_tag": {
             "parent_tag": {"id": parent, "text": ""},
-            "child_tags": [{"id": i, "text": text} for i, text in enumerate(tags)],
+            "child_tags": [{"id": _IDS.get(text, 0), "text": text} for text in tags],
         },
         "address": {"location": location},
         "is_remote_work": remote,
@@ -68,6 +82,42 @@ class FirstFilterTest(unittest.TestCase):
         for position in ("Product Owner", "서비스 기획자", "FDE", "Forward Deployed Engineer", "PO"):
             with self.subTest(position=position):
                 self.assertPassed(position=position, parent=507, tags=())
+
+    def test_기획_분류면_제목과_상관없이_통과한다(self):
+        self.assertPassed(position="결제 서비스 담당", parent=507, tags=("서비스 기획자",))
+        self.assertPassed(position="결제 담당", parent=507, tags=("PM·PO", "경영지원"))
+
+    def test_고른_기획_직무만_통과하고_나머지_경영_직무는_제외한다(self):
+        for tag in ("데이터 분석가", "AX 컨설턴트"):
+            with self.subTest(tag=tag):
+                self.assertPassed(position="담당자", parent=507, tags=(tag,))
+        self.assertExcluded(
+            FilterReason.NOT_DEVELOPMENT, position="담당자", parent=507, tags=("사업개발·기획자",)
+        )
+
+    def test_관심_없는_직무만_붙은_공고는_제외한다(self):
+        self.assertExcluded(
+            FilterReason.UNINTERESTED_JOB,
+            position="펌웨어 개발자",
+            tags=("C,C++ 개발자", "임베디드 개발자"),
+        )
+
+    def test_관심_있는_직무가_하나라도_붙으면_통과한다(self):
+        self.assertPassed(position="엔진 개발자", tags=("C,C++ 개발자", "서버 개발자"))
+
+    def test_관심_없는_직무와_프론트만_붙으면_제외한다(self):
+        self.assertExcluded(
+            FilterReason.FRONTEND_MOBILE_ONLY,
+            position="웹 품질 담당",
+            tags=("QA,테스트 엔지니어", "프론트엔드 개발자"),
+        )
+
+    def test_마케팅_광고_기획은_제외한다(self):
+        for position, tag in (("광고 기획자", "광고 기획자(AE)"), ("마케팅 기획", "마케터")):
+            with self.subTest(position=position):
+                self.assertExcluded(
+                    FilterReason.NOT_DEVELOPMENT, position=position, parent=523, tags=(tag,)
+                )
 
     def test_단어_일부가_PO와_같다고_통과시키지_않는다(self):
         self.assertExcluded(

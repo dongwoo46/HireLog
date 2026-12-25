@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Iterable, List, Optional, Set, Tuple
+from typing import AbstractSet, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -23,8 +23,8 @@ MAX_POSITION_NAME_LENGTH = 255
 # \d 는 유니코드 숫자까지 받으므로 ASCII 숫자만 쓴다
 _JOB_PATH = re.compile(r"^/wd/([0-9]+)/?$")
 
-# 클래스 해시 접미사가 배포마다 바뀌므로 접두 일치로만 찾는다
-_POSITION_SELECTOR = '[class*="JobCard_JobCard__body__position"]'
+# 클래스 해시가 배포에 따라 앞뒤로 붙어 가운데 이름으로만 찾음
+_POSITION_SELECTOR = '[class*="JobCard__body__position"]'
 _COMPANY_SELECTOR = '[class*="CompanyNameWithLocationPeriod__company"]'
 
 
@@ -86,7 +86,7 @@ def canonical_job_url(href: str) -> Optional[str]:
     return None if job_id is None else f"{WANTED_BASE_URL}/wd/{job_id}"
 
 
-def is_caught_up(hrefs: Iterable[str], known_urls: Set[str]) -> bool:
+def is_caught_up(hrefs: Iterable[str], known_urls: AbstractSet[str]) -> bool:
     """
     새로 불러온 카드 링크가 전부 이미 저장된 URL 이면 True.
 

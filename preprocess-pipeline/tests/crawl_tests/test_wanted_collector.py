@@ -5,8 +5,11 @@
 import unittest
 
 from crawl.wanted_collector import (
-    LIST_URL,
+    LIST_URLS,
+    CollectBlockedError,
+    DetailUnavailableError,
     _scroll_until_done,
+    _visit_details,
     is_block_response,
     is_wanted_host,
 )
@@ -82,8 +85,6 @@ class ScrollUntilDoneTest(unittest.TestCase):
         self.assertEqual(logs.records[0].getMessage(), "[CRAWL_WANTED_SCROLL_CAP_REACHED]")
 
     def test_차단_응답이_있으면_스크롤_전에_중단한다(self):
-        from crawl.wanted_collector import CollectBlockedError
-
         page = _FakePage([_hrefs(1, 20)])
 
         with self.assertRaises(CollectBlockedError):
@@ -95,12 +96,85 @@ class ScrollUntilDoneTest(unittest.TestCase):
 
 class ListUrlTest(unittest.TestCase):
 
-    def test_개발_직군_최신순_신입에서_3년차로_고정되어_있다(self):
+    def test_개발과_고른_기획_목록을_최신순_신입에서_5년차로_본다(self):
+        query = "?job_sort=job.latest_order&years=0&years=5"
+        base = "https://www.wanted.co.kr/wdlist"
         self.assertEqual(
-            LIST_URL,
-            "https://www.wanted.co.kr/wdlist/518"
-            "?job_sort=job.latest_order&years=0&years=3",
+            LIST_URLS,
+            {
+                "development:0-5": f"{base}/518{query}",
+                "product-owner:0-5": f"{base}/507/559{query}",
+                "service-planner:0-5": f"{base}/507/565{query}",
+                "data-analyst:0-5": f"{base}/507/656{query}",
+                "ax-consultant:0-5": f"{base}/507/10809{query}",
+            },
         )
+
+
+class _Response:
+    def __init__(self, status):
+        self.status = status
+
+
+class _DetailPage:
+    """url 별 상태코드를 돌려주는 가짜 page."""
+
+    def __init__(self, statuses):
+        self.statuses = statuses
+        self.current = None
+        self.waits = []
+
+    def goto(self, url, **_):
+        self.current = url
+        return _Response(self.statuses[url])
+
+    def evaluate(self, _):
+        pass
+
+    def wait_for_function(self, *_, **__):
+        pass
+
+    def wait_for_timeout(self, ms):
+        self.waits.append(ms)
+
+    def content(self):
+        return f"html:{self.current}"
+
+
+class VisitDetailsTest(unittest.TestCase):
+
+    def visit(self, statuses, blocked=()):
+        page, got, failed = _DetailPage(statuses), [], []
+        _visit_details(
+            page,
+            list(statuses),
+            list(blocked),
+            lambda url, html: got.append((url, html)),
+            lambda url, exc: failed.append((url, type(exc))),
+            7,
+        )
+        return page, got, failed
+
+    def test_공고_사이에만_간격을_둔다(self):
+        page, got, _ = self.visit({"a": 200, "b": 200})
+
+        self.assertEqual(got, [("a", "html:a"), ("b", "html:b")])
+        self.assertEqual(page.waits, [7])
+
+    def test_내려간_공고는_실패로_알리고_다음으로_넘어간다(self):
+        _, got, failed = self.visit({"a": 404, "b": 200})
+
+        self.assertEqual(failed, [("a", DetailUnavailableError)])
+        self.assertEqual([url for url, _ in got], ["b"])
+
+    def test_차단되면_남은_공고를_열지_않는다(self):
+        for status in (403, 429):
+            with self.subTest(status=status), self.assertRaises(CollectBlockedError):
+                self.visit({"a": status, "b": 200})
+
+    def test_데이터_요청이_차단돼도_중단한다(self):
+        with self.assertRaises(CollectBlockedError):
+            self.visit({"a": 200}, blocked=["https://www.wanted.co.kr/api/x"])
 
 
 class WantedHostTest(unittest.TestCase):
