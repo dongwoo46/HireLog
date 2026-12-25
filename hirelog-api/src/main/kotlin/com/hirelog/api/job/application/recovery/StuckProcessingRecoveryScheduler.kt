@@ -7,6 +7,7 @@ import com.hirelog.api.brand.domain.BrandSource
 import com.hirelog.api.relation.application.brandposition.BrandPositionWriteService
 import com.hirelog.api.relation.domain.type.BrandPositionSource
 import com.hirelog.api.common.application.sse.SseEmitterManager
+import com.hirelog.api.common.domain.LlmProvider
 import com.hirelog.api.common.logging.log
 import org.slf4j.MDC
 import com.hirelog.api.common.utils.Normalizer
@@ -137,7 +138,7 @@ class StuckProcessingRecoveryScheduler(
         require(!isUnknownValue(llmResult.brandName)) {
             "UNKNOWN brandName is not allowed in recovery"
         }
-        require(!isUnknownValue(llmResult.positionName)) {
+        require(llmResult.llmProvider == LlmProvider.NONE || !isUnknownValue(llmResult.positionName)) {
             "UNKNOWN positionName is not allowed in recovery"
         }
 

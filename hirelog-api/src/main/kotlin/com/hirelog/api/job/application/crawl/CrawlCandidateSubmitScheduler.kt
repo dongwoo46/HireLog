@@ -6,14 +6,14 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
 /**
- * 크롤링 후보 투입 스케줄러
+ * 수집한 공고 저장 스케줄러
  *
  * 책임:
- * - PENDING 후보를 배치 한도만큼 intake 로 투입
+ * - 상세 원본이 채워진 PENDING 후보를 배치 한도만큼 공고로 저장
  *
  * 정책:
- * - 멀티 인스턴스: 후보별 FOR UPDATE SKIP LOCKED 로 중복 투입 방지 (분산 락 불필요)
- * - 배치 한도: 인스턴스·주기당 상한이다 (인스턴스 수만큼 배수로 늘어난다)
+ * - 멀티 인스턴스: 후보별 FOR UPDATE SKIP LOCKED 로 중복 저장 방지 (분산 락 불필요)
+ * - 배치 한도: 인스턴스·주기당 상한 (인스턴스 수만큼 배수로 증가)
  */
 @Component
 class CrawlCandidateSubmitScheduler(

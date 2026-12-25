@@ -5,6 +5,7 @@ import com.hirelog.api.brand.domain.Brand
 import com.hirelog.api.common.application.outbox.OutboxEventCommand
 import com.hirelog.api.common.application.outbox.OutboxEventWriteService
 import com.hirelog.api.common.config.properties.LlmProperties
+import com.hirelog.api.common.domain.LlmProvider
 import com.hirelog.api.common.domain.outbox.AggregateType
 import com.hirelog.api.common.domain.outbox.OutboxEvent
 import com.hirelog.api.common.logging.log
@@ -312,7 +313,7 @@ class JobSummaryWriteService(
             questionsToAsk = llmResult.insight.questionsToAsk,
             considerations = llmResult.insight.considerations
         )
-
+        val withoutLlm = llmResult.llmProvider == LlmProvider.NONE
 
         return JobSummary.create(
             jobSnapshotId = snapshotId,
@@ -337,8 +338,8 @@ class JobSummaryWriteService(
             techStack = llmResult.techStack,
             recruitmentProcess = llmResult.recruitmentProcess,
             insight = insight,
-            llmProvider = llmProperties.provider,
-            llmModel = llmProperties.model,
+            llmProvider = if (withoutLlm) LlmProvider.NONE else llmProperties.provider,
+            llmModel = if (withoutLlm) LlmProvider.NONE.name else llmProperties.model,
             sourceUrl = sourceUrl
         )
     }

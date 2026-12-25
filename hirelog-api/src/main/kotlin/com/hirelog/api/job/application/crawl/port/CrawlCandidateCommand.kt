@@ -12,12 +12,12 @@ interface CrawlCandidateCommand {
     fun findById(id: Long): CrawlCandidate?
 
     /**
-     * PENDING 후보 ID 목록 (오래된 순)
+     * 상세 원본이 채워진 PENDING 후보 ID 목록 (오래된 순)
      */
     fun findPendingIds(limit: Int): List<Long>
 
     /**
-     * PENDING 후보를 행 잠금으로 조회
+     * 상세 원본이 채워진 PENDING 후보를 행 잠금으로 조회
      *
      * 규칙:
      * - 다른 인스턴스가 이미 잠근 행은 건너뛰고 null 반환 (SKIP LOCKED)

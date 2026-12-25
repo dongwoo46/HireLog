@@ -1,0 +1,42 @@
+{
+  "payload": {
+    "id": 404345,
+    "address": {
+      "country_code": "KR",
+      "country": "한국",
+      "location": "서울",
+      "district": "서초구",
+      "full_location": "서울시 서초구 예시로 1"
+    },
+    "company": { "company_id": 1, "company_name": "예시회사" },
+    "confirm_time": "2026-12-21",
+    "due_time": null,
+    "intro": "함께할 분을 찾습니다.\n\n현장에서 일합니다.",
+    "main_tasks": "주요 업무 1\n• 주요 업무 2",
+    "requirements": "• 요건 1\n• 요건 2",
+    "preferred_points": "• 우대 1",
+    "benefits": "재택근무",
+    "hire_rounds": "",
+    "position": "AI 전환 전략가 (Echo FDE)",
+    "status": "active",
+    "category_tag": {
+      "parent_tag": { "id": 507, "text": "경영·비즈니스" },
+      "child_tags": [
+        { "id": 559, "text": "PM·PO" },
+        { "id": 565, "text": "서비스 기획자" },
+        { "id": 10809, "text": "AX 컨설턴트" }
+      ]
+    },
+    "career": { "annual_from": 5, "annual_to": 100, "is_newbie": false, "is_expert": true },
+    "is_remote_work": false,
+    "close_time": null,
+    "employment_type": "regular",
+    "lang": "ko"
+  },
+  "skill_tags": ["Kafka"],
+  "company_tags": ["스톡옵션"],
+  "tech_stack": [
+    { "name": "kafka", "sections": ["skill_tags"] },
+    { "name": "python", "sections": ["requirements"] }
+  ]
+}
