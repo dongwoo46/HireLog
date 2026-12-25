@@ -43,7 +43,9 @@ class FirstFilterTest(unittest.TestCase):
 
     def test_서울_경기_백엔드는_통과한다(self):
         self.assertPassed()
-        self.assertPassed(location="경기")
+        for location in ("경기", "판교", "전국"):
+            with self.subTest(location=location):
+                self.assertPassed(location=location)
 
     def test_서울_경기_밖은_제외하고_원격은_통과한다(self):
         self.assertExcluded(FilterReason.LOCATION, location="부산")

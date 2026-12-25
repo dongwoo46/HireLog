@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 DEVELOPMENT_CATEGORY_ID = 518
-ALLOWED_LOCATIONS = ("서울", "경기")
+ALLOWED_LOCATIONS = ("서울", "경기", "판교", "전국")
 
 _FRONTEND_MOBILE = re.compile(
     r"프론트|front[\s-]?end|퍼블리셔|안드로이드|android|\bios\b|모바일|mobile|앱\s*개발|flutter|react\s*native",
