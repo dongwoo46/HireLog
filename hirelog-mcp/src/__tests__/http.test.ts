@@ -5,30 +5,39 @@ import { after, before, test } from "node:test";
 
 const PORT = 18787;
 const ENDPOINT = `http://127.0.0.1:${PORT}/mcp`;
-let server: ChildProcess;
+const DAILY_PORT = PORT + 1;
+const servers: ChildProcess[] = [];
 
-before(async () => {
-  server = spawn(process.execPath, ["--import", "tsx", "src/http.ts"], {
+function start(port: number, limits: Record<string, string>) {
+  const server = spawn(process.execPath, ["--import", "tsx", "src/http.ts"], {
     env: {
       ...process.env,
-      PORT: String(PORT),
+      PORT: String(port),
       HOST: "127.0.0.1",
       // 닿지 않는 주소: 실제 API 로 나가지 않게 함
       HIRELOG_API_BASE_URL: "http://127.0.0.1:1",
       HIRELOG_MCP_SERVICE_KEY: "test-key",
-      MCP_WRITE_RATE_LIMIT_PER_MIN: "1"
+      ...limits
     },
-    stdio: ["ignore", "pipe", "inherit"]
+    stdio: ["ignore", "pipe", "ignore"]
   });
-  await once(server.stdout!, "data");
+  servers.push(server);
+  return server;
+}
+
+before(async () => {
+  await Promise.all([
+    once(start(PORT, { MCP_WRITE_RATE_LIMIT_PER_MIN: "1" }).stdout!, "data"),
+    once(start(DAILY_PORT, { MCP_WRITE_LIMIT_PER_DAY: "1" }).stdout!, "data")
+  ]);
 });
 
 after(() => {
-  server.kill();
+  servers.forEach((server) => server.kill());
 });
 
-function post(body: unknown) {
-  return fetch(ENDPOINT, {
+function post(body: unknown, endpoint = ENDPOINT) {
+  return fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -64,4 +73,18 @@ test("등록 한도를 넘으면 등록만 막고 조회는 계속 받는다", a
   assert.equal((await post(register)).status, 200);
   assert.equal((await post(register)).status, 429);
   assert.equal((await post(toolCall("ping"))).status, 200);
+});
+
+test("하루 등록 한도를 넘으면 등록만 막는다", async () => {
+  const endpoint = `http://127.0.0.1:${DAILY_PORT}/mcp`;
+
+  assert.equal((await post(register, endpoint)).status, 200);
+  assert.equal((await post(register, endpoint)).status, 429);
+  assert.equal((await post(toolCall("ping"), endpoint)).status, 200);
+});
+
+test("한도 설정이 잘못되면 서버를 시작하지 않는다", { timeout: 10_000 }, async () => {
+  const [code] = await once(start(PORT + 2, { MCP_READ_RATE_LIMIT_PER_MIN: "abc" }), "exit");
+
+  assert.equal(code, 1);
 });

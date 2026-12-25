@@ -1,15 +1,17 @@
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { RateLimiter, clientKeyOf } from "./rateLimit.js";
+import { DAY_MS, RateLimiter, clientKeyOf, readLimit } from "./rateLimit.js";
 import { createHirelogServer, isRegisterTool } from "./server.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const MCP_PATH = process.env.MCP_PATH ?? "/mcp";
 
-const readLimiter = new RateLimiter(Number(process.env.MCP_READ_RATE_LIMIT_PER_MIN ?? 120));
+const readLimiter = new RateLimiter(readLimit("MCP_READ_RATE_LIMIT_PER_MIN", 120));
 // 등록은 모두 한 계정으로 들어가므로 호출자별이 아니라 전체를 합쳐 제한
-const registerLimiter = new RateLimiter(Number(process.env.MCP_WRITE_RATE_LIMIT_PER_MIN ?? 20));
+const registerLimiter = new RateLimiter(readLimit("MCP_WRITE_RATE_LIMIT_PER_MIN", 20));
+// 분당 한도만 있으면 하루 28,800건까지 쌓임. 서버를 다시 시작하면 0부터 다시 셈
+const dailyRegisterLimiter = new RateLimiter(readLimit("MCP_WRITE_LIMIT_PER_DAY", 200), DAY_MS);
 const REGISTER_KEY = "all";
 
 function sendError(res: any, httpStatus: number, code: number, message: string) {
@@ -29,7 +31,10 @@ function isWithinLimit(req: any): boolean {
   if (!readLimiter.tryAcquire(clientKeyOf(req))) {
     return false;
   }
-  return !isRegisterCall(req.body) || registerLimiter.tryAcquire(REGISTER_KEY);
+  if (!isRegisterCall(req.body)) {
+    return true;
+  }
+  return registerLimiter.tryAcquire(REGISTER_KEY) && dailyRegisterLimiter.tryAcquire(REGISTER_KEY);
 }
 
 const app = createMcpExpressApp({ host: HOST });

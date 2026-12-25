@@ -29,6 +29,9 @@ HTTP:
 - `MCP_PATH` (기본값: `/mcp`)
 - `MCP_READ_RATE_LIMIT_PER_MIN` (기본값: `120`, 호출한 주소마다)
 - `MCP_WRITE_RATE_LIMIT_PER_MIN` (기본값: `20`, 등록 도구 전체 합계)
+- `MCP_WRITE_LIMIT_PER_DAY` (기본값: `200`, 등록 도구 전체 합계. 재시작하면 0부터 다시 셈)
+
+세 한도는 1 이상의 정수만 받는다. 다른 값이면 서버가 시작하지 않는다.
 
 API 서버:
 
