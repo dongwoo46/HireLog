@@ -68,7 +68,10 @@ dependencies {
 	testImplementation("org.springframework.security:spring-security-test")
 	testImplementation("io.mockk:mockk:1.13.13")
 	testImplementation("com.ninja-squad:springmockk:4.0.2")
-	testImplementation("org.springframework.kafka:spring-kafka-test")
+	testImplementation("org.springframework.kafka:spring-kafka-test") {
+		// Hibernate 가 자동 등록해 JSONB 값이 Scala 컬렉션으로 읽힘. 운영에는 없는 모듈
+		exclude(group = "com.fasterxml.jackson.module", module = "jackson-module-scala_2.13")
+	}
 	testImplementation("org.testcontainers:junit-jupiter")
 	testImplementation("org.testcontainers:postgresql")
 	testImplementation("org.testcontainers:testcontainers")

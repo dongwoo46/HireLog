@@ -27,7 +27,7 @@ abstract class PostgresJpaTestBase {
         @Container
         @JvmStatic
         val postgres: PostgreSQLContainer<*> =
-            PostgreSQLContainer("postgres:16")
+            PostgreSQLContainer("postgres:16-alpine")
                 .withDatabaseName("test")
                 .withUsername("test")
                 .withPassword("test")
@@ -39,8 +39,9 @@ abstract class PostgresJpaTestBase {
             registry.add("spring.datasource.username", postgres::getUsername)
             registry.add("spring.datasource.password", postgres::getPassword)
 
-            // 테스트 전용 DDL 정책
-            registry.add("spring.jpa.hibernate.ddl-auto") { "create-drop" }
+            // 운영과 같은 방식: 마이그레이션으로 만들고 엔티티와 맞는지 검사
+            registry.add("spring.flyway.enabled") { "true" }
+            registry.add("spring.jpa.hibernate.ddl-auto") { "validate" }
 
             // 로그 줄이기 (선택)
             registry.add("spring.jpa.show-sql") { "false" }

@@ -62,7 +62,7 @@ class JobSummaryAdminServiceTest {
             summaryQuery, positionQuery, companyQuery,
             postLlmProcessor,
             openSearchAdapter, indexManager, summaryCommand, embeddingPort,
-            adminPassword
+            mockk(), adminPassword
         )
     }
 
