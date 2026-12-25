@@ -1,7 +1,7 @@
 ﻿import { apiClient } from '../utils/apiClient';
 import type { PagedResult } from '../types/jobSummary';
 
-export type NotificationReferenceType = 'JOB_SUMMARY' | 'USER_REQUEST' | null;
+export type NotificationReferenceType = 'JOB_SUMMARY' | 'USER_REQUEST' | 'SYSTEM_INCIDENT' | null;
 
 export interface NotificationItem {
   id: number;

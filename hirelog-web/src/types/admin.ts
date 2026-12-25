@@ -52,6 +52,34 @@ export interface AdminCrawlStatus {
     retryAfterSeconds: number;
 }
 
+export type IncidentStatus = 'OPEN' | 'RESOLVED';
+
+export interface AdminIncident {
+    id: number;
+    source: string;
+    type: string;
+    message: string;
+    detail: Record<string, unknown>;
+    status: IncidentStatus;
+    occurrenceCount: number;
+    firstOccurredAt: string;
+    lastOccurredAt: string;
+    notifiedAt: string | null;
+    resolvedAt: string | null;
+    resolution: 'AUTO' | 'MANUAL' | null;
+}
+
+export interface AdminIncidentOverview {
+    openCount: number;
+    /** 수집 기록이 한 번도 없으면 null */
+    lastRun: {
+        status: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'BLOCKED';
+        startedAt: string;
+        finishedAt: string | null;
+    } | null;
+    lastSucceededAt: string | null;
+}
+
 export interface AdminPagedResult<T> {
     items: T[];
     totalElements: number;

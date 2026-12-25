@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   TbAlertTriangle,
+  TbBellRinging,
   TbBriefcase,
   TbCloudDownload,
   TbMessageCircle,
@@ -11,6 +12,7 @@ import {
 } from 'react-icons/tb';
 import AdminBrandTab from '../components/admin/AdminBrandTab';
 import AdminCrawlTab from '../components/admin/AdminCrawlTab';
+import AdminIncidentTab from '../components/admin/AdminIncidentTab';
 import AdminJobSummaryTab from '../components/admin/AdminJobSummaryTab';
 import AdminMemberTab from '../components/admin/AdminMemberTab';
 import AdminRagTab from '../components/admin/AdminRagTab';
@@ -21,6 +23,7 @@ import AdminUserRequestTab from '../components/admin/AdminUserRequestTab';
 type AdminTab =
   | 'job-summary'
   | 'crawl'
+  | 'incidents'
   | 'reports'
   | 'brand'
   | 'user-request'
@@ -29,11 +32,12 @@ type AdminTab =
   | 'rag-logs';
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>('job-summary');
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const tabs = [
     { id: 'job-summary', label: '\ucc44\uc6a9\uacf5\uace0', icon: TbBriefcase },
     { id: 'crawl', label: '\uacf5\uace0 \uc218\uc9d1', icon: TbCloudDownload },
+    { id: 'incidents', label: '장애 기록', icon: TbBellRinging },
     { id: 'reports', label: '\uc2e0\uace0 \ucc98\ub9ac', icon: TbAlertTriangle },
     { id: 'brand', label: '\ube0c\ub79c\ub4dc', icon: TbShieldCheck },
     { id: 'user-request', label: '\uc0ac\uc6a9\uc790 \ubb38\uc758', icon: TbMessageDots },
@@ -42,12 +46,18 @@ export default function AdminPage() {
     { id: 'rag-logs', label: '\ucc44\uc6a9\ub3c4\uc6b0\ubbf8 \ub85c\uadf8', icon: TbMessageCircle },
   ] as const;
 
+  // 장애 알림이 이 탭을 바로 열 수 있게 주소에 둠
+  const activeTab: AdminTab = tabs.find((tab) => tab.id === searchParams.get('tab'))?.id ?? 'job-summary';
+  const setActiveTab = (tab: AdminTab) => setSearchParams({ tab });
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'job-summary':
         return <AdminJobSummaryTab />;
       case 'crawl':
         return <AdminCrawlTab />;
+      case 'incidents':
+        return <AdminIncidentTab />;
       case 'reports':
         return <AdminReportTab />;
       case 'brand':

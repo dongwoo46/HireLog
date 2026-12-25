@@ -1,4 +1,4 @@
-import { createBrowserRouter, useRouteError, Link } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useRouteError, Link } from 'react-router-dom';
 import { RootLayout } from '../layouts/RootLayout';
 import MainPage from '../pages/MainPage';
 import LoginPage from '../pages/LoginPage';
@@ -18,7 +18,6 @@ import JdListPage from '../pages/JdListPage';
 import BoardListPage from '../pages/BoardListPage';
 import BoardDetailPage from '../pages/BoardDetailPage';
 import AdminPage from '../pages/AdminPage';
-import AdminJobSummaryRequestPage from '../pages/AdminJobSummaryRequestPage';
 import BoardPage from '../pages/BoardPage';
 import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { AdminRoute } from '../components/common/AdminRoute';
@@ -139,7 +138,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'admin/jd/request',
-                element: <AdminJobSummaryRequestPage />,
+                element: <Navigate to="/jd/request" replace />,
               },
             ],
           },
