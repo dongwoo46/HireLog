@@ -29,7 +29,8 @@ class RunReportTest(unittest.TestCase):
             set(result.healthy),
             {
                 "BLOCKED", "RUN_ERROR", "RUN_INTERRUPTED", "LIST_EMPTY", "CARD_UNREADABLE",
-                "DETAIL_FAILED", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY",
+                "DETAIL_FAILED", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY", "LIST_INCOMPLETE",
+                "DETAIL_GONE",
             },
         )
 
@@ -50,6 +51,14 @@ class RunReportTest(unittest.TestCase):
     def test_내려간_공고는_장애가_아니다(self):
         self.assertEqual(self.found(_report(details=DetailResult(gone=3))), set())
 
+    def test_목록에_있던_공고가_읽은_공고만큼_404면_장애다(self):
+        cases = ((0, 1, True), (3, 3, True), (3, 2, False), (0, 0, False))
+        for saved, listed, broken in cases:
+            with self.subTest(saved=saved, listed=listed):
+                details = DetailResult(saved=saved, gone=5, gone_listed=listed)
+                found = self.found(_report(details=details))
+                self.assertEqual(found, {"DETAIL_GONE"} if broken else set())
+
     def test_다섯_건_이상에서_경력이나_지역이_전부_비면_장애다(self):
         empty = DetailResult(saved=5, without_career=5)
         few = DetailResult(saved=4, without_career=4)
@@ -62,7 +71,7 @@ class RunReportTest(unittest.TestCase):
     def test_상세를_하나도_안_봤으면_상세_장애를_정상으로_판정하지_않는다(self):
         healthy = judge(_report(details=DetailResult())).healthy
 
-        for kind in ("DETAIL_FAILED", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY"):
+        for kind in ("DETAIL_FAILED", "DETAIL_GONE", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY"):
             self.assertNotIn(kind, healthy)
 
     def test_차단되면_나머지는_판정하지_않는다(self):

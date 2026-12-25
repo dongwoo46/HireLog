@@ -4,9 +4,10 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, List, NamedTuple, Optional, Set
 
 from crawl.detail_runner import DetailResult
+from crawl.list_pages import ListEnd
 
 # 이보다 적으면 우연히 전부 빌 수 있음
 MIN_DETAILS_TO_JUDGE_FIELDS = 5
@@ -28,10 +29,25 @@ class RunReport:
     error_type: Optional[str] = None
     lists: Dict[str, Dict[str, int]] = field(default_factory=dict)
     empty_lists: List[str] = field(default_factory=list)
+    # 아는 공고나 목록 끝까지 못 읽은 목록과 멈춘 이유
+    incomplete_lists: Dict[str, str] = field(default_factory=dict)
+    listed_urls: Set[str] = field(default_factory=set)
     details: DetailResult = field(default_factory=DetailResult)
 
-    def add_list(self, source_list: str, candidates: int, skipped: int) -> None:
+    def add_list(
+        self,
+        source_list: str,
+        candidates: int,
+        skipped: int,
+        unread_after: Optional[int] = None,
+    ) -> None:
+        """unread_after 는 빈 구간이 시작되는 후보 번호. 다음 회차가 이 번호까지 다시 읽는다."""
         self.lists[source_list] = {"candidates": candidates, "skipped": skipped}
+        if unread_after is not None:
+            self.lists[source_list]["unread_after"] = unread_after
+
+    def add_incomplete_list(self, source_list: str, end: ListEnd) -> None:
+        self.incomplete_lists[source_list] = end.value
 
     def add_empty_list(self, source_list: str) -> None:
         self.empty_lists.append(source_list)
@@ -40,6 +56,7 @@ class RunReport:
         return {
             "lists": self.lists,
             "empty_lists": self.empty_lists,
+            "incomplete_lists": self.incomplete_lists,
             "details": self.details.metrics(),
             "error_type": self.error_type,
         }
@@ -123,6 +140,16 @@ def _list_checks(report: RunReport) -> List[_Check]:
         ),
         _Check(
             judged=report.lists_done,
+            broken=bool(report.incomplete_lists),
+            incident=Incident(
+                "LIST_INCOMPLETE",
+                "끝까지 읽지 못한 목록이 있어요. 다음 수집에서 다시 읽어요: "
+                + ", ".join(report.incomplete_lists),
+                {"lists": report.incomplete_lists},
+            ),
+        ),
+        _Check(
+            judged=report.lists_done,
             broken=bool(unreadable),
             incident=Incident(
                 "CARD_UNREADABLE",
@@ -153,6 +180,16 @@ def _detail_checks(report: RunReport) -> List[_Check]:
                 "DETAIL_FAILED",
                 f"상세를 읽거나 저장하지 못한 공고가 {details.failed}건 있어요.",
                 {"failures": details.failures},
+            ),
+        ),
+        _Check(
+            judged=parsed > 0,
+            broken=details.gone_suspicious,
+            incident=Incident(
+                "DETAIL_GONE",
+                f"방금 목록에 있던 공고 {details.gone_listed}건의 상세 페이지가 없다고 나와요."
+                " 원티드 주소가 바뀌었을 수 있어요.",
+                {"gone": details.gone, "gone_listed": details.gone_listed, "parsed": parsed},
             ),
         ),
         _Check(

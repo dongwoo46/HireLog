@@ -20,12 +20,36 @@ _MIGRATION = (
 _BLOCKED = Incident("BLOCKED", "차단", {"status": 403})
 
 
+class UnreadAfterTest(unittest.TestCase):
+
+    def test_가장_최근에_읽은_기록까지만_본다(self):
+        gap = {"lists": {"dev": {"unread_after": 5}}}
+        done = {"lists": {"dev": {}}}
+        other = {"lists": {"ax": {}}}
+        crashed = {"last_candidate_id": 7}
+        cases = (
+            ([], None),
+            ([done, gap], None),
+            ([gap, done], 5),
+            ([other, gap], 5),
+            ([crashed, done], 7),
+            ([crashed, gap], 5),
+        )
+        for history, expected in cases:
+            with self.subTest(history=history):
+                self.assertEqual(repo.unread_after(history, "dev"), expected)
+
+
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class RunRepositoryDbTest(unittest.TestCase):
 
     def setUp(self):
         with psycopg.connect(DSN) as connection:
-            connection.execute("DROP TABLE IF EXISTS pipeline_run, system_incident")
+            connection.execute(
+                "DROP TABLE IF EXISTS pipeline_run, system_incident, crawl_candidate"
+            )
+            connection.execute("CREATE TABLE crawl_candidate (id BIGINT)")
+            connection.execute("INSERT INTO crawl_candidate VALUES (3), (8)")
             connection.execute(_MIGRATION.read_text(encoding="utf-8"))
 
     def query(self, sql):
@@ -42,6 +66,17 @@ class RunRepositoryDbTest(unittest.TestCase):
         self.assertEqual(
             self.query("SELECT job_name, status, metrics, finished_at IS NOT NULL FROM pipeline_run"),
             [("wanted-crawl", "BLOCKED", {"n": 1}, True)],
+        )
+
+    def test_시작할_때_마지막_후보_번호를_남기고_이전_회차만_돌려준다(self):
+        self.finish()
+        started = repo.start_run(DSN)
+        later = repo.start_run(DSN)
+
+        self.assertEqual(started.last_candidate_id, 8)
+        self.assertEqual(repo.fetch_history(DSN, started.run_id), [{"n": 1}])
+        self.assertEqual(
+            repo.fetch_history(DSN, later.run_id), [{"last_candidate_id": 8}, {"n": 1}]
         )
 
     def test_같은_장애는_한_행에_횟수만_올린다(self):

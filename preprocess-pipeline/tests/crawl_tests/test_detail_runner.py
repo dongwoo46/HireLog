@@ -23,7 +23,12 @@ class DetailRunnerTest(unittest.TestCase):
     def setUp(self):
         self.repo = {
             name: self._patch(name)
-            for name in ("save_detail", "exclude_candidate", "record_detail_failure")
+            for name in (
+                "save_detail",
+                "exclude_candidate",
+                "record_detail_failure",
+                "give_up_gone",
+            )
         }
         self._patch("fetch_detail_targets", return_value=[URL])
         self._patch(
@@ -38,9 +43,9 @@ class DetailRunnerTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
-    def run_details(self):
+    def run_details(self, listed=()):
         result = DetailResult()
-        detail_runner.run_details("dsn", 10, result)
+        detail_runner.run_details("dsn", 10, set(listed), result)
         return result
 
     def test_내려간_공고는_실패로_세지_않는다(self):
@@ -55,8 +60,23 @@ class DetailRunnerTest(unittest.TestCase):
                 with self.assertLogs("crawl.detail_runner", level="WARNING"):
                     result = self.run_details()
                 self.assertEqual((result.gone, result.failed), expected)
-                gone = self.repo["record_detail_failure"].call_args.kwargs["gone"]
-                self.assertEqual(gone, status == 404)
+                self.repo["record_detail_failure"].assert_called_with("dsn", URL, mock.ANY)
+                # 다른 공고가 읽히지 않은 회차의 404 로는 포기하지 않음
+                self.repo["give_up_gone"].assert_not_called()
+
+    def test_다른_공고가_읽힌_회차에서만_내려간_공고를_포기한다(self):
+        def visit(urls, on_html, on_failure):
+            on_html(URL, "html")
+            on_failure("gone", DetailUnavailableError(404))
+
+        self._patch("collect_details", side_effect=visit)
+        for listed, gives_up in (((), True), (("gone",), False)):
+            with self.subTest(listed=listed):
+                self.repo["give_up_gone"].reset_mock()
+                with self.assertLogs("crawl.detail_runner", level="WARNING"):
+                    result = self.run_details(listed)
+                self.assertEqual(result.gone_suspicious, not gives_up)
+                self.assertEqual(self.repo["give_up_gone"].called, gives_up)
 
     def test_비어_있는_항목과_바뀐_항목을_센다(self):
         self.parse.return_value = _detail(added=("new_field",))
@@ -100,7 +120,7 @@ class DetailRunnerTest(unittest.TestCase):
             result = self.run_details()
 
         self.repo["record_detail_failure"].assert_called_once_with(
-            "dsn", URL, "DetailParseError: broken", gone=False
+            "dsn", URL, "DetailParseError: broken"
         )
         self.assertTrue(result.all_failed)
 

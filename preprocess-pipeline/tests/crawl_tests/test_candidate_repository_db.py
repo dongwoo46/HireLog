@@ -76,7 +76,7 @@ class CandidateRepositoryDbTest(unittest.TestCase):
 
     def test_상세를_저장하면_실패_횟수를_비우고_대상에서_빠진다(self):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", False)
-        repo.record_detail_failure(DSN, _candidate(1).url, "timeout", gone=False)
+        repo.record_detail_failure(DSN, _candidate(1).url, "timeout")
         repo.save_detail(DSN, _candidate(1).url, {"payload": {"id": 1}})
 
         status, _, detail, attempts, _ = self.row(1)
@@ -87,18 +87,28 @@ class CandidateRepositoryDbTest(unittest.TestCase):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", False)
         for _ in range(repo.MAX_GONE_ATTEMPTS):
             self.assertEqual(self.row(1)[0], "PENDING")
-            repo.record_detail_failure(DSN, _candidate(1).url, "x" * 900, gone=True)
+            repo.record_detail_failure(DSN, _candidate(1).url, "x" * 900)
+            repo.give_up_gone(DSN, [_candidate(1).url])
 
         self.assertEqual(self.row(1)[0], "FAILED")
 
     def test_읽기_실패는_포기하지_않고_새_공고_뒤로_미룬다(self):
         repo.insert_candidates(DSN, [_candidate(1), _candidate(2)], "dev", False)
         for _ in range(repo.MAX_GONE_ATTEMPTS + 2):
-            repo.record_detail_failure(DSN, _candidate(1).url, "broken", gone=False)
+            repo.record_detail_failure(DSN, _candidate(1).url, "broken")
 
         self.assertEqual(self.row(1)[0], "PENDING")
         self.assertEqual(
             repo.fetch_detail_targets(DSN, 10), [_candidate(2).url, _candidate(1).url]
+        )
+
+    def test_덜_읽은_뒤_저장한_공고는_아는_공고에서_빠지고_기준선은_남는다(self):
+        repo.insert_candidates(DSN, [_candidate(1), _candidate(2)], "dev", False)
+        repo.insert_candidates(DSN, [_candidate(3)], "ax", True)
+
+        self.assertEqual(
+            repo.fetch_known_urls_until(DSN, "WANTED", 1),
+            {_candidate(1).url, _candidate(3).url},
         )
 
     def test_제외하면_이유만_남는다(self):

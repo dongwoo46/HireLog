@@ -60,9 +60,13 @@ UPDATE crawl_candidate
 """
 _DETAIL_FAILURE_SQL = """
 UPDATE crawl_candidate
-   SET attempt_count = attempt_count + 1, last_error = %s, updated_at = CURRENT_TIMESTAMP,
-       status = CASE WHEN %s AND attempt_count + 1 >= %s THEN 'FAILED' ELSE status END
+   SET attempt_count = attempt_count + 1, last_error = %s, updated_at = CURRENT_TIMESTAMP
  WHERE url = %s AND status = 'PENDING' AND detail IS NULL
+"""
+_GIVE_UP_GONE_SQL = """
+UPDATE crawl_candidate
+   SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
+ WHERE url = ANY(%s) AND status = 'PENDING' AND detail IS NULL AND attempt_count >= %s
 """
 _MAX_ERROR_LENGTH = 500
 
@@ -71,6 +75,11 @@ _KNOWN_URLS_LIMIT = 5000
 _SELECT_KNOWN_SQL = (
     "SELECT url FROM crawl_candidate WHERE platform = %s ORDER BY id DESC LIMIT %s"
 )
+# 기준선은 언제 저장됐든 옛 공고. 빼면 빈 구간을 지나 옛 공고까지 새 공고로 저장됨
+_SELECT_KNOWN_UNTIL_SQL = """
+SELECT url FROM crawl_candidate
+ WHERE platform = %s AND (id <= %s OR status = 'BASELINE') ORDER BY id DESC LIMIT %s
+"""
 # DB 가 응답하지 않을 때 스케줄러가 영원히 기다리지 않게 한다
 _CONNECT_TIMEOUT_SECONDS = 10
 
@@ -81,6 +90,15 @@ def fetch_known_urls(dsn: str, platform: str) -> Set[str]:
         with connection.cursor() as cursor:
             cursor.execute(_SELECT_KNOWN_SQL, (platform, _KNOWN_URLS_LIMIT))
             return {row[0] for row in cursor.fetchall()}
+
+
+def fetch_known_urls_until(dsn: str, platform: str, candidate_id: int) -> Set[str]:
+    """그 번호까지 저장된 후보와 기준선의 URL. 덜 읽은 회차가 저장한 공고에서 멈추지 않게 한다."""
+    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+        rows = connection.execute(
+            _SELECT_KNOWN_UNTIL_SQL, (platform, candidate_id, _KNOWN_URLS_LIMIT)
+        ).fetchall()
+        return {row[0] for row in rows}
 
 
 def fetch_initialized_lists(dsn: str) -> Set[str]:
@@ -103,12 +121,13 @@ def exclude_candidate(dsn: str, url: str, reason: str) -> None:
     _execute(dsn, _EXCLUDE_SQL, (reason, url))
 
 
-def record_detail_failure(dsn: str, url: str, message: str, *, gone: bool) -> None:
-    _execute(
-        dsn,
-        _DETAIL_FAILURE_SQL,
-        (message[:_MAX_ERROR_LENGTH], gone, MAX_GONE_ATTEMPTS, url),
-    )
+def record_detail_failure(dsn: str, url: str, message: str) -> None:
+    _execute(dsn, _DETAIL_FAILURE_SQL, (message[:_MAX_ERROR_LENGTH], url))
+
+
+def give_up_gone(dsn: str, urls: List[str]) -> None:
+    """내려간 공고 중 정해진 횟수만큼 확인한 것을 포기한다."""
+    _execute(dsn, _GIVE_UP_GONE_SQL, (urls, MAX_GONE_ATTEMPTS))
 
 
 def _execute(dsn: str, sql: str, params: Tuple[Any, ...]) -> None:

@@ -3,13 +3,14 @@
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Set
+from typing import AbstractSet, Any, Dict, List, Set
 
 import psycopg
 
 from crawl.candidate_repository import (
     exclude_candidate,
     fetch_detail_targets,
+    give_up_gone,
     record_detail_failure,
     save_detail,
 )
@@ -44,6 +45,8 @@ class DetailResult:
     failed: int = 0
     # 내려간 공고(404·410). 장애가 아니라 실패와 따로 셈
     gone: int = 0
+    # 그중 이번 회차 목록에 있던 공고. 내려간 게 아니라 상세 주소가 바뀐 신호
+    gone_listed: int = 0
     without_career: int = 0
     without_location: int = 0
     without_skill_tags: int = 0
@@ -65,22 +68,34 @@ class DetailResult:
 
     @property
     def all_failed(self) -> bool:
-        return self.failed > 0 and self.parsed == 0
+        return self.parsed == 0 and (self.failed > 0 or self.gone_listed > 0)
+
+    @property
+    def gone_suspicious(self) -> bool:
+        return self.gone_listed > 0 and self.gone_listed >= self.parsed
 
 
-def run_details(dsn: str, limit: int, result: DetailResult) -> None:
+def run_details(
+    dsn: str, limit: int, listed_urls: AbstractSet[str], result: DetailResult
+) -> None:
     """
     상세가 없는 새 공고를 열어 원본을 저장하거나 1차 필터로 제외한다.
 
+    listed_urls 는 이번 회차 목록에 있던 공고다.
+
     도중에 차단돼 예외로 끝나도 그때까지의 결과가 result 에 남는다.
     """
+    gone_urls: List[str] = []
 
     def on_failure(url: str, exc: Exception) -> None:
-        _count_failure(result, exc)
+        if _is_gone(exc):
+            gone_urls.append(url)
+            result.gone += 1
+            result.gone_listed += url in listed_urls
+        else:
+            _count_failure(result, exc)
         logger.warning("[CRAWL_DETAIL_FAILED]", exc_info=exc, extra={"url": url})
-        record_detail_failure(
-            dsn, url, f"{type(exc).__name__}: {exc}", gone=_is_gone(exc)
-        )
+        record_detail_failure(dsn, url, f"{type(exc).__name__}: {exc}")
 
     def on_html(url: str, html: str) -> None:
         try:
@@ -89,6 +104,9 @@ def run_details(dsn: str, limit: int, result: DetailResult) -> None:
             on_failure(url, exc)
 
     collect_details(fetch_detail_targets(dsn, limit), on_html, on_failure)
+    # 다른 공고가 읽혀야 404 를 믿을 수 있음. 주소가 바뀐 회차에 포기하면 새 공고를 모두 잃음
+    if gone_urls and result.parsed and not result.gone_suspicious:
+        give_up_gone(dsn, gone_urls)
     logger.info("[CRAWL_DETAIL_DONE]", extra=result.metrics())
 
 
@@ -97,9 +115,6 @@ def _is_gone(exc: Exception) -> bool:
 
 
 def _count_failure(result: DetailResult, exc: Exception) -> None:
-    if _is_gone(exc):
-        result.gone += 1
-        return
     result.failed += 1
     name = type(exc).__name__
     result.failures[name] = result.failures.get(name, 0) + 1

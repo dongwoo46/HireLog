@@ -1,13 +1,14 @@
 # src/crawl/wanted_collector.py
 
 import logging
-from typing import AbstractSet, Callable, List, Optional, Sequence
+from typing import AbstractSet, Callable, List, NamedTuple, Optional, Sequence
 from urllib.parse import urlparse
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+from crawl.list_pages import ListEnd, ListPages
 from crawl.wanted_list_parser import is_caught_up
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,11 @@ class CollectNoCardsError(Exception):
     """차단 신호 없이 공고 카드가 나타나지 않은 경우. 페이지 구조 변경을 의심한다."""
 
 
+class ListPage(NamedTuple):
+    html: str
+    end: ListEnd
+
+
 def is_wanted_host(url: str) -> bool:
     """호스트가 wanted.co.kr 이거나 그 하위 도메인인지. 부분 문자열 비교는 하지 않는다."""
     hostname = urlparse(url).hostname or ""
@@ -99,9 +105,9 @@ def collect_wanted_list_html(
     max_scrolls: int,
     scroll_wait_ms: int = 2_000,
     known_urls: AbstractSet[str] = frozenset(),
-) -> str:
+) -> ListPage:
     """
-    원티드 목록 페이지를 헤드리스 브라우저로 렌더링해 HTML 을 반환한다.
+    원티드 목록 페이지를 헤드리스 브라우저로 렌더링해 HTML 과 멈춘 이유를 반환한다.
 
     정책:
     - 페이지가 스스로 불러오는 요청만 발생한다 (/api/ 직접 호출 없음)
@@ -109,19 +115,21 @@ def collect_wanted_list_html(
     - 403/429 는 페이지 이동뿐 아니라 하위 문서·데이터 요청 응답에서도 감지해 중단한다
     - 스크롤로 새로 불러온 카드가 전부 known_urls 에 있으면 멈춘다
       (최신순 목록이라 그 뒤는 이미 본 공고다)
-    - max_scrolls 는 한 번에 가져올 상한이다. 상한에서 끝나면 경고를 남긴다
+    - max_scrolls 는 한 번에 가져올 상한이다
+    - STALLED·SCROLL_CAP 이면 아는 공고까지 읽지 못한 것이다. 빈 구간은 호출한 쪽이 다시 읽는다
     """
     blocked_urls: List[str] = []
+    list_pages = ListPages()
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
-            page = _open_list_page(browser, list_url, blocked_urls)
-            _scroll_until_done(
-                page, blocked_urls, max_scrolls, scroll_wait_ms, known_urls
+            page = _open_list_page(browser, list_url, blocked_urls, list_pages)
+            end = _scroll_until_done(
+                page, blocked_urls, max_scrolls, scroll_wait_ms, known_urls, list_pages
             )
             _raise_if_blocked(blocked_urls)
-            return page.content()
+            return ListPage(page.content(), end)
         finally:
             _close_quietly(browser)
 
@@ -205,8 +213,11 @@ def _new_page(browser, blocked_urls: List[str]):
     return page
 
 
-def _open_list_page(browser, list_url: str, blocked_urls: List[str]):
+def _open_list_page(
+    browser, list_url: str, blocked_urls: List[str], list_pages: ListPages
+):
     page = _new_page(browser, blocked_urls)
+    list_pages.watch(page)
     response = page.goto(
         list_url, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS
     )
@@ -231,7 +242,8 @@ def _scroll_until_done(
     max_scrolls: int,
     scroll_wait_ms: int,
     known_urls: AbstractSet[str],
-) -> None:
+    list_pages: ListPages,
+) -> ListEnd:
     hrefs = _card_hrefs(page)
 
     for scroll_index in range(max_scrolls):
@@ -245,7 +257,7 @@ def _scroll_until_done(
         )
 
         if not new_hrefs:
-            return
+            return _end_without_growth(list_pages, len(hrefs))
         hrefs = current
 
         # 첫 화면만으로는 멈추지 않는다. 스크롤로 불러온 배치가 전부 아는 공고일 때만 멈춘다
@@ -254,13 +266,20 @@ def _scroll_until_done(
                 "[CRAWL_WANTED_CAUGHT_UP]",
                 extra={"index": scroll_index + 1, "cards": len(current)},
             )
-            return
+            return ListEnd.CAUGHT_UP
 
-    # 아는 공고에 닿지 못한 채 상한에서 끝났다. 밀린 공고가 상한보다 많으면 일부가 빠질 수 있다
     logger.warning(
         "[CRAWL_WANTED_SCROLL_CAP_REACHED]",
         extra={"max_scrolls": max_scrolls, "cards": len(hrefs)},
     )
+    return ListEnd.SCROLL_CAP
+
+
+def _end_without_growth(list_pages: ListPages, card_count: int) -> ListEnd:
+    end = list_pages.end_without_growth(card_count)
+    if end is ListEnd.STALLED:
+        logger.warning("[CRAWL_WANTED_LIST_STALLED]", extra={"cards": card_count})
+    return end
 
 
 def _scroll_once(page, previous_count: int, wait_ms: int) -> List[str]:

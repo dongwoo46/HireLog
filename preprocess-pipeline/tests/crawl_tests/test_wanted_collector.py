@@ -4,6 +4,7 @@
 
 import unittest
 
+from crawl.list_pages import ListEnd, ListPages
 from crawl.wanted_collector import (
     LIST_URLS,
     CollectBlockedError,
@@ -43,6 +44,12 @@ class _FakePage:
         pass
 
 
+def _scroll(page, max_scrolls, known_urls, list_pages=None):
+    return _scroll_until_done(
+        page, [], max_scrolls, 0, known_urls, list_pages or ListPages()
+    )
+
+
 class ScrollUntilDoneTest(unittest.TestCase):
 
     def test_카드가_늦게_늘어도_기다려서_이어간다(self):
@@ -50,7 +57,7 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 20), _hrefs(1, 60)])
 
         with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
-            _scroll_until_done(page, [], max_scrolls=3, scroll_wait_ms=0, known_urls=set())
+            _scroll(page, 3, set())
 
         scroll_logs = [r for r in logs.records if r.getMessage() == "[CRAWL_WANTED_SCROLL]"]
         self.assertEqual(scroll_logs[0].cards, 60)
@@ -59,20 +66,17 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60)])
 
         with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
-            _scroll_until_done(
-                page, [], max_scrolls=5, scroll_wait_ms=0, known_urls=_urls(21, 60)
-            )
+            end = _scroll(page, 5, _urls(21, 60))
 
         messages = [r.getMessage() for r in logs.records]
         self.assertIn("[CRAWL_WANTED_CAUGHT_UP]", messages)
+        self.assertIs(end, ListEnd.CAUGHT_UP)
         self.assertEqual(page.scrolls, 1)
 
     def test_첫_화면만_아는_URL이면_멈추지_않고_한_번_더_스크롤한다(self):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
 
-        _scroll_until_done(
-            page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=_urls(1, 20)
-        )
+        _scroll(page, 2, _urls(1, 20))
 
         self.assertEqual(page.scrolls, 2)
 
@@ -80,16 +84,40 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
 
         with self.assertLogs("crawl.wanted_collector", level="WARNING") as logs:
-            _scroll_until_done(page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=set())
+            end = _scroll(page, 2, set())
 
         self.assertEqual(logs.records[0].getMessage(), "[CRAWL_WANTED_SCROLL_CAP_REACHED]")
+        self.assertIs(end, ListEnd.SCROLL_CAP)
+
+    def test_카드가_안_늘면_추가_로딩_결과로_끝인지_가른다(self):
+        api = "https://www.wanted.co.kr/api/chaos/navigation/v1/results?limit=20&offset="
+        cases = (
+            (17, {}, ListEnd.LAST_PAGE),
+            (20, {}, ListEnd.STALLED),
+            (40, {api + "20": True, api + "40": True}, ListEnd.LAST_PAGE),
+            (40, {api + "20": True, api + "40": False}, ListEnd.STALLED),
+            (17, {"https://capi.wanted.co.kr/api/x?offset=1": False}, ListEnd.LAST_PAGE),
+        )
+        for cards, responses, expected in cases:
+            with self.subTest(cards=cards, responses=responses):
+                list_pages = ListPages()
+                for url, loaded in responses.items():
+                    list_pages.record(url, loaded)
+                page = _FakePage([_hrefs(1, cards)])
+                self.assertIs(_scroll(page, 5, set(), list_pages), expected)
+
+    def test_실패한_쪽을_다시_받으면_끝난_것으로_본다(self):
+        list_pages = ListPages()
+        for loaded in (False, True):
+            list_pages.record("https://www.wanted.co.kr/api/x?offset=20", loaded)
+        self.assertIs(list_pages.end_without_growth(25), ListEnd.LAST_PAGE)
 
     def test_차단_응답이_있으면_스크롤_전에_중단한다(self):
         page = _FakePage([_hrefs(1, 20)])
 
         with self.assertRaises(CollectBlockedError):
             _scroll_until_done(
-                page, ["https://www.wanted.co.kr/api/x"], 5, 0, known_urls=set()
+                page, ["https://www.wanted.co.kr/api/x"], 5, 0, set(), ListPages()
             )
         self.assertEqual(page.scrolls, 0)
 
