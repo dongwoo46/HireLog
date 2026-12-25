@@ -14,6 +14,7 @@ import com.hirelog.api.job.application.intake.JdIntakePolicy
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.pipeline.PostLlmProcessor
 import com.hirelog.api.job.application.summary.pipeline.RuleBasedJobSummarizer
+import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.relation.application.brandposition.BrandPositionWriteService
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import io.micrometer.core.instrument.MeterRegistry
@@ -72,6 +73,9 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     private lateinit var candidates: CrawlCandidateCommand
 
     @Autowired
+    private lateinit var summaries: JobSummaryQuery
+
+    @Autowired
     private lateinit var jdbc: JdbcTemplate
 
     @Autowired
@@ -80,13 +84,20 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     private val detail = javaClass.getResource("/crawl/wanted_detail.json")!!.readText()
 
     // 수집기(Python)와 같은 경로로 넣음
-    private fun insert(jobId: Int, title: String, status: String = "PENDING", detail: String? = this.detail): Long =
+    private fun insert(
+        jobId: Int,
+        title: String,
+        status: String = "PENDING",
+        detail: String? = this.detail,
+        postingId: Int = jobId
+    ): Long =
         jdbc.queryForObject(
             """
             INSERT INTO crawl_candidate (url, platform, brand_name, position_name, status, detail)
             VALUES (?, 'WANTED', '예시회사', ?, ?, ?::jsonb) RETURNING id
             """,
-            Long::class.java, "https://www.wanted.co.kr/wd/$jobId", title, status, detail
+            Long::class.java, "https://www.wanted.co.kr/wd/$jobId", title, status,
+            detail?.replace("\"id\": 404345", "\"id\": $postingId")
         )!!
 
     private fun submit(id: Long): Boolean = service.submit(id).also { entityManager.flush() }
@@ -122,6 +133,10 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         assertThat(row["position_name"]).isEqualTo("AX Consultant")
         assertThat(row["responsibilities"]).isEqualTo("주요 업무 1\n• 주요 업무 2")
         assertThat(row["career_years"]).isEqualTo("5년 이상")
+        assertThat(row["benefits"]).isEqualTo("재택근무")
+        val summaryId = (row["id"] as Number).toLong()
+        assertThat(summaries.findDetailById(summaryId, null)?.benefits).isEqualTo("재택근무")
+        assertThat(summaries.findDetailByIdAdmin(summaryId)?.benefits).isEqualTo("재택근무")
         assertThat(row["llm_provider"]).isEqualTo("NONE")
         assertThat(row["is_active"]).isEqualTo(true)
         assertThat(countOf("outbox_event")).isEqualTo(1)
@@ -147,6 +162,18 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
 
         assertThat(statusOf(second)).isEqualTo("DUPLICATE")
         assertThat(countOf("job_summary")).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("출처와 공고 ID 를 남기고, 주소가 달라도 공고 ID 가 같으면 한 번만 저장한다")
+    fun keepsPostingId() {
+        submit(insert(1, "백엔드 개발자"))
+        val sameId = insert(2, "백엔드 개발자 (수정)", postingId = 1)
+        submit(sameId)
+
+        val snapshot = jdbc.queryForMap("SELECT platform, external_id FROM job_snapshot")
+        assertThat(snapshot).containsEntry("platform", "WANTED").containsEntry("external_id", "1")
+        assertThat(statusOf(sameId)).isEqualTo("DUPLICATE")
     }
 
     @Test

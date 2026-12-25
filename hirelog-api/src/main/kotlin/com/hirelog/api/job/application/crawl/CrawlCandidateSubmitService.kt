@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional
  * - 저장 실패는 롤백 뒤 별도 트랜잭션으로 시도 횟수를 기록
  *
  * 중복 정책:
- * - URL 과 내용 해시가 같은 것만 중복. 유사도 판정은 비슷한 다른 공고를 버려서 쓰지 않음
+ * - URL, 공고 ID, 내용 해시 가운데 하나가 같은 것만 중복. 유사도 판정은 비슷한 다른 공고를 버려서 쓰지 않음
  */
 @Service
 class CrawlCandidateSubmitService(
@@ -67,6 +67,8 @@ class CrawlCandidateSubmitService(
         if (summaryQuery.existsBySourceUrl(candidate.url)) return false
 
         val posting = postingMapper.map(detail, candidate.url, candidate.brandName, candidate.positionName)
+        if (snapshotCommand.existsByPlatformAndExternalId(candidate.platform, posting.externalId)) return false
+
         val command = posting.command
         val hashes = hashesOf(command)
         val decision = intakePolicy.findHashDuplicate(hashes.canonicalHash)
@@ -78,7 +80,9 @@ class CrawlCandidateSubmitService(
             careerYears = posting.careerYears
         )
         postProcessor.executeForAdmin(
-            snapshotCommand = JobSummaryWriteService.JobSnapshotCommand { findOrRecord(command, hashes, decision) },
+            snapshotCommand = JobSummaryWriteService.JobSnapshotCommand {
+                findOrRecord(posting, candidate.platform, hashes, decision)
+            },
             llmResult = result,
             brandPositionName = command.positionName,
             sourceUrl = command.sourceUrl
@@ -93,10 +97,12 @@ class CrawlCandidateSubmitService(
         )
 
     private fun findOrRecord(
-        command: JobSummaryGenerateCommand,
+        posting: WantedPostingMapper.WantedPosting,
+        platform: String,
         hashes: IntakeHashes,
         decision: DuplicateDecision?
     ): JobSnapshot {
+        val command = posting.command
         if (decision is DuplicateDecision.Reprocessable) {
             return checkNotNull(snapshotCommand.findById(decision.existingSnapshotId)) {
                 "Snapshot not found. id=${decision.existingSnapshotId}"
@@ -111,7 +117,9 @@ class CrawlCandidateSubmitService(
             openedDate = command.openedDate,
             closedDate = command.closedDate,
             canonicalHash = hashes.canonicalHash,
-            simHash = hashes.simHash
+            simHash = hashes.simHash,
+            platform = platform,
+            externalId = posting.externalId
         )
         snapshotCommand.record(snapshot)
         return snapshot

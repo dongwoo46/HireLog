@@ -42,6 +42,11 @@ interface JobSnapshotCommand {
     fun findById(id: Long): JobSnapshot?
 
     /**
+     * 같은 채용 사이트의 같은 공고가 이미 있는지 확인
+     */
+    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
+
+    /**
      * URL 기준 Snapshot Entity 목록 로딩
      *
      * 사용 목적:

@@ -5,9 +5,11 @@ import com.hirelog.api.incident.application.port.PipelineRunQuery
 import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.incident.domain.SystemIncident
+import org.springframework.context.ApplicationContext
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.util.HtmlUtils
+import java.time.Duration
 
 /**
  * 장애 알림 발송과 «수집이 시작되지 않음» 감시
@@ -19,7 +21,8 @@ class IncidentScheduler(
     private val notifyService: IncidentNotifyService,
     private val writeService: IncidentWriteService,
     private val runQuery: PipelineRunQuery,
-    private val emailSender: EmailSender
+    private val emailSender: EmailSender,
+    private val context: ApplicationContext
 ) {
 
     companion object {
@@ -46,7 +49,8 @@ class IncidentScheduler(
 
     @Scheduled(cron = "0 15 * * * *")
     fun checkCrawlStarted() {
-        val silent = runQuery.isLastStartOlderThan(PipelineRun.WANTED_CRAWL, MAX_SILENT_HOURS) ?: return
+        val silent = runQuery.isLastStartOlderThan(PipelineRun.WANTED_CRAWL, MAX_SILENT_HOURS)
+            ?: if (isServerUpLongerThan(MAX_SILENT_HOURS)) true else return
         if (!silent) {
             writeService.resolveAutomatically(IncidentKind.CRAWL_NOT_STARTED)
             return
@@ -56,4 +60,8 @@ class IncidentScheduler(
             "원티드 수집이 ${MAX_SILENT_HOURS}시간 넘게 시작되지 않았어요."
         )
     }
+
+    // 실행 기록이 한 번도 없을 때의 기준. 첫 배포 직후 첫 수집을 기다리는 동안은 알리지 않음
+    private fun isServerUpLongerThan(hours: Int): Boolean =
+        System.currentTimeMillis() - context.startupDate > Duration.ofHours(hours.toLong()).toMillis()
 }

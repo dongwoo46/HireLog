@@ -12,6 +12,8 @@ import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.springframework.context.ApplicationContext
+import java.time.Duration
 
 @DisplayName("IncidentScheduler 테스트")
 class IncidentSchedulerTest {
@@ -20,7 +22,12 @@ class IncidentSchedulerTest {
     private val writeService = mockk<IncidentWriteService>(relaxed = true)
     private val runQuery = mockk<PipelineRunQuery>()
     private val emailSender = mockk<EmailSender>(relaxed = true)
-    private val scheduler = IncidentScheduler(notifyService, writeService, runQuery, emailSender)
+    private val context = mockk<ApplicationContext>()
+    private val scheduler = IncidentScheduler(notifyService, writeService, runQuery, emailSender, context)
+
+    private fun givenServerUpFor(hours: Long) {
+        every { context.startupDate } returns System.currentTimeMillis() - Duration.ofHours(hours).toMillis()
+    }
 
     private fun givenOlder(older: Boolean?) {
         every {
@@ -67,9 +74,21 @@ class IncidentSchedulerTest {
     }
 
     @Test
-    @DisplayName("실행 기록이 한 번도 없으면 판단하지 않는다")
-    fun skipsWithoutAnyRun() {
+    @DisplayName("실행 기록이 한 번도 없고 서버가 14시간 넘게 떠 있으면 장애로 올린다")
+    fun raisesWithoutAnyRun() {
         givenOlder(null)
+        givenServerUpFor(hours = 15)
+
+        scheduler.checkCrawlStarted()
+
+        verify { writeService.raise(IncidentKind.CRAWL_NOT_STARTED, any(), any()) }
+    }
+
+    @Test
+    @DisplayName("첫 배포 직후에는 첫 수집을 기다린다")
+    fun waitsForFirstRunAfterDeploy() {
+        givenOlder(null)
+        givenServerUpFor(hours = 13)
 
         scheduler.checkCrawlStarted()
 

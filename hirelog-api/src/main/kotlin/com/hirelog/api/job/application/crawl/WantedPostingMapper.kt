@@ -24,6 +24,7 @@ class WantedPostingMapper(
     }
 
     data class WantedPosting(
+        val externalId: String,
         val command: JobSummaryGenerateCommand,
         val jobTags: List<String>,
         val careerType: CareerType,
@@ -33,6 +34,7 @@ class WantedPostingMapper(
     fun map(detail: Map<String, Any?>, url: String, brandName: String, title: String): WantedPosting {
         val source = objectMapper.convertValue(detail, Detail::class.java)
         val payload = requireNotNull(source.payload) { "wanted payload is missing: $url" }
+        val externalId = requireNotNull(payload.id) { "wanted posting id is missing: $url" }.toString()
         val closedDate = parseDate(payload.dueTime)
 
         val command = JobSummaryGenerateCommand(
@@ -50,7 +52,7 @@ class WantedPostingMapper(
             occurredAt = System.currentTimeMillis()
         )
         val (careerType, careerYears) = readCareer(payload.career)
-        return WantedPosting(command, jobTagsOf(payload), careerType, careerYears)
+        return WantedPosting(externalId, command, jobTagsOf(payload), careerType, careerYears)
     }
 
     private fun toSections(payload: Payload): Map<String, List<String>> =
@@ -105,6 +107,7 @@ class WantedPostingMapper(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Payload(
+        val id: Long? = null,
         val intro: String? = null,
         @JsonProperty("main_tasks") val mainTasks: String? = null,
         val requirements: String? = null,

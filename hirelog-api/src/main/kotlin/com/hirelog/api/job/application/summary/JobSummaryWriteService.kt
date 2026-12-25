@@ -337,6 +337,7 @@ class JobSummaryWriteService(
             preferredQualifications = llmResult.preferredQualifications,
             techStack = llmResult.techStack,
             recruitmentProcess = llmResult.recruitmentProcess,
+            benefits = llmResult.benefits,
             insight = insight,
             llmProvider = if (withoutLlm) LlmProvider.NONE else llmProperties.provider,
             llmModel = if (withoutLlm) LlmProvider.NONE.name else llmProperties.model,

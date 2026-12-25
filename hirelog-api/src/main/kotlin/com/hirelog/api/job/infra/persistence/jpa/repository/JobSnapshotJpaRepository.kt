@@ -53,4 +53,5 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findAllBySourceUrl(url: String): List<JobSnapshot>
 
+    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
 }

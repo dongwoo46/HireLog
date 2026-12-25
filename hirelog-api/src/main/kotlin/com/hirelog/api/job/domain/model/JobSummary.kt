@@ -214,6 +214,12 @@ class JobSummary protected constructor(
     @Column(name = "recruitment_process", updatable = false, columnDefinition = "TEXT")
     val recruitmentProcess: String? = null,
 
+    /**
+     * 혜택·복지 본문
+     */
+    @Column(name = "benefits", updatable = false, columnDefinition = "TEXT")
+    val benefits: String? = null,
+
     // =========================
     // Insight (Embedded VO)
     // =========================
@@ -327,7 +333,8 @@ class JobSummary protected constructor(
             insight: JobSummaryInsight,
             llmProvider: LlmProvider,
             llmModel: String,
-            sourceUrl: String? = null
+            sourceUrl: String? = null,
+            benefits: String? = null
         ): JobSummary {
             return JobSummary(
                 jobSnapshotId = jobSnapshotId,
@@ -351,6 +358,7 @@ class JobSummary protected constructor(
                 preferredQualifications = preferredQualifications,
                 techStack = techStack,
                 recruitmentProcess = recruitmentProcess,
+                benefits = benefits,
                 insight = insight,
                 llmProvider = llmProvider,
                 llmModel = llmModel,

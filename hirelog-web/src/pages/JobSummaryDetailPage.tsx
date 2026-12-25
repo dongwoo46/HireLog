@@ -943,6 +943,11 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
             <RecruitmentProcessBlock content={jd.recruitmentProcess} delay={380} />
           </div>
         )}
+        {jd.benefits && (
+          <div className="col-span-1 md:col-span-2">
+            <Block title="혜택·복지" content={jd.benefits} icon={TbDiscount} delay={390} />
+          </div>
+        )}
         <div className="col-span-1">
           <Block title="기술 맥락" content={jd.technicalContext} icon={TbCpu} delay={400} />
         </div>

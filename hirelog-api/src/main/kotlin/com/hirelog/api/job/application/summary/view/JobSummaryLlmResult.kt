@@ -51,6 +51,7 @@ data class JobSummaryLlmResult(
     val preferredQualifications: String?,
     val techStack: String?,
     val recruitmentProcess: String?,
+    val benefits: String? = null,
 
     // === Insight ===
 

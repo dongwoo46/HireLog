@@ -68,6 +68,18 @@ class JobSnapshot protected constructor(
     val sourceUrl: String? = null,
 
     /**
+     * 공고를 가져온 채용 사이트와 그 사이트의 공고 ID
+     *
+     * - 수집한 공고만 값이 있음
+     * - 둘을 묶은 부분 UNIQUE 는 Flyway V18 이 관리
+     */
+    @Column(name = "platform", length = 30, updatable = false)
+    val platform: String? = null,
+
+    @Column(name = "external_id", length = 100, updatable = false)
+    val externalId: String? = null,
+
+    /**
      * 전처리된 JD 섹션 구조
      *
      * 예:
@@ -186,12 +198,16 @@ class JobSnapshot protected constructor(
             openedDate: LocalDate?,
             closedDate: LocalDate?,
             canonicalHash: String,
-            simHash: Long
+            simHash: Long,
+            platform: String? = null,
+            externalId: String? = null
         ): JobSnapshot {
 
             return JobSnapshot(
                 sourceType = sourceType,
                 sourceUrl = sourceUrl,
+                platform = platform,
+                externalId = externalId,
                 canonicalSections = canonicalSections,
                 coreText = coreText,
                 recruitmentPeriodType = recruitmentPeriodType,

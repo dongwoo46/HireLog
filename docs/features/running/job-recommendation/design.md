@@ -105,7 +105,8 @@
 | `job_summary` | `min_years`, `max_years`, `benefits`, `location`, `full_address`, `is_remote`, `employment_type`, `skill_tags`(JSONB), `company_tags`(JSONB), `wanted_category`, `category_source`, `category_confidence`, `posting_status`, `closed_at` |
 | `member_job_summary` | `fit_rating`(총점 1~5), `aspect_ratings`(JSONB, 항목별 1~5), `fit_reasons`(JSONB), `recommend_level`, `recommend_reasons`(JSONB), `fit_note`, `rated_at`, `fit_score`, `requirement_score`, `score_detail`(JSONB), `model_version`, `scored_at`, `shown_at`, `score_when_shown`, `category_override` |
 
-- `job_snapshot`에 출처와 공고 ID를 묶은 부분 UNIQUE 인덱스를 둔다. `external_id`가 있는 행에만 적용한다.
+- `job_snapshot`에 출처와 공고 ID를 묶은 부분 UNIQUE 인덱스를 둔다. `external_id`가 있는 행에만 적용한다. 주소가 달라도 공고 ID가 같으면 중복으로 처리한다.
+- 1단계에서는 `platform`, `external_id`(V18)와 `benefits`(V19)만 추가한다. `raw_history`, `raw_hash`, `last_checked_at`, `content_changed_at`은 값을 쓰는 2단계의 주 1회 재확인과 함께 추가한다.
 - 평점과 점수는 회원별 테이블인 `member_job_summary`에 둔다. 아직 저장하지 않은 공고는 기존 `UNSAVED` 상태로 만든다. 기존 저장 목록이 `UNSAVED`를 제외하는지 구현 전에 시험한다.
 - `member_job_summary`에는 화면에 쓰는 최신 점수만 둔다. 모델별 예측은 아래 새 테이블에 모두 남긴다.
 
@@ -137,7 +138,7 @@
 | `LIST_INCOMPLETE` | 추가 로딩 실패나 스크롤 상한으로 목록을 덜 읽음 | 수집기 |
 | `DETAIL_GONE` | 이번 목록에 있던 공고의 상세가 404·410이고, 그 수가 읽은 공고 수 이상 | 수집기 |
 | `DETAIL_FAILED`, `DETAIL_FIELD_EMPTY`, `SCHEMA_CHANGED` | 상세 수집 실패(필수 항목이 없는 경우 포함), 읽은 공고 모두에서 경력이나 지역이 빔, 공고 데이터 항목이 늘거나 사라짐 | 수집기 |
-| `CRAWL_NOT_STARTED` | 14시간 넘게 수집이 시작되지 않음 | API |
+| `CRAWL_NOT_STARTED` | 14시간 넘게 수집이 시작되지 않음. 실행 기록이 한 번도 없으면 API 서버가 뜬 시각부터 셈 | API |
 | `POSTING_STORE_FAILED` | 공고 저장이 3번 실패함. 자동으로 해결 처리하지 않음 | API |
 
 - 새 장애는 관리자에게 사이트 알림과 이메일로 한 번만 알린다.
@@ -388,7 +389,7 @@ JSON-LD의 `description`에는 주요 업무만 있어 본문 출처로 쓰지 �
 
 ### MCP
 
-MCP 서버는 로그인 없이 쓴다. 공고 등록과 내 지원·저장 목록만 MCP 서버와 API 사이의 전용 키로 내 계정에 연결한다. 전용 키로는 이 세 요청만 할 수 있고 관리자 권한은 주지 않는다. 등록은 전체 합계 분당 20건으로 제한한다. 누구나 URL을 등록할 수 있으므로 전처리 서버는 공개 인터넷 주소만 읽는다.
+MCP 서버는 로그인 없이 쓴다. 공고 등록과 내 지원·저장 목록만 MCP 서버와 API 사이의 전용 키로 내 계정에 연결한다. 전용 키로는 이 세 요청만 할 수 있고 관리자 권한은 주지 않는다. 등록은 전체 합계 분당 20건, 하루 200건으로 제한한다. 한도 설정값이 잘못되면 MCP 서버가 시작하지 않는다. 누구나 URL을 등록할 수 있으므로 전처리 서버는 공개 인터넷 주소만 읽고, 응답 본문은 10MB, 연결 하나는 90초와 50MB에서 끊는다. 남이 쓴 글이 섞이는 도구의 결과에는 외부 자료라는 안내를 따로 붙인다.
 
 ## 9. 개인정보
 
