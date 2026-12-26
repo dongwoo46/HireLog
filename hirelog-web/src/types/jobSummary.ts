@@ -72,6 +72,10 @@ export interface JobSummarySearchReq {
 export const isKnownValue = (value?: string): value is string =>
   !!value && value !== "OTHER" && value !== "UNKNOWN";
 
+/** 직무의 화면 이름. 분류하지 못한 공고는 UNKNOWN 으로 저장됨 */
+export const positionLabelOf = (name: string): string =>
+  name === "UNKNOWN" ? "미분류" : name;
+
 export interface JobSummaryView {
   id: number;
   brandName: string;
@@ -132,6 +136,7 @@ export interface CompanyInfoView {
 
 export interface JobSummaryDetailView extends JobSummaryView {
   summaryId?: number;
+  positionId?: number;
   responsibilities: string;
   requiredQualifications: string;
   preferredQualifications?: string;
