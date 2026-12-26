@@ -37,6 +37,7 @@ _COMPANY_KEYS = (
     "bizr_no",
 )
 _FINANCE_KEYS = (
+    "corp_code",
     "fs_div",
     "sj_div",
     "account_nm",
@@ -69,9 +70,7 @@ class DartClient:
 
     def read_employees(self, corp_code: str, year: int) -> List[Row]:
         """부문과 성별마다 한 줄. 보고서가 없으면 빈 목록."""
-        rows = self._read_report("empSttus", corp_code, year, _EMPLOYEE_KEYS)
-        # 회사 조건이 듣지 않는 날 남의 값을 저장하지 않게 함
-        return [row for row in rows if row["corp_code"] == corp_code]
+        return self._read_report("empSttus", corp_code, year, _EMPLOYEE_KEYS)
 
     def _read_report(
         self, name: str, corp_code: str, year: int, keys: Tuple[str, ...]
@@ -89,7 +88,12 @@ class DartClient:
         rows = found.get("list")
         if not isinstance(rows, list):
             raise GovSchemaChangedError(f"{name}: missing list")
-        return [require(row, keys) for row in rows]
+        for row in rows:
+            require(row, keys)
+            # 버리면 «보고서 없음» 으로 보여 실패로 남김
+            if row["corp_code"] != corp_code:
+                raise GovApiError(f"{name}: row of another company")
+        return rows
 
     def _call(self, name: str, params: Row) -> Row:
         """자료가 없으면 빈 값."""

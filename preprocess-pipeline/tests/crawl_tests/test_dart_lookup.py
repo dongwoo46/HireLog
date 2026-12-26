@@ -17,11 +17,17 @@ def report(year):
     return {"finances": [{"매출": year}], "employees": [{"직원": year}]}
 
 
+def _sure(value):
+    if value is None:
+        raise AssertionError("값이 있어야 함")
+    return value
+
+
 class LookupDisclosureTest(unittest.TestCase):
     def setUp(self):
         self.client = mock.Mock()
         self.client.read_company.return_value = COMPANY
-        self.publish(2025, 2024, 2023, 2022)
+        self.publish(2025, 2024, 2023)
 
     def publish(self, *years):
         def read(kind):
@@ -36,7 +42,9 @@ class LookupDisclosureTest(unittest.TestCase):
             payloads["DART"] = stored
         return lookup_disclosure(self.client, GovTarget(1, "가나", payloads), TODAY)
 
-    def test_최근_사업보고서와_앞_두_해의_직원을_저장한다(self):
+    def test_최근_재무와_해마다_직원을_저장한다(self):
+        self.publish(2025, 2024, 2023, 2022)
+
         found = self.lookup()
 
         # 재무는 한 보고서에 3년치가 들어 있어 최근 것만 읽음
@@ -52,6 +60,16 @@ class LookupDisclosureTest(unittest.TestCase):
             },
         )
         self.assertFalse(found.unchanged)
+
+    def test_최근_해에_재무만_없으면_앞_해의_재무를_읽는다(self):
+        self.client.read_finances.side_effect = lambda _code, year: (
+            report(2024)["finances"] if year == 2024 else []
+        )
+
+        reports = _sure(self.lookup().payload)["reports"]
+
+        self.assertEqual(reports["2025"]["finances"], [])
+        self.assertEqual(reports["2024"], report(2024))
 
     def test_최근_3년_보고서가_없으면_정상적인_없음이다(self):
         self.publish(2022)
@@ -95,9 +113,8 @@ class LookupDisclosureTest(unittest.TestCase):
         found = self.lookup(stored=stored)
 
         self.assertTrue(found.unchanged)
-        assert found.payload is not None
         self.assertEqual(
-            found.payload["reports"],
+            _sure(found.payload)["reports"],
             {
                 "2025": report(2025),
                 "2024": report(2024),

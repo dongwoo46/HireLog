@@ -14,7 +14,7 @@ private val log = LoggerFactory.getLogger("com.hirelog.api.company.application.C
 private val MAX_AMOUNT = Long.MAX_VALUE.toBigDecimal()
 
 /** 전자공시가 빈 칸에 적는 글자 */
-private const val BLANK = "-"
+internal const val BLANK = "-"
 
 internal val LATEST_CONSOLIDATED_FIRST =
     compareByDescending(CompanyFinanceView::baseDate).thenByDescending { it.consolidated == true }

@@ -48,7 +48,11 @@ class CompanyDisclosureReader(
                     // 나중 보고서가 앞에 있어 고쳐 적은 값이 남음
                     .distinctBy { it.baseDate to it.consolidated }
                     .sortedWith(LATEST_CONSOLIDATED_FIRST),
-            staff = reports.mapNotNull { readStaff(it.path("employees").toList()) },
+            staff =
+                reports
+                    .flatMap { readStaff(it.path("employees").toList()) }
+                    .distinctBy { it.baseDate }
+                    .sortedByDescending { it.baseDate },
             collectedAt = payload.collectedAt,
         )
     }
@@ -58,18 +62,28 @@ class CompanyDisclosureReader(
             // 원이 아닌 금액을 원으로 보여주지 않음
             .filter { it.path("sj_div").asText() == INCOME_STATEMENT && it.path("currency").asText() == WON }
             .groupBy { it.path("fs_div").asText() == CONSOLIDATED }
-            .flatMap { (consolidated, accounts) -> TERMS.mapNotNull { financeOf(accounts, it, consolidated) } }
+            .flatMap { (consolidated, accounts) -> TERMS.flatMap { financesOf(accounts, it, consolidated) } }
+
+    /** 결산월을 바꾼 해는 한 보고서에 결산일이 둘일 수 있어 기간마다 나눔 */
+    private fun financesOf(
+        accounts: List<JsonNode>,
+        term: String,
+        consolidated: Boolean,
+    ): List<CompanyFinanceView> =
+        accounts
+            .groupBy { periodEnd(it.path("${term}_dt").asText()) }
+            .mapNotNull { (baseDate, rows) -> baseDate?.let { financeOf(rows, term, consolidated, it) } }
 
     private fun financeOf(
         accounts: List<JsonNode>,
         term: String,
         consolidated: Boolean,
+        baseDate: LocalDate,
     ): CompanyFinanceView? {
         // 회사에 따라 «영업이익» 과 «영업이익(손실)» 로 갈림. 금융사는 매출액이 없을 수 있음
         fun amountOf(name: String) =
             accounts.find { it.path("account_nm").asText().startsWith(name) }?.path("${term}_amount")?.amountOrNull()
 
-        val baseDate = accounts.firstNotNullOfOrNull { periodEnd(it.path("${term}_dt").asText()) } ?: return null
         return CompanyFinanceView(
             baseDate = baseDate,
             consolidated = consolidated,

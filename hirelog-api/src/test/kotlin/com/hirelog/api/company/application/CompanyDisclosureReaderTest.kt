@@ -125,8 +125,26 @@ class CompanyDisclosureReaderTest {
         assertThat(staffOf(*parts, staff("성별합계", "남", "3", "70,000,000")))
             .containsExactly(CompanyStaffView(LocalDate.of(2025, 12, 31), 3, 70_000_000))
         assertThat(staffOf(*parts, staff("합 계", "남", "2", "70,000,000"))).isEmpty()
+        // «전사» 가 부문 자리에 있고 합계가 따로 있는 표
+        assertThat(staffOf(staff("전사", "남", "3", "70,000,000"), staff("성별합계", "남", "3", "70,000,000")).single().employees)
+            .isEqualTo(3)
         // 부문을 나누지 않은 회사
         assertThat(staffOf(staff("전사", "남", "3", "70,000,000")).single().employees).isEqualTo(3)
+    }
+
+    @Test
+    @DisplayName("한 해에 결산이 둘이면 결산일마다 나눈다")
+    fun splitsTwoSettlements() {
+        val june = staff("가", "남", "3", "70,000,000").replace("2025-12-31", "2025-06-30")
+        val juneSales = account("매출액", listOf("5")).replace("2025.01.01 ~ 2025.12.31", "2025.01.01 ~ 2025.06.30")
+
+        val found =
+            read("2025" to report(listOf(juneSales, account("매출액", listOf("7"))), listOf(june, staff("가", "남", "4", "70,000,000"))))
+
+        assertThat(found.staff.map { it.baseDate to it.employees })
+            .containsExactly(LocalDate.of(2025, 12, 31) to 4L, LocalDate.of(2025, 6, 30) to 3L)
+        assertThat(found.finances.map { it.baseDate to it.sales })
+            .containsExactly(LocalDate.of(2025, 12, 31) to 7L, LocalDate.of(2025, 6, 30) to 5L)
     }
 
     @Test
@@ -135,6 +153,9 @@ class CompanyDisclosureReaderTest {
         assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "1", "-")).single())
             .isEqualTo(CompanyStaffView(LocalDate.of(2025, 12, 31), 4, null))
         assertThat(staffOf(staff("가", "남", "3", "70,000")).single().averageSalary).isNull()
+        assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "3", "50,000")).single().averageSalary).isNull()
         assertThat(staffOf(staff("-", "남", "-", "-"))).isEmpty()
+        // 읽지 못한 인원을 빼고 나머지만 더하지 않음
+        assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "약 5명", "70,000,000"))).isEmpty()
     }
 }

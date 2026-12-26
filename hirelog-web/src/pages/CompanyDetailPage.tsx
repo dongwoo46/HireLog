@@ -17,7 +17,9 @@ function CompanyDetail({ company }: { company: CompanyProfileDetailView }) {
       {company.wanted && <WantedCompanySection company={company.wanted} />}
       <CompanyPensionSection source={company.pension} />
       <CompanyCorporationSection source={company.corporation} />
-      <CompanyDisclosureSection source={company.disclosure} />
+      {company.disclosure && (
+        <CompanyDisclosureSection source={company.disclosure} />
+      )}
       {company.estimate ? (
         <SalaryEstimateSection estimate={company.estimate} />
       ) : (

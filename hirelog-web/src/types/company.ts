@@ -90,6 +90,7 @@ export interface CompanyProfileDetailView {
   wanted?: CompanyInfoView | null;
   pension: CompanySourceView<CompanyPensionView>;
   corporation: CompanySourceView<CompanyCorporationView>;
-  disclosure: CompanySourceView<CompanyDisclosureView>;
+  /** 웹이 API 보다 먼저 배포되면 없음 */
+  disclosure?: CompanySourceView<CompanyDisclosureView>;
   estimate?: CompanySalaryEstimateView | null;
 }

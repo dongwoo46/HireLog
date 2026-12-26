@@ -12,14 +12,12 @@ from crawl.gov_repository import SOURCE_DART, SOURCE_FSC, GovTarget, Lookup
 NO_REPORT = "NO_REPORT"
 NO_DART_NUMBER = "NO_DART_NUMBER"
 
-# 결산월에 따라 올해 이름의 보고서가 이미 나왔을 수 있어 올해부터 봄
-_RECENT_YEARS = 3
-# 재무는 한 보고서에 3년치. 직원도 같은 기간으로 맞춤
-_EARLIER_EMPLOYEE_YEARS = 2
+# 올해와 앞선 3년. 결산월에 따라 올해 이름의 보고서가 이미 나왔을 수 있음
+_YEARS = 4
 
 
 def lookup_disclosure(client: DartClient, target: GovTarget, today: date) -> Lookup:
-    """금융위가 준 DART 번호의 회사가 같은 법인일 때만 저장한다."""
+    """금융위가 준 DART 번호의 회사가 같은 법인일 때만 저장"""
     corporation = target.payloads[SOURCE_FSC]["corporation"]
     stored = target.payloads.get(SOURCE_DART)
     corp_code = (
@@ -51,24 +49,20 @@ def _is_same(company: Row, corporation: Row) -> bool:
 
 
 def _read_reports(client: DartClient, corp_code: str, this_year: int) -> Dict[str, Any]:
-    """최근 사업보고서와 그 앞 해들의 직원. 최근 3년에 없으면 빈 값."""
-    for year in range(this_year, this_year - _RECENT_YEARS, -1):
-        finances = client.read_finances(corp_code, year)
+    """해마다 직원과, 가장 최근 재무 하나. 재무는 한 보고서에 3년치가 들어 있음"""
+    reports = {}
+    has_finances = False
+    for year in range(this_year, this_year - _YEARS, -1):
+        finances = [] if has_finances else client.read_finances(corp_code, year)
+        has_finances = has_finances or bool(finances)
         employees = client.read_employees(corp_code, year)
         if finances or employees:
-            break
-    else:
-        return {}
-    reports = {str(year): {"finances": finances, "employees": employees}}
-    for earlier in range(year - 1, year - 1 - _EARLIER_EMPLOYEE_YEARS, -1):
-        employees = client.read_employees(corp_code, earlier)
-        if employees:
-            reports[str(earlier)] = {"finances": [], "employees": employees}
+            reports[str(year)] = {"finances": finances, "employees": employees}
     return reports
 
 
 def _merge(old: Dict[str, Any], new: Dict[str, Any]) -> Dict[str, Any]:
-    """빈 표로 앞서 모은 표를 덮지 않는다."""
+    """빈 표가 오면 앞서 모은 표를 남김"""
     merged = dict(old)
     for year, report in new.items():
         kept = old.get(year, {})

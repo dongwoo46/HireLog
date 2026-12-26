@@ -22,6 +22,7 @@ COMPANY = {
 FINANCE = {
     "rcept_no": "20260320000730",
     "bsns_year": "2025",
+    "corp_code": "00492353",
     "fs_div": "CFS",
     "sj_div": "IS",
     "account_nm": "매출액",
@@ -57,13 +58,12 @@ class DartClientTest(unittest.TestCase):
         self.session.get.side_effect = [
             answer({"status": "000", "message": "정상", **COMPANY}),
             rows(FINANCE),
-            rows(EMPLOYEE, {**EMPLOYEE, "corp_code": "99999999"}),
+            rows(EMPLOYEE),
         ]
 
         company = self.client.read_company("00492353")
         self.assertEqual({key: company[key] for key in COMPANY}, COMPANY)
         self.assertEqual(self.client.read_finances("00492353", 2025), [FINANCE])
-        # 다른 회사의 줄은 버림
         self.assertEqual(self.client.read_employees("00492353", 2025), [EMPLOYEE])
 
         calls = self.session.get.call_args_list
@@ -80,6 +80,15 @@ class DartClientTest(unittest.TestCase):
                 "reprt_code": "11011",
             },
         )
+
+    def test_다른_회사의_줄이_오면_없음이_아니라_실패다(self):
+        for row, read in (
+            (FINANCE, self.client.read_finances),
+            (EMPLOYEE, self.client.read_employees),
+        ):
+            self.session.get.return_value = rows(row, {**row, "corp_code": "9"})
+            with self.assertRaises(GovApiError):
+                read("00492353", 2025)
 
     def test_자료가_없으면_비어_있다(self):
         self.session.get.return_value = answer(
@@ -123,7 +132,17 @@ class DartClientTest(unittest.TestCase):
     def test_쓰는_항목이_사라지면_구조_변경이다(self):
         cases = (
             (EMPLOYEE, ("corp_code", "fo_bbm", "sm", "jan_salary_am", "stlm_dt")),
-            (FINANCE, ("fs_div", "sj_div", "account_nm", "thstrm_dt", "currency")),
+            (
+                FINANCE,
+                (
+                    "corp_code",
+                    "fs_div",
+                    "sj_div",
+                    "account_nm",
+                    "thstrm_dt",
+                    "currency",
+                ),
+            ),
         )
         reads = (self.client.read_employees, self.client.read_finances)
         for (row, keys), read in zip(cases, reads):

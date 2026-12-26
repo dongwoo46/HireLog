@@ -103,7 +103,7 @@ const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
       "최근 3년 사업보고서가 없어요. 상장사처럼 공시 의무가 있는 회사만 보고서를 내요.",
     NO_DART_NUMBER: "전자공시에 등록된 번호가 없는 회사예요.",
     NO_EVIDENCE:
-      "전자공시의 법인번호가 금융위와 달라 같은 회사인지 확인하지 못했어요.",
+      "전자공시에 법인번호가 없거나 금융위와 달라 같은 회사인지 확인하지 못했어요.",
     BASIS_NOT_MATCHED:
       "금융위에서 회사를 확인하지 못해 전자공시는 찾지 않았어요.",
   },

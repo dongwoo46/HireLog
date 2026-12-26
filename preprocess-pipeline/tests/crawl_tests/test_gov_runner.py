@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from dataclasses import replace
 from unittest import mock
 
 import psycopg
@@ -198,6 +199,19 @@ class RunGovSourceTest(unittest.TestCase):
 
         self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
 
+    def test_자료가_없는_회사가_많아도_구조_변경을_알린다(self):
+        self.source = replace(self.source, absent_reasons=frozenset({"NO_REPORT"}))
+        self.targets.return_value = [target(str(n)) for n in range(7)]
+        self.fail_target.return_value = 4
+        self.lookup.side_effect = [Lookup(reason="NO_REPORT")] * 4 + [
+            GovSchemaChangedError("missing: sm")
+        ] * 3
+
+        with self.assertLogs("crawl.gov_runner", level="WARNING"):
+            status, _, found = self.run_source()
+
+        self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"]))
+
     def test_다른_실패가_더_많으면_구조_변경이_아니라_조회_실패로_알린다(self):
         changed = GovSchemaChangedError("missing: adptDt")
         for other in (GovApiError("HTTP 500"), ValueError("x"), psycopg.DataError("x")):
@@ -270,6 +284,12 @@ class JudgeTest(unittest.TestCase):
 
         # 번호가 없는 회사는 부르지 않으므로 조회가 된다는 근거가 아님
         judgement = judge_gov(dart, GovResult(no_match={"NO_DART_NUMBER": 20}))
+        self.assertEqual((judgement.found, judgement.healthy), ([], []))
+
+        # 보고서 있는 회사가 계속 실패하는 동안에는 조회 실패를 풀지 않음
+        judgement = judge_gov(
+            dart, GovResult(no_match={"NO_REPORT": 20}, failed_again=1)
+        )
         self.assertEqual((judgement.found, judgement.healthy), ([], []))
 
         judgement = judge_gov(
