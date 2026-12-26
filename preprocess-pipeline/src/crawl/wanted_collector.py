@@ -9,6 +9,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 from crawl.list_pages import ListEnd, ListPages
+from crawl.relay_client import pick_relay
 from crawl.wanted_list_parser import is_caught_up
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ LIST_URLS = {
 CARD_SELECTOR = 'a[href^="/wd/"]'
 
 # 정직한 식별자 — 브라우저로 위장하지 않는다
-USER_AGENT = "HireLogBot/0.1 (personal job archive; twice daily)"
+USER_AGENT = "HireLogBot/0.1 (personal job archive; every 2 hours, 08-20 KST)"
 
 # 차단 신호. 받으면 우회 없이 즉시 중단한다
 BLOCK_STATUSES = (403, 429)
@@ -124,7 +125,7 @@ def collect_wanted_list_html(
     list_pages = ListPages()
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = _launch(playwright)
         try:
             page = _open_list_page(browser, list_url, blocked_urls, list_pages)
             end = _scroll_until_done(
@@ -155,7 +156,7 @@ def collect_details(
         return
     blocked_urls: List[str] = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = _launch(playwright)
         try:
             page = _new_page(browser, blocked_urls)
             _visit_details(page, urls, blocked_urls, on_html, on_failure, interval_ms)
@@ -202,6 +203,13 @@ def _detail_html(page, url: str) -> str:
     # 태그는 화면이 열린 뒤 채워짐. 로딩용 빈 칸이 사라질 때까지 대기
     page.wait_for_function(TAGS_LOADED_SCRIPT, timeout=TAGS_TIMEOUT_MS)
     return page.content()
+
+
+def _launch(playwright):
+    relay = pick_relay()
+    return playwright.chromium.launch(
+        headless=True, proxy={"server": relay} if relay else None
+    )
 
 
 def _new_page(browser, blocked_urls: List[str]):

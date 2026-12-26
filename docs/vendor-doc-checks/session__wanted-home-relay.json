@@ -1,0 +1,14 @@
+{
+  "rows": [
+    {
+      "vendor": "wanted",
+      "file": "preprocess-pipeline/src/crawl/wanted_collector.py",
+      "approach": "/wdlist/ 목록 화면과 /wd/ 상세 화면만 브라우저로 읽고 /api/ 는 직접 호출하지 않는다. 집 중계기를 거치고 수집기 이름은 그대로 밝힌다. 403·429 를 받으면 다른 중계기로 바꾸지 않고 그 회차를 끝낸다",
+      "kind": "doc",
+      "url": "https://www.wanted.co.kr/robots.txt",
+      "quote": "User-Agent: *\nAllow: /\nDisallow: /api/",
+      "verdict": "match"
+    }
+  ],
+  "accepted": []
+}

@@ -206,8 +206,10 @@ services:
     env_file:
       - .env.prod
     environment:
-      # 원티드 새 공고 수집 (매일 08:00, 20:00 KST). 끄려면 'false'
+      # 원티드 새 공고 수집 (매일 08:00~20:00 KST, 2시간마다). 끄려면 'false'
       CRAWL_SCHEDULE_ENABLED: 'true'
+      # 원티드 접속을 내보낼 집 중계기. 비우면 서버에서 직접 접속
+      CRAWL_RELAYS: ${CRAWL_RELAYS:-}
     expose:
       - '8000'
     networks:

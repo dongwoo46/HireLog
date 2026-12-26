@@ -1,0 +1,59 @@
+name: Connect Home Relay
+
+# API 서버를 Tailscale 에 연결해 집 중계기를 쓸 수 있게 함. 수동 실행 전용, 처음 한 번만 필요
+# 시크릿 TAILSCALE_AUTH_KEY: tag:hirelog-server 가 붙은 1회용 키
+# 시크릿 CRAWL_RELAYS: 데스크탑주소:8899,맥북주소:8899
+# Tailscale 접근 규칙을 먼저 바꿔야 함: preprocess-pipeline/src/relay/README.md
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    steps:
+      # 없으면: 서버가 집 중계기에 닿지 못해 원티드 수집이 모두 실패
+      - name: Join tailnet and check relays
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          TAILSCALE_AUTH_KEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
+          CRAWL_RELAYS: ${{ secrets.CRAWL_RELAYS }}
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: TAILSCALE_AUTH_KEY,CRAWL_RELAYS
+          script: |
+            set -e
+            [ -n "$CRAWL_RELAYS" ] || { echo "CRAWL_RELAYS is empty"; exit 1; }
+
+            if ! command -v tailscale >/dev/null; then
+              curl -fsSL https://tailscale.com/install.sh -o /tmp/tailscale-install.sh
+              sudo sh /tmp/tailscale-install.sh >/dev/null
+              rm -f /tmp/tailscale-install.sh
+            fi
+
+            if ! sudo tailscale ip -4 >/dev/null 2>&1; then
+              [ -n "$TAILSCALE_AUTH_KEY" ] || { echo "TAILSCALE_AUTH_KEY is empty"; exit 1; }
+              # 명령 인자로 넘기면 서버의 프로세스 목록에 키가 보여 파일로 전달
+              KEY_FILE=$(sudo mktemp)
+              trap 'sudo rm -f "$KEY_FILE"' EXIT
+              printf '%s' "$TAILSCALE_AUTH_KEY" | sudo tee "$KEY_FILE" >/dev/null
+              # shields-up: 다른 기기에서 서버로 들어오는 연결 거부. DNS 와 경로는 서버 설정 유지
+              sudo tailscale up --auth-key="file:$KEY_FILE" --advertise-tags=tag:hirelog-server \
+                --hostname=hirelog-api --shields-up --accept-dns=false --accept-routes=false
+            fi
+            echo "Joined tailnet"
+
+            # 수집기와 같은 컨테이너 네트워크에서 확인
+            READY=0
+            for relay in $(printf '%s' "$CRAWL_RELAYS" | tr ',' ' '); do
+              if docker exec preprocess python -c \
+                "import sys, urllib.request; urllib.request.urlopen(f'http://{sys.argv[1]}/health', timeout=5)" \
+                "$relay" >/dev/null 2>&1; then
+                READY=$((READY + 1))
+              fi
+            done
+            echo "Relays ready: $READY"
+            [ "$READY" -gt 0 ]
