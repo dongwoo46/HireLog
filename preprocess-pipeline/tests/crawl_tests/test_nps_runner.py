@@ -138,15 +138,24 @@ class LookupTest(unittest.TestCase):
             lookup_company(self.client, target(stored=stored), TODAY).payload, stored
         )
 
-    def test_같은_달에_지점이_여럿이면_합친다(self):
+    def test_같은_달에_다른_사업장이_여럿이면_어느_곳인지_몰라_저장하지_않는다(self):
         branch = workplace()._replace(seq=9, address="서울특별시 강남구 테헤란로")
 
-        found = self.lookup([workplace(), branch])
+        self.assertEqual(self.lookup([workplace(), branch]).reason, "SEVERAL_MATCHED")
 
-        self.assertEqual(
-            _sure(found.payload)["months"]["202611"],
-            {"employees": 60, "amount": 19_000_000, "hired": 2, "left": 4},
+    def test_같은_줄이_두_번_와도_한_번만_센다(self):
+        found = self.lookup([workplace(), workplace()])
+
+        self.assertEqual(_sure(found.payload)["months"]["202611"]["employees"], 30)
+
+    def test_앞_이름의_회사가_근거가_없으면_괄호_안_이름도_찾는다(self):
+        other = workplace(name="라마", no="222222", address="부산광역시 중구 중앙로")
+        found = self.lookup(
+            lambda name: [other] if name == "라마" else [workplace()],
+            name="라마(가나)",
         )
+
+        self.assertEqual(_sure(found.payload)["match"]["business_no"], "111111")
 
     def test_다시_읽을_때는_새_달만_부르고_옛_달을_남긴다(self):
         old = {"employees": 5, "amount": 1, "hired": 0, "left": 0}
@@ -281,11 +290,34 @@ class RunNpsTest(unittest.TestCase):
         self.fail_target.assert_not_called()
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_FAILED"]))
 
+    def test_한_회사의_항목만_빠지면_그_회사만_실패하고_계속_읽는다(self):
+        self.lookup.side_effect = [
+            GovSchemaChangedError("missing: adptDt"),
+            Lookup({"months": {}}, None, None),
+        ]
+
+        with self.assertLogs("crawl.nps_runner", level="WARNING"):
+            status, metrics, found = self.run_nps()
+
+        self.fail_target.assert_called_once()
+        self.assertEqual(metrics["saved"], 1)
+        self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
+
+    def test_새_달이_없으면_저장_성공으로_세지_않는다(self):
+        self.lookup.return_value = Lookup({"months": {}}, None, None, unchanged=True)
+
+        _, metrics, _ = self.run_nps()
+
+        self.assertEqual((metrics["saved"], metrics["unchanged"]), (0, 2))
+
     def test_구조가_바뀌면_멈추고_따로_알린다(self):
+        self.targets.return_value = [target(str(n)) for n in range(9)]
         self.lookup.side_effect = GovSchemaChangedError("missing: jnngpCnt")
 
-        with self.assertLogs("crawl.nps_runner", level="ERROR"):
+        with self.assertLogs("crawl.nps_runner", level="WARNING"):
             status, _, found = self.run_nps()
+
+        self.assertEqual(self.lookup.call_count, 3)
 
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"]))
 

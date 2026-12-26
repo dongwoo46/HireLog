@@ -40,12 +40,15 @@ ON CONFLICT (company_profile_id, source) DO UPDATE
        fetched_at = EXCLUDED.fetched_at, updated_at = timezone('Asia/Seoul', now())
  WHERE company_source_data.status <> 'FETCHED'
 """
+# 확인 못 한 이유는 화면에 나가므로 오류 문구로 덮지 않음
 _FAILURE_SQL = """
 INSERT INTO company_source_data (company_profile_id, source, attempt_count, last_error)
 VALUES (%s, %s, 1, %s)
 ON CONFLICT (company_profile_id, source) DO UPDATE
    SET attempt_count = company_source_data.attempt_count + 1,
-       last_error = EXCLUDED.last_error, updated_at = timezone('Asia/Seoul', now())
+       last_error = CASE WHEN company_source_data.status = 'NO_MATCH'
+                         THEN company_source_data.last_error ELSE EXCLUDED.last_error END,
+       updated_at = timezone('Asia/Seoul', now())
 RETURNING attempt_count
 """
 

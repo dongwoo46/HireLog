@@ -78,6 +78,7 @@ class NpsClient:
     def find_workplaces(self, name: str) -> WorkplaceSearch:
         """이름에 name 이 들어간 사업장. 최근 12달이 달마다 한 건"""
         found: List[Workplace] = []
+        total = 0
         for page in range(1, _MAX_PAGES + 1):
             total, items = self._call(_FIND, {"wkplNm": name, "pageNo": page})
             if total > _PAGE_SIZE * _MAX_PAGES:
@@ -85,6 +86,9 @@ class NpsClient:
             found += [_workplace_of(item) for item in items]
             if not items or len(found) >= total:
                 break
+        if len(found) < total:
+            # 일부만 보고 «없음» 이나 «하나뿐» 으로 판정하지 않기 위함
+            raise GovApiError(f"{_FIND}: {len(found)} of {total} rows")
         return WorkplaceSearch(found, complete=True)
 
     def read_month(self, workplace: Workplace) -> Tuple[NpsMonth, Dict[str, Any]]:
@@ -123,14 +127,14 @@ class NpsClient:
         if not isinstance(header, dict) or "resultCode" not in header:
             raise GovSchemaChangedError(f"{operation}: missing resultCode")
         _check_code(operation, str(header["resultCode"]))
-        if not isinstance(body, dict) or "totalCount" not in body:
+        if not isinstance(body, dict) or body.get("totalCount") is None:
             raise GovSchemaChangedError(f"{operation}: missing totalCount")
         # 결과가 없으면 items 가 빈 문자열, 한 건이면 목록이 아닐 수 있음
         wrapper = body.get("items")
         items = wrapper.get("item") if isinstance(wrapper, dict) else None
         if isinstance(items, dict):
             items = [items]
-        return int(body["totalCount"] or 0), items or []
+        return int(body["totalCount"]), items or []
 
     def _get(self, operation: str, params: Dict[str, Any]) -> str:
         query = {

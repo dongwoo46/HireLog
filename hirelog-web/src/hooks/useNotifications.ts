@@ -10,13 +10,12 @@ const REFRESH_EVENTS = [
   "JOB_SUMMARY_DUPLICATE",
 ];
 
-/** 최근 알림 20건. 공고 등록 결과가 오면 다시 읽음 */
-export function useNotifications(isAuthenticated: boolean) {
+/** 로그인한 사용자의 최근 알림 20건. 공고 등록 결과가 오면 다시 읽음 */
+export function useNotifications() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
   const load = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       const pageResult = await notificationService.getNotifications(0, 20);
       setNotifications(pageResult.notifications.items || []);
@@ -24,19 +23,13 @@ export function useNotifications(isAuthenticated: boolean) {
     } catch (error) {
       console.error("Failed to load notifications", error);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setNotifications([]);
-      setUnreadCount(0);
-      return;
-    }
     load();
-  }, [isAuthenticated, load]);
+  }, [load]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
     const eventSource = new EventSource("/api/sse/subscribe", {
       withCredentials: true,
     });
@@ -52,7 +45,7 @@ export function useNotifications(isAuthenticated: boolean) {
       );
       eventSource.close();
     };
-  }, [isAuthenticated, load]);
+  }, [load]);
 
   const markRead = async (notification: NotificationItem) => {
     if (notification.isRead) return;

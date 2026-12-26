@@ -1,5 +1,6 @@
 import type { CompanyProfileListView } from "../../types/company";
 import type { PagedResult } from "../../types/jobSummary";
+import { ESTIMATE_NOTE, hasEstimate } from "../../utils/companyInfo";
 import { Pagination } from "../common/Pagination";
 import { CompanyRow } from "./CompanyRow";
 
@@ -44,7 +45,9 @@ export function CompanyListResult({
       <p className={BOX}>
         {query
           ? `«${query}»에 맞는 회사가 없어요.`
-          : "아직 모은 회사가 없어요."}
+          : result.totalElements
+            ? "이 쪽에는 회사가 없어요."
+            : "아직 모은 회사가 없어요."}
       </p>
     );
   return (
@@ -57,6 +60,9 @@ export function CompanyListResult({
           <CompanyRow key={company.id} company={company} />
         ))}
       </ul>
+      {result.items.some(({ summary }) => hasEstimate(summary)) && (
+        <p className="mt-3 text-xs text-gray-500">{ESTIMATE_NOTE}</p>
+      )}
       <Pagination
         currentPage={result.page}
         totalPages={result.totalPages}

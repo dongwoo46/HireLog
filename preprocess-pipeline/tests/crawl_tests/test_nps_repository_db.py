@@ -119,6 +119,19 @@ class NpsRepositoryDbTest(unittest.TestCase):
             [("FETCHED", None)],
         )
 
+    def test_다시_찾다가_실패해도_확인_못_한_이유를_남긴다(self):
+        profile_id = self.add("1")
+        repo.save_nps_no_match(DSN, profile_id, "NO_EVIDENCE")
+        repo.record_nps_failure(DSN, profile_id, "GovApiError: HTTP 500")
+
+        self.assertEqual(
+            self.query(
+                "SELECT status, last_error, attempt_count FROM company_source_data"
+                " WHERE source = 'NPS'"
+            ),
+            [("NO_MATCH", "NO_EVIDENCE", 1)],
+        )
+
     def test_확인_못_함이_모은_값을_지우지_않는다(self):
         profile_id = self.add("1")
         repo.save_nps(DSN, profile_id, NPS, None)

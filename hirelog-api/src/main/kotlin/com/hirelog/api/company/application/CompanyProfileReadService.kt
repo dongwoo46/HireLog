@@ -4,6 +4,7 @@ import com.hirelog.api.common.application.port.PagedResult
 import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
+import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyProfileDetailView
 import com.hirelog.api.company.application.view.CompanyProfileListView
 import com.hirelog.api.company.application.view.CompanySourceStatus
@@ -30,7 +31,8 @@ class CompanyProfileReadService(
     ): PagedResult<CompanyProfileListView> {
         require(page >= 0) { "page must be >= 0" }
         require(size in 1..MAX_PAGE_SIZE) { "size must be between 1 and $MAX_PAGE_SIZE" }
-        val keyword = name?.trim()
+        // NUL 글자는 PostgreSQL 이 받지 않음
+        val keyword = name?.replace("\u0000", "")?.trim()
         val items = query.findPage(keyword, page, size).map(::toListView)
         return PagedResult.of(items, page, size, query.count(keyword))
     }
@@ -44,12 +46,11 @@ class CompanyProfileReadService(
             wanted = wantedReader.read(company),
             pension = pensionReader.pension(company),
             pensionStatus = pensionStatus,
-            // 그 밖의 상태에서는 내부 오류 문구라 화면에 내보내지 않음
             pensionReason =
-                company
-                    .source(CompanyDataSource.NPS)
-                    ?.reason
-                    ?.takeIf { pensionStatus == CompanySourceStatus.NO_MATCH },
+                CompanyNoMatchReason.entries.find {
+                    pensionStatus == CompanySourceStatus.NO_MATCH &&
+                        it.name == company.source(CompanyDataSource.NPS)?.reason
+                },
             estimate = pensionReader.estimate(company),
         )
     }
@@ -59,11 +60,13 @@ class CompanyProfileReadService(
             id = company.id,
             name = company.name,
             industry = wantedReader.read(company)?.industry,
-            summary = summaryReader.read(company),
+            summary = summaryReader.readForList(company),
         )
 
     private fun pensionStatusOf(company: CompanyRecord): CompanySourceStatus {
-        val status = company.source(CompanyDataSource.NPS)?.status
-        return CompanySourceStatus.entries.find { it.name == status } ?: CompanySourceStatus.PENDING
+        val pension = company.source(CompanyDataSource.NPS) ?: return CompanySourceStatus.PENDING
+        // 수집기는 읽다가 실패했을 때만 PENDING 행을 만듦
+        return CompanySourceStatus.entries.find { it.name == pension.status && it != CompanySourceStatus.PENDING }
+            ?: CompanySourceStatus.FAILED
     }
 }

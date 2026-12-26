@@ -87,7 +87,7 @@ function NotificationList({
 export function NotificationMenu() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { notifications, unreadCount, load, markRead } = useNotifications(true);
+  const { notifications, unreadCount, load, markRead } = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 

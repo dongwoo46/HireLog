@@ -59,6 +59,7 @@ test("국민연금 달을 읽기 쉽게 바꾼다", () => {
 
 test("국민연금 값이 없는 이유를 말로 바꾼다", () => {
   assert.match(pensionEmptyMessage("PENDING", null), /아직/);
+  assert.match(pensionEmptyMessage("FAILED", null), /읽지 못했어요/);
   assert.match(pensionEmptyMessage("NO_MATCH", "NAME_NOT_FOUND"), /이름/);
   assert.match(pensionEmptyMessage("NO_MATCH", "NO_EVIDENCE"), /주소/);
   assert.match(

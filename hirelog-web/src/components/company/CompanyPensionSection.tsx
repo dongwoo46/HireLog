@@ -55,7 +55,7 @@ function PensionContent({ pension }: { pension: CompanyPensionView }) {
   return (
     <CompanySection
       title="국민연금"
-      footnote={`국민연금 가입 사업장 자료를 ${pension.collectedAt}에 확인했어요. 입사와 퇴사는 가입과 상실을 센 값이라 실제와 다를 수 있어요.`}
+      footnote={`국민연금 가입 사업장 자료를 ${pension.collectedAt}에 마지막으로 찾아봤어요. 입사와 퇴사는 가입과 상실을 센 값이라 실제와 다를 수 있어요.`}
     >
       <CompanyFactList
         facts={[

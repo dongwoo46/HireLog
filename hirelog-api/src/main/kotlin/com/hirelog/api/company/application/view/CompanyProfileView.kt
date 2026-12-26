@@ -18,18 +18,24 @@ data class CompanyProfileDetailView(
     val pension: CompanyPensionView?,
     val pensionStatus: CompanySourceStatus,
     /** 확인하지 못한 이유. 수집기의 NO_MATCH 이유 값 */
-    val pensionReason: String?,
+    val pensionReason: CompanyNoMatchReason?,
     val estimate: CompanySalaryEstimateView?,
 )
 
 enum class CompanySourceStatus {
-    /** 아직 읽지 않았거나 다시 시도할 예정 */
+    /** 아직 읽지 않음 */
     PENDING,
+
+    /** 읽지 못해 다시 시도할 예정 */
+    FAILED,
     FETCHED,
 
     /** 같은 회사인지 확인하지 못함 */
     NO_MATCH,
 }
+
+/** 수집기 nps_lookup.py 의 이유 값과 같음 */
+enum class CompanyNoMatchReason { NAME_NOT_FOUND, NO_EVIDENCE, SEVERAL_MATCHED, TOO_MANY_WORKPLACES }
 
 /** 국민연금 가입 사업장 */
 data class CompanyPensionView(

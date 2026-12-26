@@ -80,6 +80,15 @@ export function pensionEmptyMessage(
   status: CompanySourceStatus,
   reason?: string | null,
 ): string {
+  if (status === "FAILED")
+    return "국민연금 자료를 읽지 못했어요. 다음 회차에 다시 읽어요.";
   if (status !== "NO_MATCH") return "아직 국민연금 자료를 읽지 않았어요.";
   return NO_MATCH_MESSAGES[reason ?? ""] ?? "같은 회사인지 확인하지 못했어요.";
 }
+
+/** 추정 연봉이 보이는 자리마다 함께 적음 */
+export const ESTIMATE_NOTE =
+  "추정 연봉은 국민연금 고지금액으로 계산했어요. 월 소득 상한까지만 반영돼 연봉이 높은 회사는 실제보다 낮게 나와요.";
+
+export const hasEstimate = (metrics: CompanyMetricView[]) =>
+  metrics.some(({ type }) => type === "ESTIMATED_SALARY");

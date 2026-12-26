@@ -1,6 +1,6 @@
 import type { CompanyInfoView, CompanyMetricView } from "./jobSummary";
 
-export type CompanySourceStatus = "PENDING" | "FETCHED" | "NO_MATCH";
+export type CompanySourceStatus = "PENDING" | "FAILED" | "FETCHED" | "NO_MATCH";
 
 /** 회사 목록의 한 줄 */
 export interface CompanyProfileListView {

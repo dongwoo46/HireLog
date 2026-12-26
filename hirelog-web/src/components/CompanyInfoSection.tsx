@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { jdSummaryService } from "../services/jdSummaryService";
 import type { CompanyInfoView } from "../types/jobSummary";
-import { METRIC_LABELS, metricOrigin, metricValue } from "../utils/companyInfo";
+import {
+  ESTIMATE_NOTE,
+  hasEstimate,
+  METRIC_LABELS,
+  metricOrigin,
+  metricValue,
+} from "../utils/companyInfo";
 import { CompanySection } from "./company/CompanySection";
 
 function CompanySummary({ company }: { company: CompanyInfoView }) {
@@ -29,6 +35,9 @@ function CompanySummary({ company }: { company: CompanyInfoView }) {
             </div>
           ))}
         </dl>
+      )}
+      {hasEstimate(summary) && (
+        <p className="text-xs text-gray-500">{ESTIMATE_NOTE}</p>
       )}
       {company.companyId && (
         <Link

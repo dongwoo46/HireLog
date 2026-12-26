@@ -4,14 +4,42 @@
 
 import re
 import unicodedata
-from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
+from itertools import takewhile
+from typing import (
+    Any,
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    NamedTuple,
+    Optional,
+    Tuple,
+)
 
 _CORPORATE_FORM = re.compile(r"\((?:주|유)\)|주식회사|유한책임회사|유한회사")
 _PARENTHESES = re.compile(r"\(([^)]*)\)")
 # «테헤란로 98길» 처럼 띄어 쓴 도로명
 _SPLIT_ROAD = re.compile(r"(로)\s+(\d+[가-힣]?길)")
 _ROAD = re.compile(r".+(?:로|길)")
-_DISTRICT = re.compile(r".+[시군구]")
+_CITY = re.compile(r".+[시군]")
+_WARD = re.compile(r".+구")
+# 여러 시도에 있는 이름. 시도를 모르면 같은 곳이라고 말할 수 없음
+_SHARED_DISTRICTS = frozenset(
+    {"중구", "동구", "서구", "남구", "북구", "강서구", "고성군"}
+)
+_REGIONS = {
+    "충청북": "충북",
+    "충청남": "충남",
+    "전라북": "전북",
+    "전북": "전북",
+    "전라남": "전남",
+    "경상북": "경북",
+    "경상남": "경남",
+}
+_REGION_NAMES = frozenset(
+    "서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주".split()
+)
+_REGION_SUFFIX = re.compile(r"(?:특별자치|통합특별|광역|특별)?[시도]$")
 # 이보다 적으면 다른 회사와 우연히 같을 수 있음
 MIN_EMPLOYEES_TO_COMPARE = 10
 
@@ -55,30 +83,63 @@ def search_names(name: str) -> List[str]:
     """찾을 이름. 괄호 앞 이름 먼저, 없으면 괄호 안 이름."""
     plain = _without_form(name)
     names = [_PARENTHESES.sub("", plain), *_PARENTHESES.findall(plain)]
-    trimmed = [found.strip() for found in names]
     # 국민연금은 붙여 쓴 이름이 많음
-    joined = [found.replace(" ", "") for found in trimmed]
-    return list(dict.fromkeys(found for found in (*trimmed, *joined) if found))
+    forms = [form for name in names for form in (name.strip(), re.sub(r"\s", "", name))]
+    return list(dict.fromkeys(form for form in forms if form))
+
+
+class _Address(NamedTuple):
+    regions: FrozenSet[str]
+    cities: FrozenSet[str]
+    wards: FrozenSet[str]
+    words: Tuple[str, ...]
 
 
 def is_same_address(workplace: str, company: str) -> bool:
-    """시군구와 도로명이 같은지. 국민연금 주소에는 건물 번호가 없음"""
-    ours, theirs = _address_words(workplace), _address_words(company)
-    roads = [word for word in ours if _ROAD.fullmatch(word)]
-    if not roads or not theirs:
+    """시도, 시군구, 도로명이 같은지. 국민연금 주소에는 건물 번호가 없음"""
+    ours, theirs = _parse(workplace), _parse(company)
+    roads = [word for word in ours.words if _ROAD.fullmatch(word)]
+    if not roads or not _is_same_area(ours, theirs):
         return False
-    districts = {word for word in ours[1:] if _DISTRICT.fullmatch(word)}
-    # 세종은 시군구가 없어 시도 앞 두 글자로 비교
-    same_area = (
-        bool(districts & set(theirs)) if districts else ours[0][:2] == theirs[0][:2]
-    )
     road = re.compile(re.escape(roads[-1]) + r"(?:\d[\d-]*)?")
-    return same_area and any(road.fullmatch(word) for word in theirs)
+    return any(road.fullmatch(word) for word in theirs.words)
 
 
-def _address_words(address: str) -> List[str]:
+def _is_same_area(ours: _Address, theirs: _Address) -> bool:
+    # 어느 한쪽에만 있는 단계는 비교하지 않음. 원티드는 시도나 시를 빼고 적기도 함
+    if ours.regions and theirs.regions and not ours.regions & theirs.regions:
+        return False
+    if ours.cities and theirs.cities and not ours.cities & theirs.cities:
+        return False
+    if ours.wards and theirs.wards and not ours.wards & theirs.wards:
+        return False
+    shared = (ours.cities & theirs.cities) | (ours.wards & theirs.wards)
+    if ours.regions & theirs.regions:
+        return bool(shared) or not (ours.cities or ours.wards)
+    return bool(shared - _SHARED_DISTRICTS)
+
+
+def _parse(address: str) -> _Address:
     text = _SPLIT_ROAD.sub(r"\1\2", unicodedata.normalize("NFKC", address))
-    return [word for word in re.split(r"[\s,]+", text) if word]
+    words = tuple(word for word in re.split(r"[\s,]+", text) if word)
+    regions = _regions_of(words[0]) if words else frozenset()
+    # 도로명 뒤의 건물 이름을 시군구로 읽지 않게 함
+    area = list(
+        takewhile(lambda word: not _ROAD.match(word), words[1:] if regions else words)
+    )
+    return _Address(
+        regions,
+        frozenset(word for word in area if _CITY.fullmatch(word)),
+        frozenset(word for word in area if _WARD.fullmatch(word)),
+        words,
+    )
+
+
+def _regions_of(word: str) -> FrozenSet[str]:
+    """시도의 짧은 이름. «전남광주통합특별시» 는 둘 다"""
+    name = _REGION_SUFFIX.sub("", word)
+    parts = {name, name[:2], name[2:]} if len(name) == 4 else {name}
+    return frozenset(_REGIONS.get(part, part) for part in parts) & _REGION_NAMES
 
 
 def _without_form(name: str) -> str:

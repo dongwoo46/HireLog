@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
+import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyPensionMonthView
 import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
@@ -130,10 +131,10 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         val detail = service.findDetail(unmatched)!!
         assertThat(detail.pension).isNull()
         assertThat(detail.pensionStatus).isEqualTo(CompanySourceStatus.NO_MATCH)
-        assertThat(detail.pensionReason).isEqualTo("NO_EVIDENCE")
+        assertThat(detail.pensionReason).isEqualTo(CompanyNoMatchReason.NO_EVIDENCE)
         // 내부 오류 문구는 화면으로 내보내지 않음
         assertThat(service.findDetail(failed)!!.pensionReason).isNull()
-        assertThat(service.findDetail(failed)!!.pensionStatus).isEqualTo(CompanySourceStatus.PENDING)
+        assertThat(service.findDetail(failed)!!.pensionStatus).isEqualTo(CompanySourceStatus.FAILED)
         assertThat(service.findDetail(waiting)!!.pensionStatus).isEqualTo(CompanySourceStatus.PENDING)
         assertThat(service.findDetail(0)).isNull()
     }
@@ -157,6 +158,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
             CompanyMetricView(CompanyMetricType.SALES, 28794424000, "KODATA", LocalDate.of(2024, 12, 31)),
             CompanyMetricView(CompanyMetricType.EMPLOYEES, 70, "NPS", LocalDate.of(2026, 11, 30)),
             CompanyMetricView(CompanyMetricType.AVERAGE_SALARY, 52154032, "NPS", LocalDate.of(2026, 12, 4)),
+            CompanyMetricView(CompanyMetricType.ESTIMATED_SALARY, 48653196, "NPS", LocalDate.of(2026, 11, 30)),
         )
         assertThat(page.items[1].summary).isEmpty()
         assertThat(service.findPage(null, 1, 2).items.map { it.name }).containsExactly("다라")
@@ -177,6 +179,24 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         ).containsExactly(
             CompanyMetricView(CompanyMetricType.ESTIMATED_SALARY, 48653196, "NPS", LocalDate.of(2026, 11, 30)),
         )
+    }
+
+    @Test
+    @DisplayName("한 회사의 값이 깨져도 그 값만 비우고 목록과 상세를 보여준다")
+    fun isolatesBrokenValues() {
+        val id = insertCompany("1", "가나")
+        insertSource(id, "NPS", pension.replace("202610", "2026-10"))
+        insertSource(id, "ESTIMATE", estimate.replace("202611", "?"))
+        insertCompany("2", "다라")
+        val unknown = insertCompany("3", "마바")
+        insertSource(unknown, "NPS", null, status = "NO_MATCH", reason = "GovApiError: HTTP 500")
+
+        assertThat(service.findPage(null, 0, 20).items).hasSize(3)
+        val detail = service.findDetail(id)!!
+        assertThat(detail.pension!!.months.map { it.month }).containsExactly("2026-11")
+        assertThat(detail.estimate).isNull()
+        // 정해진 이유 값이 아니면 내보내지 않음
+        assertThat(service.findDetail(unknown)!!.pensionReason).isNull()
     }
 
     @Test

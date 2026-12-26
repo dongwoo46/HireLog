@@ -8,7 +8,7 @@ import { useCompanies } from "../hooks/useCompanies";
 export default function CompanyListPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
-  const page = Math.max(0, Number(params.get("page")) || 0);
+  const page = Math.max(0, Math.trunc(Number(params.get("page"))) || 0);
   const { data, isError, refetch } = useCompanies(query, page);
 
   const search = (event: FormEvent<HTMLFormElement>) => {

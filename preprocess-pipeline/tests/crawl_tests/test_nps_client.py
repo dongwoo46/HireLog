@@ -94,6 +94,16 @@ class NpsClientTest(unittest.TestCase):
         self.assertEqual(len(self.client.find_workplaces("와드").workplaces), 130)
         self.assertEqual(self.session.get.call_args.kwargs["params"]["pageNo"], 2)
 
+    def test_전체_건수보다_적게_오면_다_읽은_것으로_보지_않는다(self):
+        for responses in (
+            [answer(page([ITEM] * 100, total=130)), answer(page([], total=130))],
+            [answer(page([], total=12))],
+        ):
+            with self.subTest(len(responses)):
+                self.answers(*responses)
+                with self.assertRaises(GovApiError):
+                    self.client.find_workplaces("와드")
+
     def test_이름이_너무_흔하면_일부만_읽지_않고_알린다(self):
         self.answers(answer(page([ITEM] * 100, total=501)))
 

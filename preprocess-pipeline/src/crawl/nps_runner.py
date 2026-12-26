@@ -40,6 +40,7 @@ MAX_COMPANIES = 20
 # 이미 장애로 알린 회사의 반복 실패를 가르는 수
 _MAX_ALERT_ATTEMPTS = 3
 _MIN_LOOKUPS_TO_JUDGE = 10
+_MIN_SCHEMA_FAILURES = 3
 
 # 회사 한 곳의 값이 예상과 다를 때 나는 예외
 _BROKEN_COMPANY_ERRORS = (
@@ -54,6 +55,8 @@ _BROKEN_COMPANY_ERRORS = (
 @dataclass
 class NpsResult:
     saved: int = 0
+    # 다시 찾았지만 새 달이 없는 회사. 사업장이 사라져도 여기에 셈
+    unchanged: int = 0
     no_match: Dict[str, int] = field(default_factory=dict)
     failed: int = 0
     failed_again: int = 0
@@ -61,6 +64,8 @@ class NpsResult:
     # 키나 한도 문제로 회차를 멈춘 이유
     stopped: Optional[str] = None
     schema_changed: Optional[str] = None
+    # 쓰는 항목이 빠진 회사 수
+    schema_failed: int = 0
     # DSN 비밀번호가 메시지에 실릴 수 있어 예외 종류만 저장
     error_type: Optional[str] = None
     # 앞 회차가 끝을 기록하지 못하고 멈춤
@@ -69,6 +74,10 @@ class NpsResult:
     @property
     def succeeded(self) -> bool:
         return not (self.stopped or self.schema_changed or self.error_type)
+
+    @property
+    def has_read(self) -> bool:
+        return bool(self.saved or self.unchanged or self.no_match)
 
     def metrics(self) -> Dict[str, Any]:
         return dict(vars(self))
@@ -128,10 +137,21 @@ def _read_target(
         found = lookup_company(client, target, today)
         if found.payload is not None:
             save_nps(dsn, target.profile_id, found.payload, found.estimate)
-            result.saved += 1
+            if found.unchanged:
+                result.unchanged += 1
+            else:
+                result.saved += 1
         elif found.reason:
             save_nps_no_match(dsn, target.profile_id, found.reason)
             _count(result.no_match, found.reason)
+    except GovSchemaChangedError as exc:
+        name = type(exc).__name__
+        logger.warning("[NPS_FIELD_MISSING]", exc_info=True)
+        _record_failure(dsn, target, name, f"{name}: {exc}", result)
+        result.schema_failed += 1
+        # 한 회사만 이상하면 계속 읽고, 처음부터 모두 이상하면 구조 변경으로 멈춤
+        if result.schema_failed >= _MIN_SCHEMA_FAILURES and not result.has_read:
+            raise
     except psycopg.DataError as exc:
         _log_error_type("[NPS_COMPANY_SAVE_FAILED]", exc)
         _record_failure(dsn, target, type(exc).__name__, type(exc).__name__, result)
@@ -160,7 +180,8 @@ def judge_nps(result: NpsResult) -> Judgement:
     looked_up = sum(result.no_match.values())
     checks = (
         (
-            not result.succeeded and not result.schema_changed or result.failed > 0,
+            bool(result.stopped or result.error_type)
+            or (result.failed > 0 and not result.schema_changed),
             _failure_incident(result),
         ),
         (

@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { CompanyPensionSection } from "../components/company/CompanyPensionSection";
+import { CompanySection } from "../components/company/CompanySection";
 import { SalaryEstimateSection } from "../components/company/SalaryEstimateSection";
 import { WantedCompanySection } from "../components/company/WantedCompanySection";
 import { useCompany } from "../hooks/useCompanies";
@@ -13,8 +14,14 @@ function CompanyDetail({ company }: { company: CompanyProfileDetailView }) {
       </h1>
       {company.wanted && <WantedCompanySection company={company.wanted} />}
       <CompanyPensionSection company={company} />
-      {company.estimate && (
+      {company.estimate ? (
         <SalaryEstimateSection estimate={company.estimate} />
+      ) : (
+        <CompanySection title="계산한 추정값">
+          <p className="text-[15px] text-gray-600">
+            국민연금 값이 없거나 부족해 추정 연봉을 계산하지 못했어요.
+          </p>
+        </CompanySection>
       )}
     </>
   );

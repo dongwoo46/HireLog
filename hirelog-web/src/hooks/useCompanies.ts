@@ -9,7 +9,8 @@ export function useCompanies(query: string, page: number) {
     queryKey: [QUERY_KEY, "list", query, page],
     queryFn: () => companyService.getCompanies(query, page),
     placeholderData: keepPreviousData,
-    retry: retryOnce,
+    // 같은 요청이 같은 식으로 실패함. 다시 시도는 화면의 버튼으로
+    retry: false,
   });
 }
 
@@ -18,7 +19,8 @@ export function useCompany(id: number) {
     queryKey: [QUERY_KEY, "detail", id],
     queryFn: () => companyService.getCompany(id),
     enabled: Number.isInteger(id),
-    retry: retryOnce,
+    // 같은 요청이 같은 식으로 실패함. 다시 시도는 화면의 버튼으로
+    retry: false,
   });
   return {
     company: data,
@@ -30,7 +32,3 @@ export function useCompany(id: number) {
 
 const isNotFound = (error: unknown) =>
   isAxiosError(error) && error.response?.status === 404;
-
-/** 없는 회사는 다시 불러도 같음 */
-const retryOnce = (count: number, error: unknown) =>
-  !isNotFound(error) && count < 1;

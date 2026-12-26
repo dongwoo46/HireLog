@@ -15,7 +15,7 @@ _MAX_SILENT_MONTHS = 3
 _MONTHS_TO_COMPARE = 3
 _MAX_SAME_NAMES = 5
 
-# 달마다 사업장 목록. 같은 달에 여럿이면 지점
+# 달마다 사업장 목록. 이름과 사업자번호 앞 6자리가 같은 곳이 여럿일 수 있음
 _Group = Dict[str, List[Workplace]]
 
 
@@ -24,19 +24,42 @@ class Lookup(NamedTuple):
     estimate: Optional[Dict[str, Any]]
     # 확인하지 못한 이유
     reason: Optional[str]
+    # 다시 찾았지만 새 달이 없음
+    unchanged: bool = False
 
 
 def lookup_company(client: NpsClient, target: NpsTarget, today: date) -> Lookup:
     """같은 회사로 확인한 사업장의 달마다 값. 확실하지 않으면 이유만 돌려준다."""
-    groups = _find_groups(client, target.name)
     reader = _MonthReader(client)
     if target.stored is not None:
-        # 한 번 확인한 회사는 이사하거나 사원 수가 바뀌어도 같은 사업자번호로 이어 감
-        group = (groups or {}).get(target.stored["match"]["business_no"], {})
-        return _merge(reader, group, target.stored)
+        return _refresh(client, reader, target)
+    reason = "NAME_NOT_FOUND"
+    for name in search_names(target.name):
+        found = _match_name(client, reader, target, name, today)
+        if found.payload is not None or found.reason == "SEVERAL_MATCHED":
+            return found
+        if reason == "NAME_NOT_FOUND" and found.reason:
+            reason = found.reason
+    return _unknown(reason)
+
+
+def _refresh(client: NpsClient, reader: "_MonthReader", target: NpsTarget) -> Lookup:
+    """한 번 확인한 회사는 이사하거나 사원 수가 바뀌어도 같은 사업자번호로 이어 간다."""
+    stored = target.stored or {}
+    for name in search_names(target.name):
+        groups = _find_groups(client, name) or {}
+        group = groups.get(stored["match"]["business_no"])
+        if group:
+            return _merge(reader, group, stored)
+    return _merge(reader, {}, stored)
+
+
+def _match_name(
+    client: NpsClient, reader: "_MonthReader", target: NpsTarget, name: str, today: date
+) -> Lookup:
+    groups = _find_groups(client, name)
     if groups is None:
         return _unknown("TOO_MANY_WORKPLACES")
-
     active = {no: group for no, group in groups.items() if _is_active(group, today)}
     if not active:
         return _unknown("NAME_NOT_FOUND")
@@ -44,9 +67,11 @@ def lookup_company(client: NpsClient, target: NpsTarget, today: date) -> Lookup:
         return _unknown("TOO_MANY_WORKPLACES")
     evidence = {no: _evidence_of(reader, group, target) for no, group in active.items()}
     matched = [no for no, reasons in evidence.items() if reasons]
-    if len(matched) != 1:
-        return _unknown("SEVERAL_MATCHED" if matched else "NO_EVIDENCE")
+    if not matched:
+        return _unknown("NO_EVIDENCE")
     number = matched[0]
+    if len(matched) > 1 or any(len(places) > 1 for places in active[number].values()):
+        return _unknown("SEVERAL_MATCHED")
     match = {"business_no": number, "evidence": evidence[number]}
     return _merge(reader, active[number], {"match": match, "months": {}})
 
@@ -58,9 +83,8 @@ class _MonthReader:
         self._client = client
         self._read: Dict[int, Tuple[NpsMonth, Dict[str, Any]]] = {}
 
-    def month(self, workplaces: List[Workplace]) -> NpsMonth:
-        months = [self._of(workplace)[0] for workplace in workplaces]
-        return NpsMonth(*(sum(values) for values in zip(*months)))
+    def month(self, workplace: Workplace) -> NpsMonth:
+        return self._of(workplace)[0]
 
     def detail(self, workplace: Workplace) -> Dict[str, Any]:
         return self._of(workplace)[1]
@@ -77,21 +101,18 @@ def _unknown(reason: str) -> Lookup:
 
 def _find_groups(client: NpsClient, name: str) -> Optional[Dict[str, _Group]]:
     """이름이 정확히 같은 사업장. 이름이 흔해 다 읽지 못하면 None."""
-    names = search_names(name)
-    accepted = {normalize_name(found) for found in names}
-    for searched in names:
-        found = client.find_workplaces(searched)
-        if not found.complete:
-            return None
-        same = [
+    found = client.find_workplaces(name)
+    if not found.complete:
+        return None
+    # 같은 줄이 두 번 와도 한 번만 셈
+    places = {place.seq: place for place in found.workplaces}
+    return _group_joined(
+        [
             place
-            for place in found.workplaces
-            if place.business_no and normalize_name(place.name) in accepted
+            for place in places.values()
+            if place.business_no and normalize_name(place.name) == normalize_name(name)
         ]
-        groups = _group_joined(same)
-        if groups:
-            return groups
-    return {}
+    )
 
 
 def _group_joined(places: List[Workplace]) -> Dict[str, _Group]:
@@ -123,7 +144,9 @@ def _evidence_of(reader: _MonthReader, group: _Group, target: NpsTarget) -> List
     evidence = []
     if any(clues.has_same_address(place.address) for place in places):
         evidence.append("ADDRESS")
-    if clues.has_same_employees([reader.month(group[key]).employees for key in recent]):
+    if clues.has_same_employees(
+        [reader.month(place).employees for key in recent for place in group[key]]
+    ):
         evidence.append("EMPLOYEES")
     return evidence
 
@@ -131,12 +154,17 @@ def _evidence_of(reader: _MonthReader, group: _Group, target: NpsTarget) -> List
 def _merge(reader: _MonthReader, group: _Group, stored: Dict[str, Any]) -> Lookup:
     """저장한 달은 다시 부르지 않고 새 달만 더한다."""
     months = dict(stored["months"])
-    new_months = [month for month in group if month not in months]
-    for month in new_months:
-        months[month] = reader.month(group[month])._asdict()
+    new_months = {
+        month: places[0]
+        for month, places in group.items()
+        # 어느 곳인지 모르는 달은 비워 둠
+        if month not in months and len(places) == 1
+    }
+    for month, workplace in new_months.items():
+        months[month] = reader.month(workplace)._asdict()
     payload = {**stored, "months": months}
     if new_months:
-        place = group[max(group)][0]
+        place = new_months[max(new_months)]
         detail = reader.detail(place)
         payload["workplace"] = {
             "name": place.name,
@@ -147,4 +175,4 @@ def _merge(reader: _MonthReader, group: _Group, stored: Dict[str, Any]) -> Looku
     estimate = estimate_salary(
         {key: NpsMonth(**value) for key, value in months.items()}
     )
-    return Lookup(payload, estimate, None)
+    return Lookup(payload, estimate, None, unchanged=not new_months)

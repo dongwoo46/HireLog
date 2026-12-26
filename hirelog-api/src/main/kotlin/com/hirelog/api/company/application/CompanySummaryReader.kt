@@ -30,6 +30,10 @@ class CompanySummaryReader(
         )
     }
 
+    /** 목록에는 원티드 연봉이 있어도 추정 연봉을 함께 둠 */
+    fun readForList(company: CompanyRecord): List<CompanyMetricView> =
+        (read(company) + listOfNotNull(estimatedSalary(company))).distinctBy { it.type }
+
     private fun latestEmployees(company: CompanyRecord): CompanyMetricView? =
         pensionReader.pension(company)?.months?.firstOrNull()?.let {
             metricOf(CompanyMetricType.EMPLOYEES, it.employees.toLong(), it.month)
