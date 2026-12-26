@@ -46,6 +46,15 @@
       "url": "https://www.data.go.kr/data/3046071/openapi.do",
       "quote": "가입자 수 3인 이상 법인사업장, 가입자 수 10인 이상 개인사업장",
       "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "docker/api/docker-compose.prod.yml",
+      "approach": "발급받은 인증키를 수집기 컨테이너에 환경변수로 넘기고 수집기가 요청 파라미터 serviceKey에 넣는다. 비어 있으면 부르지 않고 장애로 남긴다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "요청에 API 인증키가 포함되지 않았습니다. 공공데이터포털에서 발급받은 인증키를 요청 파라미터에 포함해 주세요.",
+      "verdict": "match"
     }
   ],
   "accepted": []
