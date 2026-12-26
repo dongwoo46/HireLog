@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "path": "hirelog-api/src/main/kotlin/com/hirelog/api",
+      "language": "kotlin",
+      "package": "com.hirelog.api",
+      "style": "clean",
+      "layers": [
+        { "name": "domain", "globs": ["**/domain/**"] },
+        { "name": "application", "globs": ["**/application/**"] },
+        { "name": "data", "globs": ["**/infra/**", "**/infrastructure/**"] },
+        { "name": "entry", "globs": ["**/presentation/**"] }
+      ],
+      "shared": [
+        "common/async/**",
+        "common/config/**",
+        "common/exception/**",
+        "common/logging/**",
+        "common/utils/**"
+      ],
+      "ports": ["**/port/**"]
+    }
+  ]
+}

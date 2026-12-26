@@ -1,0 +1,80 @@
+# devkit arch-scan — 코드 구조 CI 검사(조항 AR7). 소비 프로젝트의 .github/workflows/ 로 복사해서 씀(arch-check.js init 이 깔아 줌).
+# 커밋 훅(실행기 kind arch)은 바뀐 파일의 새 의존만 봄 → CI 는 레포 전체를 선언(rules/architecture.json)으로 재고
+#   커밋된 기준선(rules/architecture-baseline.json)에 없는 위반이면 실패. 기준선은 줄이기만(scan --update-baseline).
+#   기존 위반 파일의 이름을 바꾼 PR 은 실패하고 같은 PR 에서 «scan --update-baseline --baseline-ref <base>» 로 기준선 경로를 옮기라고 안내.
+# 선언 안 한 레포도 기본 규칙(순환 의존 · 진입점 역참조, AR0)을 같은 방식으로 잼.
+#
+# 보안(공급망) — 막는 것과 못 막는 것:
+#   막음: 판정 엔진 사본(.devkit/lint/arch)을 base 커밋 것으로 덮어쓴 뒤 실행 — PR 이 엔진을 고쳐 스스로 통과하는 길.
+#         base 에 scan.cjs 가 아직 없으면(처음 들이는 PR) head 사본으로 실행하고 경고 — 단 base 트리를 git 이 못 읽는 것(손상·불완전 fetch)은 «없음» 이 아니라 실패.
+#   막음: PR 이 기준선에 줄을 더하면 실패(--baseline-ref = base 커밋 기준선과 대조).
+#   못 막음: 선언(rules/architecture.json)을 느슨하게 고친 PR · 이 워크플로 파일을 고친 PR — 사람 리뷰 몫(CODEOWNERS 권장).
+#
+# 그래프 도구(import-linter · dependency-cruiser)는 기준선이 없어 기존 위반도 실패함 — 기존 위반이 0 일 때만 아래 선택 단계를 켬.
+#   ArchUnit 시험(JVM)은 freeze 기준선이 있어 레포의 보통 시험(./gradlew test)에서 같이 돎 — 여기 단계 없음.
+#   단 archunit_store 폴더가 커밋돼 있을 때만 — 없으면 CI 가 매번 새로 동결해 새 위반도 통과(로컬에서 한 번 돌려 생긴 폴더를 커밋 · 아래 «ArchUnit freeze 저장소 커밋 확인» 단계가 안 커밋됐으면 경고).
+#
+# 근거: devkit docs/features/done/code-architecture-checks/development-plan.md §4.2 · 계획 결정 10·13b
+name: arch-scan
+on:
+  pull_request:
+  # 코드 구조는 PR 에서만 막음(사람 결정 2026-12-22) — 큐에선 아래 잡이 건너뛰어 «통과» 로 보고(필수 검사로 걸어도 큐가 안 기다림)
+  merge_group:
+permissions:
+  contents: read
+# GI20(rules/dev-team/infra.md) — 같은 PR 에 새 push 가 오면 앞 실행을 끊음(결과가 버려질 실행이 러너를 붙잡음) · 이 블록을 지우지 말 것
+#   묶음 키는 PR 번호(없는 사건 = ref) · 끊기는 pull_request 사건만 — 머지 큐(merge_group)·push 실행은 안 끊음
+concurrency:
+  group: arch-scan-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  arch-scan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # 없으면: PR head 코드와 base 커밋(엔진·기준선)이 없어 구조 검사를 못 함
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # 머지 커밋 말고 PR head
+          fetch-depth: 0 # base 커밋의 엔진·기준선 접근
+          persist-credentials: false
+      # 없으면: 러너에 깔린 Node 판에 기대지 않고 도구가 요구하는 판으로 고정함 — 없으면 러너 이미지가 바뀔 때 Node 판 차이로 검사가 깨질 수 있음
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 없으면: PR 이 판정 엔진 사본을 고쳐 스스로 통과하는 길이 열리고, base 트리를 못 읽은 것을 «처음 들이는 PR» 로 잘못 읽음
+      - name: devkit 구조 판정 엔진을 base 커밋 것으로
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # «base 에 엔진이 정말 없음»(ls-tree 성공 · 출력 빔)과 «base 트리를 못 읽음»(ls-tree 실패)을 가름 — 못 읽는 base 를 «처음 들이는 PR» 로 읽으면 PR 이 고칠 수 있는 head 사본으로 판정함
+          if ! listed="$(git ls-tree "${BASE_SHA}" -- .devkit/lint/arch/scan.cjs)"; then
+            echo "::error::base(${BASE_SHA})의 트리를 git 이 못 읽어 판정 엔진을 정할 수 없습니다(손상·불완전 fetch — fetch-depth 0 으로 base 까지 받았는지 확인). PR head 사본으로 대신 판정하지 않고 멈춥니다."
+            exit 1
+          fi
+          if [ -n "$listed" ]; then
+            rm -rf .devkit/lint/arch # 폴더째(PR 이 폴더를 지웠거나 링크로 바꿔도 멈추지 않고 · 남은 파일 없이) 비운 뒤 base 것으로
+            git checkout "${BASE_SHA}" -- .devkit/lint/arch
+          else
+            echo "::warning::base 에 .devkit/lint/arch/scan.cjs 가 없어 PR head 사본을 씁니다(이 검사를 처음 들이는 PR). 머지 뒤부터는 base 가 기준입니다."
+          fi
+      # 없으면: 커밋 훅이 못 보는 레포 전체의 새 구조 위반(순환 의존·진입점 역참조)과 기준선에 줄을 더하는 PR 이 머지됨
+      - name: 구조 전체 검사(기준선 대조)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .devkit/lint/arch/scan.cjs --baseline --baseline-ref "${BASE_SHA}"
+      # 없으면: ArchUnit 의 archunit_store 가 커밋되지 않았는데도 CI 가 매번 새로 동결해 새 위반이 통과하는 것을 아무도 모름(경고만 냄)
+      - name: ArchUnit freeze 저장소 커밋 확인
+        run: |
+          # ArchUnit 시험(DevkitArchitectureTest)이 있는 모듈은 archunit_store 가 추적돼야 기준선 구실 — 없으면 이 CI 가 매번 새로 동결해 새 위반도 통과(빨강이 아니라 경고)
+          # core.quotePath=false — 기본값은 비ASCII(한글) 경로를 "\354\204…" 꼴 따옴표 문자열로 내 모듈 이름이 깨짐(거짓 경고)
+          git -c core.quotePath=false ls-files '*DevkitArchitectureTest.java' | while IFS= read -r t; do
+            mod="${t%%/src/test/*}"
+            [ "$mod" = "$t" ] && mod="."
+            if [ -z "$(git -c core.quotePath=false ls-files -- "$mod/archunit_store")" ]; then
+              echo "::warning::$mod/archunit_store 가 커밋돼 있지 않아 ArchUnit 시험이 CI 에서 매번 새로 동결합니다(새 위반도 통과). 로컬에서 시험을 한 번 돌려 생긴 archunit_store 폴더를 커밋하세요."
+            fi
+          done
+      # 선택 — 기존 위반이 0 인 레포만(그래프 도구엔 기준선이 없음). arch-check.js init 이 만든 설정 파일 이름으로.
+      # Python: - run: pip install import-linter && PYTHONPATH=<루트 폴더의 부모> lint-imports --config .devkit/arch/importlinter-<루트>.ini
+      # TS:     - run: npm ci && npx depcruise --config .devkit/arch/depcruise-<루트>.cjs <루트 폴더>   # typescript 설치 필수(없으면 파일 0개로 통과)
