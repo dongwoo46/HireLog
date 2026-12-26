@@ -10,7 +10,11 @@ const RAW_API_BASE_URL =
   "https://hirelog.kro.kr";
 // API 서버의 HIRELOG_MCP_SERVICE_KEY 와 같은 값. 없거나 다르면 등록과 내 목록 도구만 HTTP 401
 const SERVICE_KEY = process.env.HIRELOG_MCP_SERVICE_KEY?.trim();
-const REGISTER_TOOLS = new Set(["jd_register", "jd_register_text"]);
+// 등록 도구와 본문을 받는 인자 이름
+const REGISTER_CONTENT_KEYS = new Map<string, "url" | "jdText">([
+  ["jd_register", "url"],
+  ["jd_register_text", "jdText"]
+]);
 // 남이 쓴 글이 섞일 수 없는 도구. 새 도구는 여기 넣기 전까지 외부 자료로 알림
 const OWN_TEXT_TOOLS = new Set(["ping", "hirelog_health"]);
 const EXTERNAL_NOTICE =
@@ -19,8 +23,19 @@ const EXTERNAL_NOTICE =
 
 type Args = Record<string, unknown>;
 
-export function isRegisterTool(toolName: string): boolean {
-  return REGISTER_TOOLS.has(toolName);
+/** API 까지 가는 등록 호출인지. 값이 빠진 호출은 아래 도구가 그대로 돌려보냄 */
+export function reachesRegisterApi(toolName: string, args: Args = {}): boolean {
+  const contentKey = REGISTER_CONTENT_KEYS.get(toolName);
+  return contentKey !== undefined && registerPayload(args, contentKey) !== null;
+}
+
+function registerPayload(args: Args, contentKey: "url" | "jdText") {
+  const payload = {
+    brandName: stringArg(args, "brandName"),
+    brandPositionName: stringArg(args, "brandPositionName"),
+    [contentKey]: stringArg(args, contentKey)
+  };
+  return Object.values(payload).every((value) => value) ? payload : null;
 }
 
 function buildApiBaseUrl(raw: string): string {
@@ -60,7 +75,9 @@ function errorMessage(error: unknown): string {
 }
 
 function stringArg(args: Args, name: string): string {
-  return String(args[name] ?? "").trim();
+  const value = args[name] ?? "";
+  // 객체는 글자로 바꾸다 예외가 날 수 있음
+  return typeof value === "object" ? "" : String(value).trim();
 }
 
 function intArg(args: Args, name: string, fallback: number, min: number, max: number): string {
@@ -271,12 +288,8 @@ async function getJdDetail(args: Args): Promise<string> {
 }
 
 async function registerJd(args: Args, path: string, contentKey: "url" | "jdText"): Promise<string> {
-  const payload = {
-    brandName: stringArg(args, "brandName"),
-    brandPositionName: stringArg(args, "brandPositionName"),
-    [contentKey]: stringArg(args, contentKey)
-  };
-  if (Object.values(payload).some((value) => !value)) {
+  const payload = registerPayload(args, contentKey);
+  if (!payload) {
     return `\`brandName\`, \`brandPositionName\`, \`${contentKey}\` are required.`;
   }
   return callApi(apiUrl(path), { payload, asOwner: true });

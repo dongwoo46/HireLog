@@ -29,7 +29,7 @@ HTTP:
 - `MCP_PATH` (기본값: `/mcp`)
 - `MCP_READ_RATE_LIMIT_PER_MIN` (기본값: `120`, 호출한 주소마다)
 - `MCP_WRITE_RATE_LIMIT_PER_MIN` (기본값: `20`, 등록 도구 전체 합계)
-- `MCP_WRITE_LIMIT_PER_DAY` (기본값: `200`, 등록 도구 전체 합계. 재시작하면 0부터 다시 셈)
+- `MCP_WRITE_LIMIT_PER_DAY` (기본값: `200`, 등록 도구 전체 합계. 최근 24시간 기준이고 재시작하면 0부터 다시 셈. 필수 값이 빠진 호출은 세지 않음)
 
 세 한도는 1 이상의 정수만 받는다. 다른 값이면 서버가 시작하지 않는다.
 
@@ -80,7 +80,7 @@ MCP_PATH=/mcp
 ## Nginx 연결
 
 - `https://.../mcp` -> `http://127.0.0.1:8787/mcp` 프록시
-- `X-Forwarded-For` 에 접속 주소를 덧붙여 전달 (`$proxy_add_x_forwarded_for`). 호출 제한이 이 값의 마지막 주소를 씀
+- `X-Forwarded-For` 에 접속 주소를 덧붙여 전달 (`$proxy_add_x_forwarded_for`). 호출 제한이 이 값의 마지막 주소를 씀. 직접 접속한 상대가 사설·루프백 주소일 때만 이 헤더를 믿고, 공인 주소에서 직접 온 호출은 접속 주소를 씀
 
 ## 상태 확인
 

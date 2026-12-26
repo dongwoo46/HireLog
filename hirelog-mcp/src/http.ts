@@ -1,7 +1,7 @@
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { DAY_MS, RateLimiter, clientKeyOf, readLimit } from "./rateLimit.js";
-import { createHirelogServer, isRegisterTool } from "./server.js";
+import { createHirelogServer, reachesRegisterApi } from "./server.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? "0.0.0.0";
@@ -24,7 +24,11 @@ function sendError(res: any, httpStatus: number, code: number, message: string) 
 
 function isRegisterCall(body: any): boolean {
   const toolName = body?.params?.name;
-  return body?.method === "tools/call" && typeof toolName === "string" && isRegisterTool(toolName);
+  return (
+    body?.method === "tools/call" &&
+    typeof toolName === "string" &&
+    reachesRegisterApi(toolName, body.params.arguments ?? {})
+  );
 }
 
 function isWithinLimit(req: any): boolean {
@@ -40,6 +44,11 @@ function isWithinLimit(req: any): boolean {
 const app = createMcpExpressApp({ host: HOST });
 
 app.post(MCP_PATH, async (req: any, res: any) => {
+  // express 가 못 읽는 종류는 req.body 가 비고 SDK 만 본문을 읽어, 아래 검사 둘을 건너뜀
+  if (!req.is("application/json")) {
+    sendError(res, 415, -32000, "Content-Type must be application/json");
+    return;
+  }
   // 여러 호출을 묶어 보내면 등록 횟수 제한을 피할 수 있음
   if (Array.isArray(req.body)) {
     sendError(res, 400, -32600, "Batch requests are not supported");

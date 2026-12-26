@@ -36,11 +36,11 @@ after(() => {
   servers.forEach((server) => server.kill());
 });
 
-function post(body: unknown, endpoint = ENDPOINT) {
+function post(body: unknown, endpoint = ENDPOINT, contentType = "application/json") {
   return fetch(endpoint, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": contentType,
       Accept: "application/json, text/event-stream"
     },
     body: JSON.stringify(body)
@@ -69,6 +69,20 @@ test("묶음 요청은 등록 제한을 피할 수 있어 거부한다", async (
   assert.equal(response.status, 400);
 });
 
+// 서버는 본문을 못 읽고 SDK 만 읽는 종류를 받으면 묶음 차단과 등록 한도를 건너뜀
+test("JSON 이 아닌 Content-Type 은 거부한다", async () => {
+  for (const contentType of ["text/plain; a=application/json", "application/jsonx"]) {
+    assert.equal((await post(register, ENDPOINT, contentType)).status, 415, contentType);
+    assert.equal((await post([register, register], ENDPOINT, contentType)).status, 415, contentType);
+  }
+});
+
+test("문자셋을 붙인 JSON Content-Type 은 받는다", async () => {
+  const response = await post(toolCall("ping"), ENDPOINT, "application/json; charset=utf-8");
+
+  assert.equal(response.status, 200);
+});
+
 test("등록 한도를 넘으면 등록만 막고 조회는 계속 받는다", async () => {
   assert.equal((await post(register)).status, 200);
   assert.equal((await post(register)).status, 429);
@@ -78,6 +92,10 @@ test("등록 한도를 넘으면 등록만 막고 조회는 계속 받는다", a
 test("하루 등록 한도를 넘으면 등록만 막는다", async () => {
   const endpoint = `http://127.0.0.1:${DAILY_PORT}/mcp`;
 
+  // 값이 빠진 호출은 API 로 가지 않아 공용 한도를 쓰지 않음
+  for (const args of [{}, { brandName: "a", brandPositionName: "b", url: "  " }]) {
+    assert.equal((await post(toolCall("jd_register", args), endpoint)).status, 200);
+  }
   assert.equal((await post(register, endpoint)).status, 200);
   assert.equal((await post(register, endpoint)).status, 429);
   assert.equal((await post(toolCall("ping"), endpoint)).status, 200);

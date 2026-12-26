@@ -16,6 +16,23 @@ test("호출자가 바꿀 수 있는 앞쪽 주소와 Authorization 은 무시�
   assert.equal(clientKeyOf(request({})), "10.0.0.1");
 });
 
+test("프록시를 거치지 않은 공인 주소의 호출은 주소 헤더를 믿지 않는다", () => {
+  const forwarded = { "x-forwarded-for": "9.9.9.9" };
+
+  assert.equal(clientKeyOf(request(forwarded, "203.0.113.5")), "203.0.113.5");
+  assert.equal(clientKeyOf(request(forwarded, "2001:db8::1")), "2001:db8::1");
+  for (const proxy of ["127.0.0.1", "::1", "172.18.0.1", "::ffff:172.17.0.1", "192.168.0.2", "fd00::2"]) {
+    assert.equal(clientKeyOf(request(forwarded, proxy)), "9.9.9.9", proxy);
+  }
+});
+
+test("한도는 어느 시점에서 잘라도 창 안의 횟수를 넘지 않는다", () => {
+  const limiter = new RateLimiter(2, DAY_MS);
+  const times = [0, DAY_MS - 1, DAY_MS, DAY_MS];
+
+  assert.deepEqual(times.map((now) => limiter.tryAcquire("a", now)), [true, true, true, false]);
+});
+
 test("한도를 넘으면 막고 1분이 지나면 다시 받는다", () => {
   const limiter = new RateLimiter(2);
 
