@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   companyHomepageUrl,
+  financeKind,
   formatMonth,
   formatWon,
   metricLabelWithYear,
@@ -74,6 +75,12 @@ test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () =
   assert.match(message("FSC", "NO_MATCH", "NO_EVIDENCE"), /사업자번호/);
   assert.match(message("FSC", "NO_MATCH", "BASIS_NOT_MATCHED"), /국민연금에서/);
   assert.match(message("FSC", "NO_MATCH", "모르는 값"), /확인하지 못했어요/);
+});
+
+test("모르는 재무 구분을 별도로 적지 않는다", () => {
+  assert.equal(financeKind(true), "연결");
+  assert.equal(financeKind(false), "별도");
+  assert.equal(financeKind(null), "구분 모름");
 });
 
 test("영업이익은 원으로 적고 적자는 음수로 보여준다", () => {

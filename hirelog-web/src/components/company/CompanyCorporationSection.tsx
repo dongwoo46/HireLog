@@ -3,7 +3,11 @@ import type {
   CompanyFinanceView,
   CompanySourceView,
 } from "../../types/company";
-import { formatWon, sourceEmptyMessage } from "../../utils/companyInfo";
+import {
+  financeKind,
+  formatWon,
+  sourceEmptyMessage,
+} from "../../utils/companyInfo";
 import { CompanyFactList } from "./CompanyFactList";
 import { CompanySection } from "./CompanySection";
 
@@ -19,7 +23,7 @@ function FinanceRow({ finance }: { finance: CompanyFinanceView }) {
       <th scope="row" className="block text-left font-medium sm:table-cell">
         {finance.baseDate}
         <span className="ml-2 text-xs text-gray-500">
-          {finance.consolidated ? "연결" : "별도"}
+          {financeKind(finance.consolidated)}
         </span>
       </th>
       {values.map((value, index) => (
@@ -104,7 +108,7 @@ function CorporationContent({
         <FinanceTable finances={finances} />
       ) : (
         <p className="text-[15px] text-gray-600">
-          금융위에 이 회사의 재무 자료가 없어요.
+          보여줄 수 있는 원화 재무 자료가 없어요.
         </p>
       )}
     </CompanySection>

@@ -85,12 +85,12 @@ def _run_gov_safely(source: GovSource) -> None:
     try:
         run_gov_source(source)
     except (psycopg.Error, ValueError) as exc:
-        _log_error_type(f"[GOV_JOB_FAILED] {source.code}", exc)
+        _log_error_type("[GOV_JOB_FAILED]", exc, source=source.code)
 
 
-def _log_error_type(event: str, error: Exception) -> None:
+def _log_error_type(event: str, error: Exception, **fields: str) -> None:
     """DB 예외 메시지에 DSN 비밀번호가 실릴 수 있어 종류만 기록한다."""
-    logger.error(event, extra={"error_type": type(error).__name__})
+    logger.error(event, extra={"error_type": type(error).__name__, **fields})
 
 
 def _has_pages_to_read(dsn: str) -> bool:

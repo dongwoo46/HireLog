@@ -3,66 +3,87 @@
 # 국민연금에서 확인한 회사와 같은 법인의 기본정보와 재무
 
 from datetime import date
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from crawl.fsc_client import FscClient
-from crawl.gov_client import Row
+from crawl.gov_client import GovApiError, Row
 from crawl.gov_repository import SOURCE_FSC, SOURCE_NPS, GovTarget, Lookup
 from crawl.nps_match import normalize_name, search_names
+
+# 국민연금이 공개하는 사업자번호 자릿수
+_PUBLIC_DIGITS = 6
 
 
 def lookup_corporation(client: FscClient, target: GovTarget, _today: date) -> Lookup:
     """이름이 정확히 같고 사업자번호 앞 6자리도 같은 법인이 하나일 때만 저장한다."""
+    number = target.payloads[SOURCE_NPS]["match"]["business_no"] or ""
     stored = target.payloads.get(SOURCE_FSC)
     if stored is not None:
-        return _refresh(client, stored)
-    number = target.payloads[SOURCE_NPS]["match"]["business_no"]
+        return _refresh(client, stored, number)
     reason = "NAME_NOT_FOUND"
     for name in search_names(target.name):
-        found = client.find_by_name(name)
-        if found is None:
-            reason = "TOO_MANY_CORPORATIONS"
-            continue
-        named = [row for row in found if _has_name(row, name)]
-        same = [row for row in named if row["crno"] and _number(row).startswith(number)]
-        corp_nos = {row["crno"] for row in same}
-        if len(corp_nos) > 1:
-            return Lookup(reason="SEVERAL_MATCHED")
-        if same:
-            return _read(client, _latest(same), [])
-        if named:
-            reason = "NO_EVIDENCE"
+        found = _match_name(client, name, number)
+        if found.payload is not None or found.reason == "SEVERAL_MATCHED":
+            return found
+        # 괄호 앞 이름에서 난 이유를 남김
+        if reason == "NAME_NOT_FOUND" and found.reason:
+            reason = found.reason
     return Lookup(reason=reason)
+
+
+def _match_name(client: FscClient, name: str, number: str) -> Lookup:
+    found = client.find_by_name(name)
+    if found is None:
+        return Lookup(reason="TOO_MANY_CORPORATIONS")
+    named = [row for row in found if _has_name(row, name)]
+    if not named:
+        return Lookup(reason="NAME_NOT_FOUND")
+    corp_nos = {
+        row["crno"] for row in named if row["crno"] and _has_number(row, number)
+    }
+    if not corp_nos:
+        return Lookup(reason="NO_EVIDENCE")
+    if len(corp_nos) > 1:
+        return Lookup(reason="SEVERAL_MATCHED")
+    corp_no = corp_nos.pop()
+    # 그 사이 이름이 바뀐 줄까지 봐야 가장 최근 줄을 고를 수 있음
+    rows = [*client.find_by_number(corp_no), *named]
+    return _read(client, _latest([row for row in rows if row["crno"] == corp_no]), [])
 
 
 def _has_name(row: Row, name: str) -> bool:
     return normalize_name(row["corpNm"] or "") == normalize_name(name)
 
 
-def _number(row: Row) -> str:
-    return row["bzno"] or ""
+def _has_number(row: Row, number: str) -> bool:
+    return len(number) == _PUBLIC_DIGITS and (row["bzno"] or "").startswith(number)
 
 
 def _latest(rows: List[Row]) -> Row:
-    """같은 법인이 공개 기간마다 한 줄씩 옴. 가장 나중까지 공개된 줄."""
+    """같은 법인이 공개 기간마다 한 줄씩 옴. 가장 나중까지 공개된 줄. 같으면 앞의 줄."""
     return max(rows, key=lambda row: row["lastOpegDt"] or "")
 
 
-def _refresh(client: FscClient, stored: Dict[str, Any]) -> Lookup:
+def _refresh(client: FscClient, stored: Dict[str, Any], number: str) -> Lookup:
     """한 번 확인한 회사는 이름이 바뀌어도 같은 법인번호로 이어 간다."""
-    rows = client.find_by_number(stored["corporation"]["crno"])
-    corporation = _latest(rows) if rows else stored["corporation"]
-    found = _read(client, corporation, stored["finances"])
-    # 자료에서 사라졌으면 앞서 모은 값만 남김
-    return found._replace(unchanged=not rows)
+    rows = [
+        *client.find_by_number(stored["corporation"]["crno"]),
+        stored["corporation"],
+    ]
+    # 사업자번호가 바뀐 법인은 옛 번호의 줄이 함께 옴
+    if not any(_has_number(row, number) for row in rows):
+        raise GovApiError("stored corporation has another business number")
+    found = _read(client, _latest(rows), stored["finances"])
+    return found._replace(unchanged=found.payload == stored)
 
 
 def _read(client: FscClient, corporation: Row, old_finances: List[Row]) -> Lookup:
-    # 응답에서 빠진 옛 연도도 남김
+    # 응답에서 빠진 옛 결산과 비어서 온 값은 앞서 모은 값을 남김
     finances = {_finance_key(row): row for row in old_finances}
-    rows = client.read_finances(corporation["crno"])
-    for row in sorted(rows, key=lambda row: row["basDt"] or ""):
-        finances[_finance_key(row)] = row
+    for row in client.read_finances(corporation["crno"]):
+        key = _finance_key(row)
+        filled = {name: value for name, value in row.items() if value not in (None, "")}
+        finances[key] = {**row, **finances.get(key, {}), **filled}
     return Lookup(
         {
             "corporation": corporation,
@@ -71,5 +92,6 @@ def _read(client: FscClient, corporation: Row, old_finances: List[Row]) -> Looku
     )
 
 
-def _finance_key(row: Row) -> tuple:
-    return str(row["bizYear"]), str(row["fnclDcd"])
+def _finance_key(row: Row) -> Tuple[str, str, str]:
+    """결산월을 바꾼 해는 한 해에 결산이 둘"""
+    return str(row["bizYear"]), str(row["basDt"] or ""), str(row["fnclDcd"])

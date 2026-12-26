@@ -3,7 +3,7 @@
 # 금융위원회 기업기본정보(data.go.kr 15043184)와 기업재무정보(15043459). 기능마다 하루 10,000번
 
 import time
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 import requests
 
@@ -18,6 +18,7 @@ _CORPORATION_KEYS = (
     "bzno",
     "lastOpegDt",
     "enpRprFnm",
+    "corpRegMrktDcdNm",
     "enpBsadr",
     "enpEstbDt",
     "enpEmpeCnt",
@@ -53,17 +54,18 @@ class FscClient:
         )
 
     def find_by_number(self, corp_no: str) -> List[Row]:
-        rows = self._read(_CORPORATIONS, corp_no)
-        return [require(row, _CORPORATION_KEYS) for row in rows]
+        return self._read(_CORPORATIONS, corp_no, _CORPORATION_KEYS)
 
     def read_finances(self, corp_no: str) -> List[Row]:
         """연도와 연결·별도마다 한 줄. 자료가 없는 법인이면 빈 목록."""
-        rows = self._read(_FINANCES, corp_no)
-        return [require(row, _FINANCE_KEYS) for row in rows]
+        return self._read(_FINANCES, corp_no, _FINANCE_KEYS)
 
-    def _read(self, operation: str, corp_no: str) -> List[Row]:
+    def _read(self, operation: str, corp_no: str, keys: Tuple[str, ...]) -> List[Row]:
         rows = self._api.read_all(operation, {"crno": corp_no})
         if rows is None:
             raise GovApiError(f"too many rows for one corporation: {operation}")
+        # 항목 검사가 먼저. 거른 뒤에 하면 법인번호가 사라졌을 때 «자료 없음» 으로 보임
+        for row in rows:
+            require(row, keys)
         # 법인번호 조건이 듣지 않는 날 남의 값을 저장하지 않게 함
-        return [row for row in rows if row.get("crno") == corp_no]
+        return [row for row in rows if row["crno"] == corp_no]

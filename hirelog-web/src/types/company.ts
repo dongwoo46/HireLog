@@ -44,10 +44,10 @@ export interface CompanySalaryEstimateView {
   ratePercent: string;
 }
 
-/** 한 해의 재무(원). consolidated 가 아니면 별도 재무제표 */
+/** 한 결산의 재무(원). consolidated 가 false 면 별도 재무제표, 없으면 모르는 구분 */
 export interface CompanyFinanceView {
   baseDate: string;
-  consolidated: boolean;
+  consolidated?: boolean | null;
   sales?: number | null;
   operatingProfit?: number | null;
   netProfit?: number | null;

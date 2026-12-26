@@ -252,6 +252,51 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("금액의 쉼표와 소수를 읽고, 모르는 재무 구분은 별도로 적지 않는다")
+    fun readsUnusualFinance() {
+        val id = insertCompany("1", "가나")
+        insertSource(
+            id,
+            "FSC",
+            corporation(finance(2025, "120", "1,234.90", "1.2E3"), finance(2024, "130", "숫자 아님", "1E999")),
+        )
+
+        assertThat(
+            service
+                .findDetail(id)!!
+                .corporation.data!!
+                .finances,
+        ).containsExactly(
+            CompanyFinanceView(LocalDate.of(2025, 12, 31), false, 1234, 1200, -5),
+            CompanyFinanceView(LocalDate.of(2024, 12, 31), null, null, null, -5),
+        )
+    }
+
+    @Test
+    @DisplayName("0 으로 온 매출은 상세에만 두고 요약에서 다른 출처를 가리지 않는다")
+    fun ignoresZeroInSummary() {
+        val id = insertCompany("1", "가", wantedSample())
+        insertSource(id, "FSC", corporation(finance(2025, "120", "0", "0")))
+
+        assertThat(
+            service
+                .findDetail(id)!!
+                .corporation.data!!
+                .finances
+                .single()
+                .sales,
+        ).isZero()
+        val summary =
+            service
+                .findPage(null, 0, 20)
+                .items
+                .single()
+                .summary
+        assertThat(summary.map { it.type }).doesNotContain(CompanyMetricType.OPERATING_PROFIT)
+        assertThat(summary.first().source).isEqualTo("KODATA")
+    }
+
+    @Test
     @DisplayName("국민연금에서 확인하지 못한 회사는 금융위를 찾지 않은 까닭을 보여준다")
     fun showsWhyCorporationIsNotSearched() {
         val id = insertCompany("1", "가나")

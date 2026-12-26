@@ -89,7 +89,7 @@ const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
   FSC: {
     NAME_NOT_FOUND: "금융위 자료에 이름이 같은 법인이 없어요.",
     NO_EVIDENCE:
-      "이름이 같은 법인은 있지만 사업자번호가 달라 같은 회사인지 확인하지 못했어요.",
+      "이름이 같은 법인은 있지만 사업자번호가 다르거나 없어 같은 회사인지 확인하지 못했어요.",
     SEVERAL_MATCHED:
       "조건이 맞는 법인이 여러 곳이라 어느 회사인지 확인하지 못했어요.",
     TOO_MANY_CORPORATIONS:
@@ -106,12 +106,18 @@ export function sourceEmptyMessage(
 ): string {
   const label = SOURCE_LABELS[source];
   if (status === "FAILED")
-    return `${label} 자료를 읽지 못했어요. 다음 회차에 다시 읽어요.`;
+    return `${label} 자료를 읽지 못했어요. 나중에 다시 읽어요.`;
   if (status !== "NO_MATCH") return `아직 ${label} 자료를 읽지 않았어요.`;
   return (
     NO_MATCH_MESSAGES[source][reason ?? ""] ??
     "같은 회사인지 확인하지 못했어요."
   );
+}
+
+/** 재무제표의 구분 */
+export function financeKind(consolidated?: boolean | null): string {
+  if (consolidated == null) return "구분 모름";
+  return consolidated ? "연결" : "별도";
 }
 
 /** 추정 연봉이 보이는 자리마다 함께 적음 */

@@ -98,8 +98,8 @@ data class CompanyCorporationView(
 /** 한 해의 재무(원) */
 data class CompanyFinanceView(
     val baseDate: LocalDate,
-    /** 연결 재무제표인지. 아니면 별도 */
-    val consolidated: Boolean,
+    /** 연결이면 true, 별도면 false, 모르는 구분이면 null */
+    val consolidated: Boolean?,
     val sales: Long?,
     val operatingProfit: Long?,
     val netProfit: Long?,

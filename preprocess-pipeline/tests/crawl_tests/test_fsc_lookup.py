@@ -5,6 +5,7 @@ from datetime import date
 from unittest import mock
 
 from crawl.fsc_lookup import lookup_corporation
+from crawl.gov_client import GovApiError
 from crawl.gov_repository import GovTarget
 
 TODAY = date(2026, 12, 27)
@@ -29,6 +30,7 @@ class LookupCorporationTest(unittest.TestCase):
     def setUp(self):
         self.client = mock.Mock()
         self.client.read_finances.return_value = [finance()]
+        self.client.find_by_number.return_value = []
 
     def lookup(self, rows, name="가나", stored=None):
         self.client.find_by_name.side_effect = lambda searched: (
@@ -69,6 +71,29 @@ class LookupCorporationTest(unittest.TestCase):
                 found = self.lookup(rows)
                 self.assertEqual((found.payload, found.reason), (None, reason))
         self.client.read_finances.assert_not_called()
+
+    def test_이름이_바뀐_법인은_새_이름의_최신_줄을_쓴다(self):
+        renamed = corporation(name="새이름", until="20261225")
+        self.client.find_by_number.return_value = [renamed]
+
+        found = self.lookup([corporation(until="20230101")])
+
+        self.assertEqual(_sure(found.payload)["corporation"], renamed)
+
+    def test_국민연금_번호가_비었거나_짧으면_같다고_보지_않는다(self):
+        for number in ("", "1", None):
+            with self.subTest(number):
+                nps = {"match": {"business_no": number}}
+                with mock.patch.dict(NPS, nps):
+                    self.assertEqual(self.lookup([corporation()]).reason, "NO_EVIDENCE")
+
+    def test_괄호_앞_이름에서_난_이유를_남긴다(self):
+        found = self.lookup(
+            lambda name: [corporation(bzno="2222221234")] if name == "가나" else None,
+            name="가나(라)",
+        )
+
+        self.assertEqual(found.reason, "NO_EVIDENCE")
 
     def test_괄호_앞_이름으로_없으면_괄호_안_이름으로_찾는다(self):
         found = self.lookup(
@@ -117,6 +142,38 @@ class LookupCorporationTest(unittest.TestCase):
             [("2024", "2"), ("2015", "1")],
         )
         self.assertFalse(found.unchanged)
+
+    def test_결산월을_바꾼_해의_결산을_모두_남긴다(self):
+        self.client.read_finances.return_value = [
+            finance("2020", base="20200331", sales="100"),
+            finance("2020", base="20201231", sales="75"),
+        ]
+
+        finances = _sure(self.lookup([corporation()]).payload)["finances"]
+
+        self.assertEqual([row["enpSaleAmt"] for row in finances], ["75", "100"])
+
+    def test_다시_읽은_값이_더_옛것이거나_비어_있으면_앞서_모은_값을_남긴다(self):
+        stored = {"corporation": corporation(), "finances": [finance(sales="24")]}
+        self.client.find_by_number.return_value = [corporation(until="20230101")]
+        self.client.read_finances.return_value = [finance(sales="")]
+
+        found = self.lookup([], stored=stored)
+
+        self.assertEqual((found.payload, found.unchanged), (stored, True))
+
+    def test_저장한_법인의_번호가_국민연금과_다르면_실패로_남긴다(self):
+        stored = {"corporation": corporation(bzno="9999991234"), "finances": []}
+        self.client.find_by_number.return_value = [corporation(bzno="9999991234")]
+        with self.assertRaises(GovApiError):
+            self.lookup([], stored=stored)
+
+        # 번호가 바뀐 법인은 옛 번호의 줄이 함께 옴
+        self.client.find_by_number.return_value = [
+            corporation(bzno="9999991234"),
+            corporation(until="20230101"),
+        ]
+        self.assertIsNotNone(self.lookup([], stored=stored).payload)
 
     def test_다시_읽을_때_자료에서_사라졌으면_앞서_모은_값을_남긴다(self):
         stored = {"corporation": corporation(), "finances": [finance()]}

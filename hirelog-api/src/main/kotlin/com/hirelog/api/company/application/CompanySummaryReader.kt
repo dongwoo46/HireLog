@@ -39,10 +39,15 @@ class CompanySummaryReader(
 
     private fun financeMetrics(company: CompanyRecord): List<CompanyMetricView> =
         corporationReader.read(company)?.finances.orEmpty().flatMap { finance ->
-            listOfNotNull(
-                finance.sales?.let { CompanyMetricType.SALES to it },
-                finance.operatingProfit?.let { CompanyMetricType.OPERATING_PROFIT to it },
-            ).map { (type, value) -> CompanyMetricView(type, value, CompanyDataSource.FSC.name, finance.baseDate) }
+            listOf(
+                CompanyMetricType.SALES to finance.sales,
+                CompanyMetricType.OPERATING_PROFIT to finance.operatingProfit,
+            ).mapNotNull { (type, value) ->
+                // 0 은 실제 0원인지 모르는 값인지 가를 수 없어 다른 출처의 값을 가리지 않게 함
+                value?.takeIf { it != 0L }?.let {
+                    CompanyMetricView(type, it, CompanyDataSource.FSC.name, finance.baseDate)
+                }
+            }
         }
 
     private fun latestEmployees(company: CompanyRecord): CompanyMetricView? =

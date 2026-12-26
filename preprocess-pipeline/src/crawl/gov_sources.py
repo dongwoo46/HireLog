@@ -10,6 +10,7 @@ from crawl.nps_client import NpsClient
 from crawl.nps_lookup import lookup_company
 from crawl.company_repository import SOURCE_WANTED
 
+# 디코딩된 인증키. 인코딩된 값을 넣으면 주소를 만들 때 한 번 더 인코딩돼 거절됨
 _DATA_GO_KR_KEY = "DATA_GO_KR_KEY"
 
 NPS = GovSource(

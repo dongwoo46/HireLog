@@ -106,7 +106,10 @@ def run_gov_source(source: GovSource) -> None:
     if key:
         _Round(dsn, source, key, result).read(targets)
     else:
-        logger.error("[GOV_KEY_MISSING]", extra={"setting": source.key_name})
+        logger.error(
+            "[GOV_KEY_MISSING]",
+            extra={"source": source.code, "setting": source.key_name},
+        )
         result.stopped = f"{source.key_name} is empty"
     finish_run(
         dsn,
@@ -141,31 +144,43 @@ class _Round:
             if result.looks_changed:
                 result.schema_changed = result.schema_error
                 logger.error(
-                    "[GOV_SCHEMA_CHANGED]", extra={"reason": result.schema_changed}
+                    "[GOV_SCHEMA_CHANGED]",
+                    extra=self._context(reason=result.schema_changed),
                 )
         except GovApiStoppedError as exc:
-            logger.exception("[GOV_STOPPED]")
+            logger.exception("[GOV_STOPPED]", extra=self._context())
             result.stopped = str(exc)
         except psycopg.Error as exc:
             result.error_type = type(exc).__name__
-            _log_error_type("[GOV_DB_FAILED]", exc)
+            self._log_error_type("[GOV_DB_FAILED]", exc)
+
+    def _context(self, **fields: Any) -> Dict[str, Any]:
+        return {"source": self._source.code, **fields}
+
+    def _log_error_type(self, event: str, error: Exception) -> None:
+        """DB 예외 메시지에는 DSN 비밀번호나 저장하려던 값이 실릴 수 있어 종류만 기록한다."""
+        logger.error(event, extra=self._context(error_type=type(error).__name__))
 
     def _read_target(self, target: GovTarget) -> None:
         try:
             self._save(target, self._source.lookup(self._client, target, self._today))
         except GovSchemaChangedError as exc:
-            logger.warning("[GOV_FIELD_MISSING]", exc_info=True)
+            logger.warning(
+                "[GOV_FIELD_MISSING]",
+                exc_info=True,
+                extra=self._context(profile_id=target.profile_id),
+            )
             self._record_failure(target, exc, f"{type(exc).__name__}: {exc}")
             self._result.schema_failed += 1
             self._result.schema_error = str(exc)
         except psycopg.DataError as exc:
-            _log_error_type("[GOV_COMPANY_SAVE_FAILED]", exc)
+            self._log_error_type("[GOV_COMPANY_SAVE_FAILED]", exc)
             self._record_failure(target, exc, type(exc).__name__)
         except _BROKEN_COMPANY_ERRORS as exc:
             logger.warning(
                 "[GOV_COMPANY_FAILED]",
                 exc_info=True,
-                extra={"profile_id": target.profile_id},
+                extra=self._context(profile_id=target.profile_id),
             )
             self._record_failure(target, exc, f"{type(exc).__name__}: {exc}")
 
@@ -193,11 +208,6 @@ class _Round:
             self._result.failed_again += 1
         else:
             self._result.failed += 1
-
-
-def _log_error_type(event: str, error: Exception) -> None:
-    """DB 예외 메시지에는 DSN 비밀번호나 저장하려던 값이 실릴 수 있어 종류만 기록한다."""
-    logger.error(event, extra={"error_type": type(error).__name__})
 
 
 def judge_gov(source: GovSource, result: GovResult) -> Judgement:
@@ -233,10 +243,15 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
             ),
         ),
     )
+    # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 회사 확인과 구조는 새로 저장한 회사로만 판단
+    read_proves = (f"{source.code}_FAILED", "RUN_INTERRUPTED")
     return Judgement(
         found=[incident for broken, incident in checks if broken],
         healthy=[
-            incident.type for broken, incident in checks if result.saved and not broken
+            incident.type
+            for broken, incident in checks
+            if not broken
+            and (result.saved or (result.unchanged and incident.type in read_proves))
         ],
     )
 

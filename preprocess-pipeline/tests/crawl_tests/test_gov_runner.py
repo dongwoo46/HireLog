@@ -127,10 +127,11 @@ class RunGovSourceTest(unittest.TestCase):
     def test_키나_한도_문제면_남은_회사를_부르지_않는다(self):
         self.lookup.side_effect = GovApiStoppedError("reason 22")
 
-        with self.assertLogs("crawl.gov_runner", level="ERROR"):
+        with self.assertLogs("crawl.gov_runner", level="ERROR") as logs:
             status, _, found = self.run_source()
 
         self.assertEqual(self.lookup.call_count, 1)
+        self.assertEqual(vars(logs.records[0])["source"], "NPS")
         self.fail_target.assert_not_called()
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_FAILED"]))
 
@@ -251,6 +252,14 @@ class JudgeTest(unittest.TestCase):
             healthy,
             ["NPS_FAILED", "NPS_SCHEMA_CHANGED", "NPS_MATCH_LOW", "RUN_INTERRUPTED"],
         )
+
+    def test_새_값이_없어도_끝까지_읽었으면_조회_실패만_푼다(self):
+        found, healthy = self.types(
+            GovResult(unchanged=1, no_match={"NO_EVIDENCE": 10})
+        )
+
+        self.assertEqual(found, ["NPS_MATCH_LOW"])
+        self.assertEqual(healthy, ["NPS_FAILED", "RUN_INTERRUPTED"])
 
 
 class SourcesTest(unittest.TestCase):

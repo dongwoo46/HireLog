@@ -19,7 +19,9 @@ class CompanyCorporationReader(
 ) {
     companion object {
         private const val CONSOLIDATED = "110"
+        private const val SEPARATE = "120"
         private const val WON = "KRW"
+        private val MAX_AMOUNT = Long.MAX_VALUE.toBigDecimal()
     }
 
     fun read(company: CompanyRecord): CompanyCorporationView? {
@@ -37,7 +39,7 @@ class CompanyCorporationReader(
                 payload.json
                     .path("finances")
                     .mapNotNull(::financeOf)
-                    .sortedWith(compareByDescending(CompanyFinanceView::baseDate).thenByDescending { it.consolidated }),
+                    .sortedWith(compareByDescending(CompanyFinanceView::baseDate).thenByDescending { it.consolidated == true }),
             collectedAt = payload.collectedAt,
         )
     }
@@ -48,15 +50,25 @@ class CompanyCorporationReader(
         if (baseDate == null || row.path("curCd").asText() != WON) return null
         return CompanyFinanceView(
             baseDate = baseDate,
-            consolidated = row.path("fnclDcd").asText() == CONSOLIDATED,
+            consolidated =
+                when (row.path("fnclDcd").asText()) {
+                    CONSOLIDATED -> true
+                    SEPARATE -> false
+                    else -> null
+                },
             sales = row.path("enpSaleAmt").amountOrNull(),
             operatingProfit = row.path("enpBzopPft").amountOrNull(),
             netProfit = row.path("enpCrtmNpf").amountOrNull(),
         )
     }
 
-    /** 금액과 인원이 글자로 옴 */
-    private fun JsonNode.amountOrNull(): Long? = textOrNull()?.toLongOrNull()
+    /** 금액과 인원이 글자로 옴. 소수 아래는 버리고, 읽지 못하면 비우고 기록 */
+    private fun JsonNode.amountOrNull(): Long? {
+        val raw = textOrNull() ?: return null
+        val amount = raw.replace(",", "").toBigDecimalOrNull()?.takeIf { it.abs() <= MAX_AMOUNT }
+        if (amount == null) log.warn("[COMPANY_AMOUNT_UNREADABLE] raw={}", raw)
+        return amount?.toLong()
+    }
 
     private fun dateOf(raw: String): LocalDate? =
         try {

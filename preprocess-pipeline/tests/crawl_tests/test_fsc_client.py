@@ -15,6 +15,7 @@ CORPORATION = {
     "bzno": "6138165278",
     "lastOpegDt": "20261225",
     "enpRprFnm": "박현호",
+    "corpRegMrktDcdNm": "기타",
     "enpBsadr": "서울특별시 서초구 사임당로 157 3층(서초동, 릿타워)",
     "enpEstbDt": "20120601",
     "enpEmpeCnt": "0",
@@ -76,9 +77,10 @@ class FscClientTest(unittest.TestCase):
     def test_쓰는_항목이_사라지면_구조_변경이다(self):
         for row, read in (
             (CORPORATION, self.client.find_by_name),
+            (CORPORATION, self.client.find_by_number),
             (FINANCE, self.client.read_finances),
         ):
-            for key in set(row) - {"crno"}:
+            for key in row:
                 with self.subTest(key):
                     broken = {name: row[name] for name in row if name != key}
                     self.session.get.return_value = answer([broken])
