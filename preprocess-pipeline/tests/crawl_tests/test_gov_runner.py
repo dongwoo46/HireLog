@@ -261,12 +261,28 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(found, ["NPS_MATCH_LOW"])
         self.assertEqual(healthy, ["NPS_FAILED", "RUN_INTERRUPTED"])
 
+    def test_자료가_없는_것이_정상인_출처는_확인_실패로_세지_않는다(self):
+        dart = GOV_SOURCES[2]
+
+        judgement = judge_gov(dart, GovResult(no_match={"NO_REPORT": 20}))
+        self.assertEqual(judgement.found, [])
+        self.assertEqual(judgement.healthy, ["DART_FAILED", "RUN_INTERRUPTED"])
+
+        # 번호가 없는 회사는 부르지 않으므로 조회가 된다는 근거가 아님
+        judgement = judge_gov(dart, GovResult(no_match={"NO_DART_NUMBER": 20}))
+        self.assertEqual((judgement.found, judgement.healthy), ([], []))
+
+        judgement = judge_gov(
+            dart, GovResult(no_match={"NO_REPORT": 5, "NO_EVIDENCE": 10})
+        )
+        self.assertEqual([item.type for item in judgement.found], ["DART_MATCH_LOW"])
+
 
 class SourcesTest(unittest.TestCase):
     def test_출처마다_실행_기록과_장애_이름이_다르고_앞에서_모은_값을_쓴다(self):
         self.assertEqual(
             [(item.code, item.basis) for item in GOV_SOURCES],
-            [("NPS", "WANTED"), ("FSC", "NPS")],
+            [("NPS", "WANTED"), ("FSC", "NPS"), ("DART", "FSC")],
         )
         self.assertEqual(len({item.job_name for item in GOV_SOURCES}), len(GOV_SOURCES))
         judgement = judge_gov(GOV_SOURCES[1], GovResult(stopped="code 22"))

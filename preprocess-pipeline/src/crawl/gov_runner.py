@@ -6,7 +6,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, FrozenSet, List, Optional
 
 import psycopg
 
@@ -54,6 +54,10 @@ class GovSource:
     basis: str
     open_client: Callable[[str], Any]
     lookup: Callable[[Any, GovTarget, date], Lookup]
+    # 이 출처에 자료가 없는 것이 정상인 이유. 확인 실패로 세지 않음
+    absent_reasons: FrozenSet[str] = frozenset()
+    # 그중 끝까지 조회해야 나오는 이유. 조회가 된다는 근거
+    read_reasons: FrozenSet[str] = frozenset()
 
 
 @dataclass
@@ -211,7 +215,11 @@ class _Round:
 
 
 def judge_gov(source: GovSource, result: GovResult) -> Judgement:
-    looked_up = sum(result.no_match.values())
+    looked_up = sum(
+        count
+        for reason, count in result.no_match.items()
+        if reason not in source.absent_reasons
+    )
     checks = (
         (
             bool(result.stopped or result.error_type)
@@ -244,6 +252,7 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
         ),
     )
     # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 회사 확인과 구조는 새로 저장한 회사로만 판단
+    has_read = bool(result.unchanged or source.read_reasons & result.no_match.keys())
     read_proves = (f"{source.code}_FAILED", "RUN_INTERRUPTED")
     return Judgement(
         found=[incident for broken, incident in checks if broken],
@@ -251,7 +260,7 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
             incident.type
             for broken, incident in checks
             if not broken
-            and (result.saved or (result.unchanged and incident.type in read_proves))
+            and (result.saved or (has_read and incident.type in read_proves))
         ],
     )
 
