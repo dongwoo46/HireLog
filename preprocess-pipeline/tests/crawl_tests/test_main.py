@@ -172,10 +172,22 @@ class MainExitCodeTest(unittest.TestCase):
             self.assertEqual(candidates[0].url, "https://www.wanted.co.kr/wd/1")
             self.details.assert_called_once_with(
                 dsn,
-                main.DEFAULT_MAX_DETAILS,
+                25,
                 {"https://www.wanted.co.kr/wd/1"},
                 mock.ANY,
             )
+
+    def test_본문만_읽는_회차는_목록을_열지_않는다(self):
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html"
+        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+            self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
+
+        collect.assert_not_called()
+        insert.assert_not_called()
+        self.details.assert_called_once_with(
+            "postgresql://u:p@localhost/db", 25, None, mock.ANY
+        )
 
     def test_처음_보는_목록은_기준선으로_저장하고_아는_공고에서_멈추지_않는다(self):
         self.fetch_known.return_value = {"https://www.wanted.co.kr/wd/9"}

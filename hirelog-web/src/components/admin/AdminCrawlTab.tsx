@@ -41,7 +41,7 @@ export default function AdminCrawlTab() {
                 <div>
                     <p className="font-semibold text-gray-900">원티드 개발·기획·AX 공고</p>
                     <p className="mt-1 text-sm text-gray-500">
-                        한 번에 공고 본문을 최대 100건 읽고, 조건에 맞는 공고를 저장합니다. 매일 08:00, 20:00에는 자동으로도 수집합니다.
+                        한 번에 공고 본문을 최대 25건 읽고, 조건에 맞는 공고를 저장합니다. 매일 08:00부터 20:00까지 2시간마다 자동으로도 수집합니다.
                     </p>
                 </div>
 

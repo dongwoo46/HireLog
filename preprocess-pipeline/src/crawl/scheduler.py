@@ -1,6 +1,7 @@
 # src/crawl/scheduler.py
 #
-# 원티드 수집을 매일 08:00, 20:00 (KST) 에 실행하는 상주 스케줄러.
+# 원티드 수집을 매일 08:00~20:00 (KST) 에 2시간마다 실행하는 상주 스케줄러.
+# 목록은 08:00, 20:00 에만 읽고 나머지 시각에는 남은 본문만 읽는다.
 # preprocess 컨테이너의 별도 프로세스로 돈다 (main_kafka.py 가 CRAWL_SCHEDULE_ENABLED=true 일 때 띄움).
 #
 # 정책:
@@ -19,7 +20,8 @@ from crawl.main import run
 
 logger = logging.getLogger(__name__)
 
-SCHEDULE_HOURS = (8, 20)
+SCHEDULE_HOURS = (8, 10, 12, 14, 16, 18, 20)
+LIST_HOURS = (8, 20)
 KST_TZ_NAME = "Asia/Seoul"
 KST_UTC_OFFSET = "+0900"
 
@@ -46,11 +48,11 @@ def next_run_after(now: datetime) -> datetime:
 
 def run_forever(
     stop_event,
-    job: Callable[[], int] = run,
+    job: Callable[[bool], int] = run,
     now_fn: Callable[[], datetime] = datetime.now,
 ) -> None:
     """
-    stop_event 가 켜질 때까지 정해진 시각마다 job 을 실행한다.
+    stop_event 가 켜질 때까지 정해진 시각마다 job(목록을 읽을지) 을 실행한다.
 
     - job 이 예외를 던져도 루프는 이어진다 (다음 주기에 다시 시도)
     - 예정 시각보다 일찍 깨면 실행하지 않고 다시 기다린다 (같은 주기 중복 실행 방지)
@@ -66,13 +68,16 @@ def run_forever(
         if now_fn() < target:
             continue
 
-        _run_job_safely(job)
+        _run_job_safely(job, read_lists=target.hour in LIST_HOURS)
 
 
-def _run_job_safely(job: Callable[[], int]) -> None:
+def _run_job_safely(job: Callable[[bool], int], read_lists: bool) -> None:
     try:
-        exit_code = job()
-        logger.info("[CRAWL_SCHEDULE_DONE]", extra={"exit_code": exit_code})
+        exit_code = job(read_lists)
+        logger.info(
+            "[CRAWL_SCHEDULE_DONE]",
+            extra={"exit_code": exit_code, "read_lists": read_lists},
+        )
     except Exception:
         logger.exception("[CRAWL_SCHEDULE_JOB_FAILED]")
 

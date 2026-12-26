@@ -16,6 +16,7 @@ import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.time.Duration
 
 @SpringBootTest(
     classes = [OpenSearchConfig::class],
@@ -34,6 +35,8 @@ class OpenSearchCrudTest {
             .withExposedPorts(9200)
             .withEnv("discovery.type", "single-node")
             .withEnv("DISABLE_SECURITY_PLUGIN", "true")
+            // 기본 60초로는 배포 서버에서 시작 완료 직전에 끊김 (2026-12-26 API 배포 실패)
+            .withStartupTimeout(Duration.ofMinutes(3))
 
         @DynamicPropertySource
         @JvmStatic
