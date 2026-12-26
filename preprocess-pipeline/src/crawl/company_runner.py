@@ -28,7 +28,7 @@ from crawl.wanted_list_parser import WANTED_BASE_URL
 
 logger = logging.getLogger("crawl.company_runner")
 
-# 회사 한 곳의 값이 예상과 다를 때 나는 예외. DB 연결 오류는 회차 전체를 멈춰야 해서 제외
+# 회사 한 곳의 값이 예상과 다를 때 나는 예외. DB 연결 오류는 회사 단계를 멈춰야 해서 제외
 _BROKEN_COMPANY_ERRORS = (
     DetailParseError,
     psycopg.DataError,
@@ -38,8 +38,6 @@ _BROKEN_COMPANY_ERRORS = (
     ValueError,
     RecursionError,
 )
-
-
 # 이보다 많이 실패한 회사는 12시간마다 다시 읽음. 그때마다 장애를 새로 알리지 않기 위한 기준
 MAX_ALERT_ATTEMPTS = 3
 
@@ -69,7 +67,7 @@ class _CompanyVisitor:
         self._dsn = dsn
         self._targets = targets
         self._result = result
-        # 아직 결과가 안 나온 회사. 차단되면 맨 앞이 읽던 회사
+        # 아직 결과가 안 나온 회사. 차단되면 맨 앞을 읽던 회사로 봄(앞 페이지의 늦은 403 이면 다음 회사일 수 있음)
         self._waiting = list(targets.values())
         self.gone_ids: List[str] = []
 
@@ -104,8 +102,16 @@ class _CompanyVisitor:
 
     def on_blocked(self, exc: CollectBlockedError) -> None:
         """늘 막히는 회사 한 곳이 다음 회차에도 맨 앞에서 나머지를 막지 않게 뒤로 미룬다."""
-        if self._waiting:
+        if not self._waiting:
+            return
+        try:
             self._record(self._waiting[0], exc, gone=False)
+        except psycopg.Error as db_error:
+            # 여기서 던지면 차단이 가려짐. DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록
+            logger.error(
+                "[CRAWL_COMPANY_RECORD_FAILED]",
+                extra={"error_type": type(db_error).__name__},
+            )
 
     def _record(self, target: CompanyTarget, exc: Exception, gone: bool) -> int:
         return record_company_failure(

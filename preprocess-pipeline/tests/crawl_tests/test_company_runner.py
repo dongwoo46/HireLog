@@ -103,6 +103,16 @@ class CompanyRunnerTest(unittest.TestCase):
             "dsn", TARGETS[1], "CollectBlockedError: 403", gone=False
         )
 
+    def test_차단을_기록하지_못해도_차단을_올린다(self):
+        self.collect.side_effect = CollectBlockedError("403")
+        self.fail_company.side_effect = psycopg.OperationalError("s3cret")
+
+        with self.assertLogs("crawl.company_runner", level="ERROR") as logs:
+            with self.assertRaises(CollectBlockedError):
+                self.run_companies()
+
+        self.assertNotIn("s3cret", "".join(logs.output))
+
     def test_세_번_넘게_실패한_회사는_따로_센다(self):
         for attempts, expected in ((3, (1, 0)), (4, (0, 1))):
             with self.subTest(attempts=attempts):
