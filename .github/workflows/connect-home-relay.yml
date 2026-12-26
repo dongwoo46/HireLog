@@ -36,13 +36,19 @@ jobs:
 
             if ! sudo tailscale ip -4 >/dev/null 2>&1; then
               [ -n "$TAILSCALE_AUTH_KEY" ] || { echo "TAILSCALE_AUTH_KEY is empty"; exit 1; }
-              # 명령 인자로 넘기면 서버의 프로세스 목록에 키가 보여 파일로 전달
+              # tailscale 의 명령 인자에는 키를 남기지 않음. 전달 과정(ssh-action)의 노출은 1회용 짧은 만료 키로 줄임
               KEY_FILE=$(sudo mktemp)
               trap 'sudo rm -f "$KEY_FILE"' EXIT
               printf '%s' "$TAILSCALE_AUTH_KEY" | sudo tee "$KEY_FILE" >/dev/null
               # shields-up: 다른 기기에서 서버로 들어오는 연결 거부. DNS 와 경로는 서버 설정 유지
-              sudo tailscale up --auth-key="file:$KEY_FILE" --advertise-tags=tag:hirelog-server \
+              sudo tailscale up --timeout=60s --auth-key="file:$KEY_FILE" --advertise-tags=tag:hirelog-server \
                 --hostname=hirelog-api --shields-up --accept-dns=false --accept-routes=false
+            fi
+            # 이미 로그인돼 있던 서버도 같은 제한을 갖게 함
+            sudo tailscale set --shields-up --accept-dns=false --accept-routes=false
+            if ! sudo tailscale status --peers=false --json | grep -q '"tag:hirelog-server"'; then
+              echo "This node is not tagged tag:hirelog-server. Log it out and run again with a tagged key"
+              exit 1
             fi
             echo "Joined tailnet"
 

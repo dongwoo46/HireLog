@@ -151,6 +151,22 @@ class PickRelayTest(unittest.TestCase):
         self.assertEqual(self.pick(relays, {"desktop:8899", "mac:8899"}), "http://desktop:8899")
         self.assertEqual(self.pick(relays, {"mac:8899"}), "http://mac:8899")
 
+    def test_값이_있는데_주소가_없으면_직접_접속하지_않는다(self):
+        with self.assertRaises(RelayUnavailableError):
+            self.pick(" , ")
+
+    def test_HTTP_가_아닌_응답을_주는_기기는_건너뛴다(self):
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+            threading.Thread(
+                target=lambda: server.accept()[0].sendall(b"junk\r\n\r\n"), daemon=True
+            ).start()
+            port = server.getsockname()[1]
+            with mock.patch.dict("os.environ", {"CRAWL_RELAYS": f"127.0.0.1:{port}"}):
+                with self.assertRaises(RelayUnavailableError):
+                    pick_relay()
+
     def test_모두_안_되면_직접_접속하지_않고_실패한다(self):
         with self.assertRaises(RelayUnavailableError):
             self.pick("desktop:8899,mac:8899")

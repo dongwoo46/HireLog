@@ -5,6 +5,7 @@
 # 환경변수:
 #   CRAWL_RELAYS  선택. 먼저 쓸 순서대로 주소:포트를 쉼표로 적음. 비우면 서버에서 직접 접속
 
+import http.client
 import logging
 import os
 import urllib.error
@@ -27,7 +28,7 @@ def _is_ready(relay: str) -> bool:
     try:
         with _opener.open(f"http://{relay}/health", timeout=HEALTH_TIMEOUT_SECONDS):
             return True
-    except (urllib.error.URLError, OSError):
+    except (OSError, http.client.HTTPException):
         logger.warning("[CRAWL_RELAY_NOT_READY]", extra={"relay": relay}, exc_info=True)
         return False
 
@@ -38,9 +39,10 @@ def pick_relay() -> Optional[str]:
 
     모두 안 되면 서버에서 직접 접속하지 않고 실패한다. 원티드가 서버 IP 를 거부함(2026-12-26 403)
     """
-    relays = [part.strip() for part in os.environ.get("CRAWL_RELAYS", "").split(",") if part.strip()]
-    if not relays:
+    configured = os.environ.get("CRAWL_RELAYS", "")
+    if not configured.strip():
         return None
+    relays = [part.strip() for part in configured.split(",") if part.strip()]
     for relay in relays:
         if _is_ready(relay):
             return f"http://{relay}"
