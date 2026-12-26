@@ -10,6 +10,8 @@ interface CrawlCandidateCommand {
 
     fun findById(id: Long): CrawlCandidate?
 
+    fun findByUrl(url: String): CrawlCandidate?
+
     /**
      * 상세 원본이 채워진 PENDING 후보 ID 목록 (실패가 적은 순, 오래된 순)
      *

@@ -33,7 +33,7 @@ import java.util.Objects
  *
  * 제약:
  * - JobSnapshot과 1:1 관계
- * - 생성 이후 수정되지 않는다
+ * - 원문을 다시 읽어 바뀐 본문과 마감 여부만 생성 이후에 고친다
  */
 @Entity
 @Table(
@@ -144,15 +144,15 @@ class JobSummary protected constructor(
      * 채용 경력 유형
      */
     @Enumerated(EnumType.STRING)
-    @Column(name = "career_type", nullable = false, length = 20, updatable = false)
-    val careerType: CareerType,
+    @Column(name = "career_type", nullable = false, length = 20)
+    var careerType: CareerType,
     /**
      * 경력 연차 원문
      * 예: "3년 이상", "5~7년", "신입"
      * 미기재 시 null
      */
-    @Column(name = "career_years", length = 50, updatable = false)
-    val careerYears: String? = null,
+    @Column(name = "career_years", length = 50)
+    var careerYears: String? = null,
     /**
      * JD 전체 요약
      * 2~3줄 분량
@@ -160,56 +160,58 @@ class JobSummary protected constructor(
     @Column(
         name = "summary_text",
         nullable = false,
-        updatable = false,
         columnDefinition = "TEXT",
     )
-    val summaryText: String,
+    var summaryText: String,
     /**
      * 핵심 역할 / 담당 업무 요약
      */
     @Column(
         name = "responsibilities",
         nullable = false,
-        updatable = false,
         columnDefinition = "TEXT",
     )
-    val responsibilities: String,
+    var responsibilities: String,
     /**
      * 필수 자격 요건
      */
     @Column(
         name = "required_qualifications",
         nullable = false,
-        updatable = false,
         columnDefinition = "TEXT",
     )
-    val requiredQualifications: String,
+    var requiredQualifications: String,
     /**
      * 우대 사항
      */
-    @Column(name = "preferred_qualifications", updatable = false, columnDefinition = "TEXT")
-    val preferredQualifications: String? = null,
+    @Column(name = "preferred_qualifications", columnDefinition = "TEXT")
+    var preferredQualifications: String? = null,
     /**
      * 주요 기술 스택
      * CSV 형태, 정규화된 영문명
      */
-    @Column(name = "tech_stack", length = 1000, updatable = false)
-    val techStack: String? = null,
+    @Column(name = "tech_stack", length = 1000)
+    var techStack: String? = null,
     /**
      * 채용 과정 요약
      */
-    @Column(name = "recruitment_process", updatable = false, columnDefinition = "TEXT")
-    val recruitmentProcess: String? = null,
+    @Column(name = "recruitment_process", columnDefinition = "TEXT")
+    var recruitmentProcess: String? = null,
     /**
      * 혜택·복지 본문
      */
-    @Column(name = "benefits", updatable = false, columnDefinition = "TEXT")
-    val benefits: String? = null,
+    @Column(name = "benefits", columnDefinition = "TEXT")
+    var benefits: String? = null,
     /**
      * 정해진 구역에 들지 않는 본문
      */
-    @Column(name = "additional_info", updatable = false, columnDefinition = "TEXT")
-    val additionalInfo: String? = null,
+    @Column(name = "additional_info", columnDefinition = "TEXT")
+    var additionalInfo: String? = null,
+    /**
+     * 다시 읽은 원본의 본문이 달라진 것을 반영한 시각. 화면에 표시
+     */
+    @Column(name = "content_changed_at")
+    var contentChangedAt: LocalDateTime? = null,
     insight: JobSummaryInsight,
     /**
      * 요약 생성에 사용된 LLM Provider
@@ -295,6 +297,54 @@ class JobSummary protected constructor(
         positionName = name
         positionCategoryId = categoryId
         positionCategoryName = categoryName
+    }
+
+    private fun content() =
+        PostingContent(
+            summaryText = summaryText,
+            responsibilities = responsibilities,
+            requiredQualifications = requiredQualifications,
+            preferredQualifications = preferredQualifications,
+            techStack = techStack,
+            recruitmentProcess = recruitmentProcess,
+            benefits = benefits,
+            additionalInfo = additionalInfo,
+            careerType = careerType,
+            careerYears = careerYears,
+            closedDate = closedDate,
+        )
+
+    /**
+     * @return 달라진 것이 있어 바꿨으면 true
+     */
+    fun applyContent(
+        content: PostingContent,
+        changedAt: LocalDateTime,
+    ): Boolean {
+        if (content == content()) return false
+        summaryText = content.summaryText
+        responsibilities = content.responsibilities
+        requiredQualifications = content.requiredQualifications
+        preferredQualifications = content.preferredQualifications
+        techStack = content.techStack
+        recruitmentProcess = content.recruitmentProcess
+        benefits = content.benefits
+        additionalInfo = content.additionalInfo
+        careerType = content.careerType
+        careerYears = content.careerYears
+        closedDate = content.closedDate
+        contentChangedAt = changedAt
+        return true
+    }
+
+    /**
+     * @return 이번에 마감으로 바꿨으면 true
+     */
+    fun close(confirmedAt: LocalDateTime): Boolean {
+        if (postingStatus == PostingStatus.CLOSED) return false
+        postingStatus = PostingStatus.CLOSED
+        closedAt = confirmedAt
+        return true
     }
 
     fun changeBrandPosition(id: Long) {

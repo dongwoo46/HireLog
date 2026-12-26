@@ -11,6 +11,9 @@ enum class IncidentKind(
     /** 세 번 시도해도 공고로 저장하지 못한 후보. 12시간마다 다시 시도하고 사람이 볼 때까지 열어 둠 */
     POSTING_STORE_FAILED("wanted-store"),
 
+    /** 원문을 다시 읽은 결과를 공고에 반영하지 못함. 10분마다 다시 시도 */
+    POSTING_UPDATE_FAILED("wanted-store"),
+
     /** 정해진 시각이 지나도 수집이 시작되지 않음 */
     CRAWL_NOT_STARTED("wanted-crawl"),
 }

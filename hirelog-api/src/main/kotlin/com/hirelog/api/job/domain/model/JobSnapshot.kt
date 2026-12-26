@@ -15,6 +15,7 @@ import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Entity
 @Table(
@@ -179,6 +180,24 @@ class JobSnapshot protected constructor(
     )
     val simHash: Long,
 ) : BaseEntity() {
+    /**
+     * 수집기가 원문을 다시 읽고 남긴 반영 요청. 반영하면 비움
+     */
+    @Column(name = "apply_requested_at", insertable = false)
+    var applyRequestedAt: LocalDateTime? = null
+
+    /** 수집기가 원문의 내용 변경을 확인한 시각 */
+    @Column(name = "content_changed_at", insertable = false, updatable = false)
+    val contentChangedAt: LocalDateTime? = null
+
+    /** 수집기가 마감을 확인한 시각 */
+    @Column(name = "source_closed_at", insertable = false, updatable = false)
+    val sourceClosedAt: LocalDateTime? = null
+
+    fun completeApply() {
+        applyRequestedAt = null
+    }
+
     companion object {
         fun create(
             sourceType: JobSourceType,

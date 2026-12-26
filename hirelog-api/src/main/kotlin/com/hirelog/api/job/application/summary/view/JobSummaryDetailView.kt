@@ -69,6 +69,7 @@ data class JobSummaryDetailView(
     @JsonIgnore
     val postingStatus: PostingStatus = PostingStatus.OPEN,
     val closedDate: LocalDate? = null,
+    val contentChangedAt: LocalDateTime? = null,
 ) {
     /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
     val closed: Boolean

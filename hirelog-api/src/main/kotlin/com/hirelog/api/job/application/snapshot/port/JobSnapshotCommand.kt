@@ -36,6 +36,18 @@ interface JobSnapshotCommand {
      */
     fun findById(id: Long): JobSnapshot?
 
+    /** 원문을 다시 읽어 반영할 것이 있는 Snapshot ID. 요청이 오래된 순 */
+    fun findPendingApplyIds(limit: Int): List<Long>
+
+    /**
+     * 반영 요청이 있는 Snapshot 을 행 잠금으로 조회
+     *
+     * 규칙:
+     * - 다른 인스턴스가 이미 잠근 행은 건너뛰고 null 반환 (SKIP LOCKED)
+     * - 반드시 트랜잭션 안에서 호출
+     */
+    fun findPendingApply(id: Long): JobSnapshot?
+
     /**
      * 같은 채용 사이트의 같은 공고가 이미 있는지 확인
      */

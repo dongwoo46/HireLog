@@ -5,6 +5,7 @@ import com.hirelog.api.job.domain.model.JobSnapshot
 import com.hirelog.api.job.infra.persistence.jpa.repository.JobSnapshotJpaQueryDslRepository
 import com.hirelog.api.job.infra.persistence.jpa.repository.JobSnapshotJpaRepository
 import jakarta.persistence.EntityManager
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 
@@ -31,6 +32,10 @@ class JobSnapshotJpaCommandAdapter(
     }
 
     override fun findById(id: Long): JobSnapshot? = repository.findById(id).orElse(null)
+
+    override fun findPendingApplyIds(limit: Int): List<Long> = repository.findPendingApplyIds(PageRequest.of(0, limit))
+
+    override fun findPendingApply(id: Long): JobSnapshot? = repository.findPendingApplyForUpdate(id)
 
     override fun existsByPlatformAndExternalId(
         platform: String,

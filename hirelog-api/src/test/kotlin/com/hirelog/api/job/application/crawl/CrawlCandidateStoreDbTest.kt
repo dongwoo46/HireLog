@@ -57,6 +57,8 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     @Import(
         QuerydslConfig::class,
         CrawlCandidateSubmitService::class,
+        PostingRecheckApplyService::class,
+        PostingContentReader::class,
         WantedPostingMapper::class,
         RuleBasedJobSummarizer::class,
         JdIntakePolicy::class,

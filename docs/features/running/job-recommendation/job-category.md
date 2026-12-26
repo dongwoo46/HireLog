@@ -52,9 +52,12 @@
 | 그 밖의 실패 | 마감으로 바꾸지 않고 다음 회차에 다시 시도. 3번 실패하면 12시간마다 |
 | 내용 변경 | 이전 원본을 `job_snapshot.raw_history`에 옮기고 `content_changed_at`을 남김 |
 
-- `job_snapshot`에 `last_checked_at`, `raw_hash`, `raw_history`, `content_changed_at`을 추가한다.
+- `job_snapshot`에 `last_checked_at`, `raw_hash`, `raw_history`, `content_changed_at`을 추가한다. 재시도에 쓰는 `check_attempted_at`, `check_failed_count`, `check_gone_count`와 API 에 넘기는 `source_closed_at`, `apply_requested_at`도 함께 둔다(V27).
+- 수집기는 원본과 확인 결과만 쓰고, 본문·마감·색인은 API 가 10분마다 `apply_requested_at`이 있는 공고에 반영한다. 원문 해석과 색인 발행 코드가 API 에만 있어 수집기에 같은 것을 또 만들지 않기 위해서다.
+- 화면에 보이는 날짜는 `job_summary.content_changed_at`이다. 원본이 바뀌었어도 본문이 그대로면 남기지 않는다. 직무는 다시 분류하지 않는다.
+- 반영하지 못하면 `POSTING_UPDATE_FAILED`, 다시 읽지 못하면 `RECHECK_FAILED` 장애로 남긴다.
 - 조회수처럼 볼 때마다 바뀌는 값은 해시에서 뺀다. 본문, 마감일, 경력, 근무지, 상태만 비교한다.
-- 원티드 `status`가 가질 수 있는 값은 확인하지 못했다. 마감된 공고 몇 건에서 값을 확인한 뒤 조건을 정하고, 모르는 값이면 마감으로 바꾸지 않고 장애로 남긴다.
+- 원티드 `status`는 열린 공고가 `active`, 마감 공고가 `close`다. 2026-12-27에 공고 5건(열림 2, 마감 3)을 열어 확인했고, 마감 공고도 응답은 200이다. 모르는 값이면 마감으로 바꾸지 않고 `POSTING_STATUS_UNKNOWN` 장애로 남긴다.
 
 ## 5. 사용자가 정한 것 (2026-12-27)
 
@@ -69,6 +72,6 @@
 1. 테이블과 컬럼, 분류 규칙 보강 (끝, V24)
 2. 마감 여부 색인과 `/jd` 필터 (끝, V25)
 3. 직무 고치기 (끝, V26)
-4. 주 1회 재확인 (남음)
+4. 주 1회 재확인 (끝, V27)
 
 배포는 API를 먼저, 수집기를 나중에 한다.

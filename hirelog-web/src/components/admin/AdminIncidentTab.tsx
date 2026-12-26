@@ -23,7 +23,10 @@ const TYPE_LABELS: Record<string, string> = {
   COMPANY_FAILED: "회사 정보 읽기 실패",
   COMPANY_GONE: "회사 페이지 없음",
   COMPANY_SCHEMA_CHANGED: "회사 정보 구조 변경",
+  RECHECK_FAILED: "공고 재확인 실패",
+  POSTING_STATUS_UNKNOWN: "모르는 모집 상태",
   POSTING_STORE_FAILED: "공고 저장 실패",
+  POSTING_UPDATE_FAILED: "공고 갱신 실패",
 };
 
 const RUN_LABELS: Record<

@@ -21,6 +21,8 @@ class CrawlCandidateJpaCommandAdapter(
 
     override fun findById(id: Long): CrawlCandidate? = repository.findById(id).orElse(null)
 
+    override fun findByUrl(url: String): CrawlCandidate? = repository.findByUrl(url)
+
     override fun findPendingIds(limit: Int): List<Long> {
         require(limit in 1..100) { "limit must be in 1..100" }
         return repository.findIdsToSubmit(

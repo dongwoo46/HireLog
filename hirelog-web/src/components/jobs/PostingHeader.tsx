@@ -45,6 +45,9 @@ export const PostingHeader = ({
         <Chip>{sizeLabelOf(jd.companySize)}</Chip>
       )}
       {jd.positionName && <Chip>{positionLabelOf(jd.positionName)}</Chip>}
+      {jd.contentChangedAt && (
+        <Chip>내용 변경 확인 {jd.contentChangedAt.slice(0, 10)}</Chip>
+      )}
       {canCorrectPosition && (
         <PositionEditor
           jobId={jd.id}

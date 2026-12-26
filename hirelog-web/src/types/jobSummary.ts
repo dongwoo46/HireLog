@@ -137,6 +137,8 @@ export interface CompanyInfoView {
 export interface JobSummaryDetailView extends JobSummaryView {
   summaryId?: number;
   positionId?: number;
+  /** 원문을 다시 읽어 본문이 바뀐 것을 반영한 시각 */
+  contentChangedAt?: string | null;
   responsibilities: string;
   requiredQualifications: string;
   preferredQualifications?: string;

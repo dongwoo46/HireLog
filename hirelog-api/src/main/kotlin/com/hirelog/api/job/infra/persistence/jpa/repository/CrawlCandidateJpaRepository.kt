@@ -13,6 +13,8 @@ import java.time.LocalDateTime
  * 수집기가 상세를 채우기 전 행은 저장할 본문이 없음
  */
 interface CrawlCandidateJpaRepository : JpaRepository<CrawlCandidate, Long> {
+    fun findByUrl(url: String): CrawlCandidate?
+
     @Query(
         "select c.id from CrawlCandidate c where c.status = :status and c.detail is not null " +
             "and (c.attemptCount < :quickAttempts or c.updatedAt < :retryBefore) order by c.attemptCount, c.id",

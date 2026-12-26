@@ -147,6 +147,7 @@ class JobSummaryJpaQueryDslRepositoryImpl(
                     q.additionalInfo,
                     q.closedDate,
                     q.postingStatus,
+                    q.contentChangedAt,
                     // Insight (flat)
                     q.insight.idealCandidate,
                     q.insight.mustHaveSignals,
@@ -206,6 +207,7 @@ class JobSummaryJpaQueryDslRepositoryImpl(
                     q.additionalInfo,
                     q.closedDate,
                     q.postingStatus,
+                    q.contentChangedAt,
                     q.insight.idealCandidate,
                     q.insight.mustHaveSignals,
                     q.insight.preparationFocus,
