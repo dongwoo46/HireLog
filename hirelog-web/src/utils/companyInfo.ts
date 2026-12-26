@@ -1,3 +1,7 @@
+import type { CompanyMetricType, CompanyMetricView } from "../types/jobSummary";
+import type { CompanySourceStatus } from "../types/company";
+
+const JO = 1_000_000_000_000;
 const EOK = 100_000_000;
 const MAN = 10_000;
 
@@ -5,10 +9,12 @@ const MAN = 10_000;
 export function formatWon(value: number): string {
   const sign = value < 0 ? "-" : "";
   const amount = Math.abs(value);
-  const eok = Math.floor(amount / EOK);
+  const jo = Math.floor(amount / JO);
+  const eok = Math.floor((amount % JO) / EOK);
   const man = Math.floor((amount % EOK) / MAN);
-  if (!eok && !man) return `${value.toLocaleString()}원`;
+  if (!jo && !eok && !man) return `${value.toLocaleString()}원`;
   const parts = [
+    jo && `${jo.toLocaleString()}조`,
     eok && `${eok.toLocaleString()}억`,
     man && `${man.toLocaleString()}만`,
   ].filter(Boolean);
@@ -22,4 +28,58 @@ export function companyHomepageUrl(homepage?: string | null): string | null {
   if (!homepage || /\s/.test(homepage)) return null;
   if (/^https?:\/\//i.test(homepage)) return homepage;
   return HAS_SCHEME.test(homepage) ? null : `https://${homepage}`;
+}
+
+export const METRIC_LABELS: Record<CompanyMetricType, string> = {
+  SALES: "매출액",
+  AVERAGE_SALARY: "평균 연봉",
+  ESTIMATED_SALARY: "추정 연봉",
+  EMPLOYEES: "사원 수",
+  HIRED: "최근 1년 입사",
+  LEFT: "최근 1년 퇴사",
+};
+
+const WON_METRICS: CompanyMetricType[] = [
+  "SALES",
+  "AVERAGE_SALARY",
+  "ESTIMATED_SALARY",
+];
+
+const SOURCE_LABELS: Record<string, string> = {
+  NPS: "국민연금",
+  KODATA: "한국평가데이터",
+};
+
+export const metricValue = ({ type, value }: CompanyMetricView) =>
+  WON_METRICS.includes(type) ? formatWon(value) : `${value.toLocaleString()}명`;
+
+export const metricOrigin = ({ source, baseDate }: CompanyMetricView) =>
+  [source && (SOURCE_LABELS[source] ?? source), baseDate && `${baseDate} 기준`]
+    .filter(Boolean)
+    .join(" · ");
+
+/** 예: 2026-01 → 2026년 1월 */
+export function formatMonth(month: string): string {
+  const [year, number] = month.split("-");
+  return `${year}년 ${Number(number)}월`;
+}
+
+const NO_MATCH_MESSAGES: Record<string, string> = {
+  NAME_NOT_FOUND:
+    "국민연금 자료에 이름이 같은 사업장이 없어요. 가입자가 3명보다 적은 법인은 자료에 나오지 않아요.",
+  NO_EVIDENCE:
+    "이름이 같은 사업장은 있지만 주소나 사원 수가 달라 같은 회사인지 확인하지 못했어요.",
+  SEVERAL_MATCHED:
+    "조건이 맞는 사업장이 여러 곳이라 어느 회사인지 확인하지 못했어요.",
+  TOO_MANY_WORKPLACES:
+    "이름이 비슷한 사업장이 너무 많아 어느 회사인지 확인하지 못했어요.",
+};
+
+/** 국민연금 칸이 비어 있는 이유 */
+export function pensionEmptyMessage(
+  status: CompanySourceStatus,
+  reason?: string | null,
+): string {
+  if (status !== "NO_MATCH") return "아직 국민연금 자료를 읽지 않았어요.";
+  return NO_MATCH_MESSAGES[reason ?? ""] ?? "같은 회사인지 확인하지 못했어요.";
 }

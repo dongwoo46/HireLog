@@ -19,6 +19,8 @@ import BoardListPage from "../pages/BoardListPage";
 import BoardDetailPage from "../pages/BoardDetailPage";
 import AdminPage from "../pages/AdminPage";
 import BoardPage from "../pages/BoardPage";
+import CompanyListPage from "../pages/CompanyListPage";
+import CompanyDetailPage from "../pages/CompanyDetailPage";
 import { ProtectedRoute } from "../components/common/ProtectedRoute";
 import { AdminRoute } from "../components/common/AdminRoute";
 import { RouteErrorPage } from "../components/common/RouteErrorPage";
@@ -81,6 +83,14 @@ export const router = createBrowserRouter([
           {
             path: "jd/request",
             element: <JobSummaryRequestPage />,
+          },
+          {
+            path: "companies",
+            element: <CompanyListPage />,
+          },
+          {
+            path: "companies/:id",
+            element: <CompanyDetailPage />,
           },
           {
             path: "requests",
