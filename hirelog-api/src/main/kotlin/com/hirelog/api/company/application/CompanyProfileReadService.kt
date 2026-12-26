@@ -20,6 +20,7 @@ class CompanyProfileReadService(
     private val wantedReader: WantedCompanyReader,
     private val pensionReader: CompanyPensionReader,
     private val corporationReader: CompanyCorporationReader,
+    private val disclosureReader: CompanyDisclosureReader,
     private val summaryReader: CompanySummaryReader,
 ) {
     companion object {
@@ -42,14 +43,17 @@ class CompanyProfileReadService(
     fun findDetail(id: Long): CompanyProfileDetailView? {
         val company = query.findById(id) ?: return null
         val pension = sourceViewOf(company, CompanyDataSource.NPS, pensionReader.pension(company))
+        val corporation =
+            sourceViewOf(company, CompanyDataSource.FSC, corporationReader.read(company)).orBasisNotMatched(pension)
         return CompanyProfileDetailView(
             id = company.id,
             name = company.name,
             wanted = wantedReader.read(company),
             pension = pension,
-            corporation =
-                sourceViewOf(company, CompanyDataSource.FSC, corporationReader.read(company))
-                    .orBasisNotMatched(pension),
+            corporation = corporation,
+            disclosure =
+                sourceViewOf(company, CompanyDataSource.DART, disclosureReader.read(company))
+                    .orBasisNotMatched(corporation),
             estimate = pensionReader.estimate(company),
         )
     }

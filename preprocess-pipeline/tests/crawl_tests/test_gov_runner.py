@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from dataclasses import replace
 from unittest import mock
 
 import psycopg
@@ -198,6 +199,33 @@ class RunGovSourceTest(unittest.TestCase):
 
         self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
 
+    def test_자료가_없는_회사가_많아도_구조_변경을_알린다(self):
+        self.source = replace(self.source, absent_reasons=frozenset({"NO_REPORT"}))
+        self.targets.return_value = [target(str(n)) for n in range(7)]
+        self.fail_target.return_value = 4
+        self.lookup.side_effect = [Lookup(reason="NO_REPORT")] * 4 + [
+            GovSchemaChangedError("missing: sm")
+        ] * 3
+
+        with self.assertLogs("crawl.gov_runner", level="WARNING"):
+            status, _, found = self.run_source()
+
+        self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"]))
+
+    def test_자료가_없는_회사_사이에서_한_곳만_항목이_빠지면_그_회사의_문제로_본다(
+        self,
+    ):
+        self.source = replace(self.source, absent_reasons=frozenset({"NO_REPORT"}))
+        self.targets.return_value = [target(str(n)) for n in range(5)]
+        self.lookup.side_effect = [Lookup(reason="NO_REPORT")] * 4 + [
+            GovSchemaChangedError("missing: sm")
+        ]
+
+        with self.assertLogs("crawl.gov_runner", level="WARNING"):
+            status, _, found = self.run_source()
+
+        self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
+
     def test_다른_실패가_더_많으면_구조_변경이_아니라_조회_실패로_알린다(self):
         changed = GovSchemaChangedError("missing: adptDt")
         for other in (GovApiError("HTTP 500"), ValueError("x"), psycopg.DataError("x")):
@@ -261,12 +289,36 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(found, ["NPS_MATCH_LOW"])
         self.assertEqual(healthy, ["NPS_FAILED", "RUN_INTERRUPTED"])
 
+    def test_자료가_없는_것이_정상인_출처는_확인_실패로_세지_않는다(self):
+        dart = GOV_SOURCES[2]
+
+        judgement = judge_gov(dart, GovResult(no_match={"NO_REPORT": 20}))
+        self.assertEqual(judgement.found, [])
+        self.assertEqual(judgement.healthy, ["DART_FAILED", "RUN_INTERRUPTED"])
+
+        # 번호가 없는 회사는 부르지 않으므로 조회가 된다는 근거가 아님
+        judgement = judge_gov(dart, GovResult(no_match={"NO_DART_NUMBER": 20}))
+        self.assertEqual((judgement.found, judgement.healthy), ([], []))
+
+        # 보고서 있는 회사가 계속 실패하는 동안에는 조회 실패만 풀지 않음
+        judgement = judge_gov(
+            dart, GovResult(no_match={"NO_REPORT": 20}, failed_again=1)
+        )
+        self.assertEqual(
+            (judgement.found, judgement.healthy), ([], ["RUN_INTERRUPTED"])
+        )
+
+        judgement = judge_gov(
+            dart, GovResult(no_match={"NO_REPORT": 5, "NO_EVIDENCE": 10})
+        )
+        self.assertEqual([item.type for item in judgement.found], ["DART_MATCH_LOW"])
+
 
 class SourcesTest(unittest.TestCase):
     def test_출처마다_실행_기록과_장애_이름이_다르고_앞에서_모은_값을_쓴다(self):
         self.assertEqual(
             [(item.code, item.basis) for item in GOV_SOURCES],
-            [("NPS", "WANTED"), ("FSC", "NPS")],
+            [("NPS", "WANTED"), ("FSC", "NPS"), ("DART", "FSC")],
         )
         self.assertEqual(len({item.job_name for item in GOV_SOURCES}), len(GOV_SOURCES))
         judgement = judge_gov(GOV_SOURCES[1], GovResult(stopped="code 22"))

@@ -35,6 +35,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         WantedCompanyReader::class,
         CompanyPensionReader::class,
         CompanyCorporationReader::class,
+        CompanyDisclosureReader::class,
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
     )
@@ -329,6 +330,54 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
                 CompanyMetricView(CompanyMetricType.OPERATING_PROFIT, 4, "FSC", LocalDate.of(2024, 12, 31)),
             ),
         )
+    }
+
+    private fun disclosure(salary: String) =
+        """
+        {"company": {"corp_name": "(주)예시", "corp_cls": "K", "stock_code": "170790"},
+         "reports": {"2024": {
+           "finances": [{"fs_div": "OFS", "sj_div": "IS", "account_nm": "매출액", "currency": "KRW",
+                         "thstrm_dt": "2024.01.01 ~ 2024.12.31", "thstrm_amount": "7,000"}],
+           "employees": [{"fo_bbm": "전사", "sexdstn": "남", "sm": "10", "jan_salary_am": "$salary", "stlm_dt": "2024-12-31"}]}}}
+        """.trimIndent()
+
+    @Test
+    @DisplayName("전자공시는 따로 보여주고 요약의 매출과 연봉에서 먼저 고른다")
+    fun prefersDisclosureInSummary() {
+        val id = insertCompany("1", "가", wantedSample())
+        insertSource(id, "FSC", corporation(finance(2024, "110", "3", "4")))
+        insertSource(id, "DART", disclosure("70,000,000"))
+        val noSalary = insertCompany("2", "나", wantedSample())
+        insertSource(noSalary, "DART", disclosure("-"))
+
+        val found = service.findDetail(id)!!.disclosure
+        assertThat(found.status).isEqualTo(CompanySourceStatus.FETCHED)
+        assertThat(
+            found.data!!
+                .staff
+                .single()
+                .employees,
+        ).isEqualTo(10)
+        val summaries = service.findPage(null, 0, 20).items.map { it.summary }
+        assertThat(summaries[0]).contains(
+            CompanyMetricView(CompanyMetricType.SALES, 7000, "DART", LocalDate.of(2024, 12, 31)),
+            CompanyMetricView(CompanyMetricType.OPERATING_PROFIT, 4, "FSC", LocalDate.of(2024, 12, 31)),
+            CompanyMetricView(CompanyMetricType.AVERAGE_SALARY, 70_000_000, "DART", LocalDate.of(2024, 12, 31)),
+        )
+        assertThat(summaries[1].single { it.type == CompanyMetricType.AVERAGE_SALARY }.source).isEqualTo("NPS")
+    }
+
+    @Test
+    @DisplayName("사업보고서가 없는 회사와 앞 출처에서 확인하지 못한 회사를 나눠 알려준다")
+    fun showsWhyDisclosureIsEmpty() {
+        val absent = insertCompany("1", "가")
+        insertSource(absent, "FSC", corporation())
+        insertSource(absent, "DART", null, status = "NO_MATCH", reason = "NO_REPORT")
+        val unmatched = insertCompany("2", "나")
+        insertSource(unmatched, "NPS", null, status = "NO_MATCH", reason = "NO_EVIDENCE")
+
+        assertThat(service.findDetail(absent)!!.disclosure.reason).isEqualTo(CompanyNoMatchReason.NO_REPORT)
+        assertThat(service.findDetail(unmatched)!!.disclosure.reason).isEqualTo(CompanyNoMatchReason.BASIS_NOT_MATCHED)
     }
 
     @Test
