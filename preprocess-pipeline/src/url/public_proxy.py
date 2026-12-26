@@ -25,6 +25,9 @@ MAX_CONNECTION_BYTES = 50 * 1024 * 1024
 # IPv4 를 끝 32비트에 담는 IPv6 대역. 표준 라이브러리는 공개 주소로 봄
 _IPV4_IN_IPV6 = tuple(ipaddress.ip_network(net) for net in ("::/96", "::ffff:0:0:0/96", "64:ff9b::/96"))
 
+# 사업자 망 안에서만 쓰는 대역(SRv6 SID, RFC 9602). 표준 라이브러리는 공개 주소로 봄
+_SRV6_SIDS = ipaddress.ip_network("5f00::/16")
+
 _lock = threading.Lock()
 _server: "_ProxyServer | None" = None
 
@@ -61,6 +64,8 @@ def is_public(address: str) -> bool:
     ip = getattr(ip, "ipv4_mapped", None) or ip
     if any(ip in network for network in _IPV4_IN_IPV6):
         ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    if ip in _SRV6_SIDS:
+        return False
     return ip.is_global and not ip.is_multicast and not getattr(ip, "is_site_local", False)
 
 
@@ -103,9 +108,22 @@ def requests_proxies() -> dict[str, str]:
     return {"http": url, "https": url}
 
 
-def chromium_proxy() -> dict[str, str]:
-    # Chromium 은 기본으로 localhost 를 프록시 없이 직접 연결
-    return {"server": proxy_url(), "bypass": "<-loopback>"}
+def launch_public_chromium(playwright, headless: bool):
+    """중계기로만 나가는 브라우저"""
+    return playwright.chromium.launch(
+        headless=headless,
+        # Chromium 은 기본으로 localhost 를 프록시 없이 직접 연결
+        proxy={"server": proxy_url(), "bypass": "<-loopback>"},
+        # WebRTC 의 UDP 는 프록시를 거치지 않음
+        args=["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+    )
+
+
+def require_http(url: str) -> None:
+    """file: 같은 주소는 중계기를 거치지 않고 서버 안의 파일을 읽음"""
+    scheme = urlsplit(url).scheme
+    if scheme not in ("http", "https"):
+        raise ValueError(f"http, https 주소만 읽을 수 있음: {scheme or '방식 없음'}")
 
 
 class _ProxyHandler(BaseHTTPRequestHandler):

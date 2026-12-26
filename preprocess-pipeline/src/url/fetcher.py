@@ -2,6 +2,7 @@ import os
 import requests
 import logging
 from typing import Optional
+from urllib.parse import urljoin
 
 from url.public_proxy import requests_proxies
 
@@ -18,19 +19,42 @@ class BodyTooLargeError(requests.RequestException):
     """응답 본문이 MAX_BODY_BYTES 를 넘음"""
 
 
+class _ManualRedirectSession(requests.Session):
+    """requests 는 allow_redirects=False 여도 다음 주소를 구하며 3xx 본문을 상한 없이 풀어 읽음"""
+
+    def get_redirect_target(self, resp: requests.Response) -> None:
+        return None
+
+
 def download_public(url: str, headers: dict[str, str], timeout: float) -> tuple[requests.Response, bytes]:
     """공개 주소만, 크기 상한까지만 읽음. 전체 시간은 중계기(public_proxy)가 끊음"""
-    with requests.Session() as session:
-        session.max_redirects = MAX_REDIRECTS
-        with session.get(url, headers=headers, timeout=timeout, proxies=requests_proxies(), stream=True) as response:
-            response.raise_for_status()
-            body = bytearray()
-            # 압축을 푼 크기로 셈
-            for chunk in response.iter_content(CHUNK_BYTES):
-                body += chunk
-                if len(body) > MAX_BODY_BYTES:
-                    raise BodyTooLargeError(f"응답이 너무 큼: {MAX_BODY_BYTES}바이트 초과")
-            return response, bytes(body)
+    with _ManualRedirectSession() as session:
+        for _ in range(MAX_REDIRECTS + 1):
+            with session.get(url, headers=headers, timeout=timeout, proxies=requests_proxies(), stream=True) as response:
+                if not response.is_redirect:
+                    response.raise_for_status()
+                    return response, _read_limited(response)
+                url = urljoin(response.url, _location_of(response))
+    raise requests.TooManyRedirects(f"{MAX_REDIRECTS}번 넘게 다른 주소로 넘김")
+
+
+def _location_of(response: requests.Response) -> str:
+    # http.client 는 헤더를 latin-1 로 읽음. 한글이 든 주소는 UTF-8 로 되돌려야 맞음
+    return response.headers["location"].encode("latin-1").decode("utf-8", errors="replace")
+
+
+def _read_limited(response: requests.Response) -> bytes:
+    body = bytearray()
+    # 압축을 푼 크기로 셈
+    for chunk in response.iter_content(CHUNK_BYTES):
+        body += chunk
+        require_body_size(len(body))
+    return bytes(body)
+
+
+def require_body_size(size: int) -> None:
+    if size > MAX_BODY_BYTES:
+        raise BodyTooLargeError(f"응답이 너무 큼: {MAX_BODY_BYTES}바이트 초과")
 
 
 def _decode(body: bytes, encoding: str) -> str:

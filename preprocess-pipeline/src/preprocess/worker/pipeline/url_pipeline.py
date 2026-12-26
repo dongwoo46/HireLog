@@ -10,7 +10,7 @@ from preprocess.metadata_preprocess.metadata_preprocessor import MetadataPreproc
 from preprocess.post_validation.section_post_validator import validate_raw_sections
 from preprocess.worker.pipeline.canonical_section_pipeline import CanonicalSectionPipeline
 from preprocess.worker.pipeline.jobkorea_url_support import JobKoreaUrlSupport
-from url.fetcher import UrlFetcher
+from url.fetcher import BodyTooLargeError, UrlFetcher
 from url.fetchers import PlaywrightFetcher, SaraminPlaywrightFetcher
 from url.parsers import JobKoreaUrlParser, SaraminUrlParser, UrlParser
 from url.preprocessor import get_platform_module, preprocess_url_text
@@ -66,10 +66,14 @@ class UrlPipeline:
                 logger.debug("JS rendering required, switching to Playwright", extra={"url": fetch_url})
                 html_content = self.dynamic_fetcher.fetch(fetch_url)
 
-        except Exception as e:
+        except BodyTooLargeError:
+            # 브라우저로 다시 열면 같은 본문을 메모리에 통째로 올림
+            raise
+        except Exception:
             logger.warning(
                 "Static fetch failed, retrying with Playwright",
-                extra={"url": fetch_url, "error": str(e)},
+                extra={"url": fetch_url},
+                exc_info=True,
             )
             if effective_platform == JobPlatform.SARAMIN:
                 html_content = self.saramin_dynamic_fetcher.fetch(input.url)

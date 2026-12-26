@@ -1,6 +1,9 @@
+import gzip
+import socket
 import sys
 import threading
 import time
+import tracemalloc
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
@@ -8,8 +11,9 @@ from unittest import mock
 import requests
 
 from embedding import admin_router
-from url import fetcher, public_proxy
+from url import fetcher, playwright_fetcher, public_proxy
 from url.fetcher import UrlFetcher
+from url.fetchers import SaraminPlaywrightFetcher
 from url.playwright_fetcher import PlaywrightFetcher
 
 # 시험 환경에 없는 큰 OCR 라이브러리. 내려받기 시험에는 쓰지 않음
@@ -18,13 +22,31 @@ with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in OCR_LIBRAR
     from ocr import pipeline as ocr_pipeline
 
 PAGE = "<html><body>자격요건 내부 문서</body></html>".encode()
+UNPACKED_BYTES = 64 * 1024 * 1024
+# 시험 서버가 같은 프로세스라 측정 중에 만들면 메모리에 함께 잡힘
+PACKED_BODY = gzip.compress(bytes(UNPACKED_BYTES))
+WEBRTC_PAGE = """<script>
+const pc = new RTCPeerConnection({iceServers: [{urls: "stun:%s:%d"}]});
+pc.createDataChannel("x");
+pc.createOffer().then(offer => pc.setLocalDescription(offer));
+</script>"""
+
+
+HANG_PAGE = b"<script>setTimeout(function () { for (;;) {} }, 500)</script>"
 
 
 class InternalServer(BaseHTTPRequestHandler):
     paths: list[str] = []
+    webrtc_page = ""
 
     def do_GET(self):
         self.paths.append(self.path)
+        if self.path == "/big-redirect":
+            self.redirect("/page", PACKED_BODY)
+            return
+        if self.path == "/loop":
+            self.redirect("/loop")
+            return
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/secret")
@@ -36,10 +58,22 @@ class InternalServer(BaseHTTPRequestHandler):
         if self.path == "/slow":
             time.sleep(0.8)
         body = PAGE
+        if self.path == "/webrtc":
+            body = self.webrtc_page.encode()
+        if self.path == "/hang":
+            body = HANG_PAGE
         if self.path == "/embeds":
             body = f'<img src="http://127.0.0.1:{self.server.server_port}/secret">'.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def redirect(self, location, body=b""):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Encoding", "gzip" if body else "identity")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -65,7 +99,7 @@ class PublicAddressTest(unittest.TestCase):
         for address in ("127.0.0.1", "10.0.1.6", "172.18.0.2", "192.168.0.1", "169.254.169.254",
                         "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1",
                         "::127.0.0.1", "::ffff:0:127.0.0.1", "64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe",
-                        "2002:7f00:1::", "fec0::1"):
+                        "2002:7f00:1::", "fec0::1", "5f00::1"):
             with self.subTest(address):
                 self.assertFalse(public_proxy.is_public(address))
 
@@ -138,6 +172,47 @@ class FetchThroughProxyTest(unittest.TestCase):
             found = ocr_pipeline._download_remote_image_to_temp(f"http://public.test:{self.port}/page")
         self.assertIn("너무 큼", found["error"])
 
+    def test_다른_주소로_넘기는_응답의_본문은_풀지_않는다(self):
+        self.allow_public_name()
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        html = UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/big-redirect")
+        peak = tracemalloc.get_traced_memory()[1]
+        self.assertIn("자격요건", html)
+        self.assertLess(peak, UNPACKED_BYTES // 4)
+
+    def test_끝없이_넘기는_주소는_횟수에서_끊는다(self):
+        self.allow_public_name()
+        with self.assertRaises(requests.TooManyRedirects):
+            UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/loop")
+        self.assertEqual(fetcher.MAX_REDIRECTS + 1, len(InternalServer.paths))
+
+    def test_브라우저가_읽은_본문도_크기를_제한한다(self):
+        self.allow_public_name()
+        with mock.patch.object(fetcher, "MAX_BODY_BYTES", 10):
+            with self.assertRaises(fetcher.BodyTooLargeError):
+                PlaywrightFetcher(timeout=10000).fetch(f"http://public.test:{self.port}/page")
+
+    def test_브라우저는_http_가_아닌_주소를_열지_않는다(self):
+        for browser in (PlaywrightFetcher(timeout=5000), SaraminPlaywrightFetcher(timeout=5000)):
+            for url in ("file:///etc/hostname", "view-source:file:///etc/hostname", "data:text/html,x"):
+                with self.subTest(f"{type(browser).__name__} {url}"), self.assertRaises(ValueError):
+                    browser.fetch(url)
+
+    def test_브라우저의_WebRTC_는_중계기를_건너뛰지_못한다(self):
+        self.allow_public_name()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
+            route.connect(("8.8.8.8", 53))
+            own_address = route.getsockname()[0]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as stun:
+            stun.bind(("0.0.0.0", 0))
+            stun.settimeout(0.5)
+            page = WEBRTC_PAGE % (own_address, stun.getsockname()[1])
+            with mock.patch.object(InternalServer, "webrtc_page", page):
+                PlaywrightFetcher(timeout=10000).fetch(f"http://public.test:{self.port}/webrtc")
+            with self.assertRaises(TimeoutError):
+                stun.recvfrom(1024)
+
     def test_조금씩_끝없이_보내는_응답은_전체_시간에서_끊고_실패로_끝낸다(self):
         self.allow_public_name()
         started = time.monotonic()
@@ -156,6 +231,14 @@ class FetchThroughProxyTest(unittest.TestCase):
         self.allow_public_name()
         with mock.patch.object(public_proxy, "CONNECT_TIMEOUT_SECONDS", 0.3):
             self.assertIn("자격요건", UrlFetcher(timeout=5).fetch(f"http://public.test:{self.port}/slow"))
+
+    def test_페이지_스크립트가_끝나지_않으면_전체_시간에서_끊고_실패로_끝낸다(self):
+        self.allow_public_name()
+        started = time.monotonic()
+        with mock.patch.object(playwright_fetcher, "FETCH_DEADLINE_SECONDS", 6, create=True):
+            with self.assertRaises(Exception):
+                PlaywrightFetcher(timeout=10000).fetch(f"http://public.test:{self.port}/hang")
+        self.assertLess(time.monotonic() - started, 40)
 
     def test_브라우저_수집도_내부_주소에_닿지_않는다(self):
         with self.assertRaises(Exception):

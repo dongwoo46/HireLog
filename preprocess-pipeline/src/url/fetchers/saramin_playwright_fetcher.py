@@ -9,7 +9,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from url.fetcher import UrlFetcher
 from url.playwright_fetcher import PlaywrightFetcher
-from url.public_proxy import chromium_proxy
+from url.public_proxy import launch_public_chromium, require_http
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
         self.static_fetcher = UrlFetcher(timeout=max(10, min(20, int(timeout / 1000))))
 
     def fetch(self, url: str) -> str:
+        require_http(url)
         target_url = self._to_view_detail_url(url)
         logger.debug("Saramin fetch target normalized", extra={"input_url": url, "target_url": target_url})
 
@@ -45,7 +46,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
 
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=self.headless, proxy=chromium_proxy())
+                browser = launch_public_chromium(p, self.headless)
+                deadline = self._start_deadline(browser)
                 try:
                     context = browser.new_context(
                         user_agent=(
@@ -110,13 +112,14 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                     self._click_expand_buttons(page)
                     time.sleep(0.4)
 
-                    html = page.content()
+                    html = self._read_html(page)
                     logger.info(
                         "Saramin Playwright fallback page fetch succeeded",
                         extra={"url": target_url, "html_length": len(html)},
                     )
                     return html
                 finally:
+                    deadline.cancel()
                     browser.close()
         except Exception:
             logger.exception("Saramin Playwright fetch failed", extra={"url": target_url})
@@ -244,7 +247,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                         body_exists = False
                     if not body_exists:
                         continue
-                    html = frame.content()
+                    html = self._read_html(frame)
                     if html and len(html) > 300:
                         return html
         except Exception:

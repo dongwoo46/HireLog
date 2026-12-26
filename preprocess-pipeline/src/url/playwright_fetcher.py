@@ -1,12 +1,19 @@
 # src/url/playwright_fetcher.py
 
 import logging
+import os
+import signal
+import threading
 import time
 from typing import Optional, List
 
-from url.public_proxy import chromium_proxy
+from url.fetcher import require_body_size
+from url.public_proxy import launch_public_chromium, require_http
 
 logger = logging.getLogger(__name__)
+
+# 브라우저로 한 주소를 읽는 전체 시간. 사람인의 두 주소 재시도(약 200초)보다 길게 잡음
+FETCH_DEADLINE_SECONDS = 240
 
 # Playwright 설치 여부 확인
 _PLAYWRIGHT_AVAILABLE = False
@@ -90,6 +97,7 @@ class PlaywrightFetcher:
             RuntimeError: Playwright 미설치 시
             Exception: 브라우저 오류
         """
+        require_http(url)
         if not _PLAYWRIGHT_AVAILABLE:
             raise RuntimeError(
                 "Playwright is not installed. "
@@ -98,7 +106,8 @@ class PlaywrightFetcher:
 
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=self.headless, proxy=chromium_proxy())
+                browser = launch_public_chromium(p, self.headless)
+                deadline = self._start_deadline(browser)
 
                 try:
                     context = browser.new_context(
@@ -132,7 +141,7 @@ class PlaywrightFetcher:
                     time.sleep(0.5)
 
                     # 렌더링된 HTML 반환
-                    html = page.content()
+                    html = self._read_html(page)
 
                     logger.info(
                         "Playwright fetch succeeded",
@@ -142,11 +151,34 @@ class PlaywrightFetcher:
                     return html
 
                 finally:
+                    deadline.cancel()
                     browser.close()
 
         except Exception:
             logger.exception("Playwright fetch failed", extra={"url": url})
             raise
+
+    @staticmethod
+    def _start_deadline(browser) -> threading.Timer:
+        """
+        시간이 지나면 브라우저를 끝냄. 기다리던 호출은 «브라우저 닫힘» 오류로 풀림
+
+        페이지 스크립트가 끝나지 않으면 evaluate·content 에는 제한시간이 없고,
+        동기 API 라 다른 스레드에서 browser.close() 를 부를 수 없음
+        """
+        processes = browser.new_browser_cdp_session().send("SystemInfo.getProcessInfo")
+        pid = next(p["id"] for p in processes["processInfo"] if p["type"] == "browser")
+        # Playwright 는 브라우저를 새 프로세스 그룹으로 띄움. 그룹째 끝내야 화면 프로세스가 남지 않음
+        timer = threading.Timer(FETCH_DEADLINE_SECONDS, os.killpg, (pid, signal.SIGKILL))
+        timer.daemon = True
+        timer.start()
+        return timer
+
+    @staticmethod
+    def _read_html(frame) -> str:
+        """크기를 먼저 재서 큰 본문은 파이썬으로 옮기지 않음"""
+        require_body_size(frame.evaluate("() => document.documentElement.outerHTML.length"))
+        return frame.content()
 
     def _wait_for_load(self, page, state: str, timeout_ms: int) -> None:
         """추가 로딩 대기. 끝나지 않아도 지금까지 열린 화면으로 진행"""
