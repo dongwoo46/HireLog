@@ -263,6 +263,14 @@ class MainExitCodeTest(unittest.TestCase):
         with _env():
             self.assertEqual(main.run(read_lists=False), main.EXIT_BLOCKED)
 
+    def test_회사를_읽다_오류가_나도_공고_수집은_성공으로_남긴다(self):
+        self.companies.side_effect = RuntimeError("postgresql://u:s3cret@db")
+        with _env(), self.assertLogs("crawl.main", level="ERROR") as logs:
+            self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
+
+        self.assertEqual(self._recorded(), (RunStatus.SUCCEEDED, ["COMPANY_FAILED"]))
+        self.assertNotIn("s3cret", "".join(logs.output) + str(self.finish.call_args))
+
     def _recorded(self):
         self.finish.assert_called_once()
         _, run_id, status, _, judgement = self.finish.call_args.args

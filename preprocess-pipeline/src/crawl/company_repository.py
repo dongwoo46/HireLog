@@ -56,6 +56,7 @@ ON CONFLICT (company_profile_id, source) DO UPDATE
        gone_count = company_source_data.gone_count + EXCLUDED.gone_count,
        last_error = EXCLUDED.last_error, updated_at = timezone('Asia/Seoul', now())
  WHERE company_source_data.status = 'PENDING'
+RETURNING attempt_count
 """
 _GIVE_UP_SQL = """
 UPDATE company_source_data data
@@ -90,13 +91,15 @@ def save_company(dsn: str, target: CompanyTarget, payload: Dict[str, Any]) -> No
 
 def record_company_failure(
     dsn: str, target: CompanyTarget, message: str, gone: bool
-) -> None:
+) -> int:
+    """이어서 실패한 횟수를 돌려준다. 이미 모은 회사면 기록하지 않고 0."""
     with connect(dsn) as connection:
         profile_id = _upsert_profile(connection, target)
-        connection.execute(
+        row = connection.execute(
             _FAILURE_SQL,
             (profile_id, SOURCE_WANTED, int(gone), message[:_MAX_ERROR_LENGTH]),
-        )
+        ).fetchone()
+        return row[0] if row else 0
 
 
 def give_up_gone_companies(dsn: str, external_ids: List[str]) -> None:

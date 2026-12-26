@@ -15,7 +15,7 @@ COMPANY_ID = 28603
 
 def _info(**overrides):
     info = {key: None for key in INFO_KEYS}
-    info.update(name="예시회사", wantedCompanyId=COMPANY_ID, description="소개")
+    info.update(name="예시회사", wantedCompanyId=COMPANY_ID, description="소개", regNoHash="hash")
     info.update(overrides)
     return info
 
@@ -56,11 +56,30 @@ class WantedCompanyParserTest(unittest.TestCase):
         self.assertEqual(company.missing_keys, ())
 
     def test_수치가_없는_회사는_비워_둔다(self):
-        for summary in ([], [_query("companySummary", "hash", None)]):
-            with self.subTest(summary=summary):
-                html = _page(_query("companyInfo", str(COMPANY_ID), _info()), *summary)
+        cases = (
+            (_info(), [_query("companySummary", "hash", None)]),
+            (_info(regNoHash=None), []),
+        )
+        for info, summary in cases:
+            with self.subTest(info=info):
+                html = _page(_query("companyInfo", str(COMPANY_ID), info), *summary)
                 self.assertIsNone(
                     parse_wanted_company(html, COMPANY_ID).payload["summary"]
+                )
+
+    def test_수치가_있어야_할_회사에서_수치를_못_찾으면_저장하지_않고_실패한다(self):
+        without_hash = _info()
+        del without_hash["regNoHash"]
+        cases = (
+            (_info(), []),
+            (_info(), [_query("companySummary", "other", _summary())]),
+            (_info(), [_query("renamed", "hash", _summary())]),
+            (without_hash, [_query("companySummary", "hash", _summary())]),
+        )
+        for info, summary in cases:
+            with self.subTest(summary=summary), self.assertRaises(DetailParseError):
+                parse_wanted_company(
+                    _page(_query("companyInfo", str(COMPANY_ID), info), *summary), COMPANY_ID
                 )
 
     def test_다른_회사거나_이름이_없으면_실패한다(self):

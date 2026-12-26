@@ -11,6 +11,8 @@ from crawl.detail_runner import DetailResult
 
 # 이보다 적으면 우연히 전부 빌 수 있음
 MIN_DETAILS_TO_JUDGE_FIELDS = 5
+# 회사 한두 곳이 내려간 것과 주소 변경을 가르는 수
+MIN_GONE_TO_SUSPECT_URL = 3
 # 목록 화면을 열거나 읽다가 실패. 나머지 값은 ListEnd
 LOAD_FAILED = "LOAD_FAILED"
 
@@ -246,11 +248,23 @@ def _company_checks(report: RunReport) -> List[_Check]:
     return [
         _Check(
             judged=companies.saved > 0,
-            broken=companies.failed > 0,
+            broken=companies.failed > 0 or companies.error_type is not None,
             incident=Incident(
                 "COMPANY_FAILED",
-                f"회사 정보를 읽거나 저장하지 못한 회사가 {companies.failed}곳 있어요.",
-                {"failures": companies.failures},
+                f"회사 정보 수집이 오류로 멈췄어요: {companies.error_type}"
+                if companies.error_type
+                else f"회사 정보를 읽거나 저장하지 못한 회사가 {companies.failed}곳 있어요.",
+                {"failures": companies.failures, "error_type": companies.error_type},
+            ),
+        ),
+        _Check(
+            judged=companies.saved > 0,
+            broken=companies.saved == 0 and companies.gone >= MIN_GONE_TO_SUSPECT_URL,
+            incident=Incident(
+                "COMPANY_GONE",
+                f"회사 페이지 {companies.gone}곳이 모두 없다고 나와요."
+                " 원티드 주소가 바뀌었을 수 있어요.",
+                {"gone": companies.gone},
             ),
         ),
         _Check(

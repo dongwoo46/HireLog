@@ -219,7 +219,7 @@ def _open_page(page, url: str) -> None:
     )
     status = getattr(response, "status", None)
     if status in BLOCK_STATUSES:
-        raise CollectBlockedError(f"detail page blocked: status={status}")
+        raise CollectBlockedError(f"page blocked: status={status} url={url}")
     if status != 200:
         raise DetailUnavailableError(status)
 

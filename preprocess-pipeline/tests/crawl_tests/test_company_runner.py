@@ -22,7 +22,7 @@ class CompanyRunnerTest(unittest.TestCase):
 
     def setUp(self):
         self.save = self._patch("save_company")
-        self.fail_company = self._patch("record_company_failure")
+        self.fail_company = self._patch("record_company_failure", return_value=1)
         self.give_up = self._patch("give_up_gone_companies")
         self.targets = self._patch("fetch_company_targets", return_value=TARGETS)
         self.sleep = self._patch("time").sleep
@@ -89,11 +89,29 @@ class CompanyRunnerTest(unittest.TestCase):
                 self.assertEqual((result.gone, result.failed), (1, 0))
                 self.assertEqual(self.give_up.called, reads_other)
 
-    def test_차단은_그대로_올린다(self):
-        self.collect.side_effect = CollectBlockedError("429")
+    def test_차단되면_읽던_회사를_뒤로_미루고_그대로_올린다(self):
+        def visit(_, on_html, __):
+            on_html(URL, "html")
+            raise CollectBlockedError("403")
+
+        self.collect.side_effect = visit
 
         with self.assertRaises(CollectBlockedError):
             self.run_companies()
+
+        self.fail_company.assert_called_once_with(
+            "dsn", TARGETS[1], "CollectBlockedError: 403", gone=False
+        )
+
+    def test_세_번_넘게_실패한_회사는_따로_센다(self):
+        for attempts, expected in ((3, (1, 0)), (4, (0, 1))):
+            with self.subTest(attempts=attempts):
+                self.targets.return_value = TARGETS[:1]
+                self.fail_company.return_value = attempts
+                self.parse.side_effect = DetailParseError("broken")
+                with self.assertLogs("crawl.company_runner", level="WARNING"):
+                    result = self.run_companies()
+                self.assertEqual((result.failed, result.failed_again), expected)
 
     def test_DB_연결이_끊기면_회사_실패로_삼키지_않는다(self):
         self.save.side_effect = psycopg.OperationalError("down")

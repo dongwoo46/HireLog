@@ -66,12 +66,14 @@ class IncidentNotifyService(
         val details = run.metrics["details"] as? Map<*, *>
         val saved = details?.get("saved") ?: 0
         val failed = (details?.get("failed") as? Number)?.toInt() ?: 0
+        val companies = ((run.metrics["companies"] as? Map<*, *>)?.get("saved") as? Number)?.toInt() ?: 0
+        val companyNote = if (companies > 0) ", 회사 ${companies}곳" else ""
         val failedNote = if (failed > 0) " (읽기 실패 ${failed}건)" else ""
         return Notification.create(
             memberId = memberId,
             type = NotificationType.CRAWL_SUCCEEDED,
             title = "원티드 수집에 성공했어요",
-            message = "새 공고 ${saved}건 저장$failedNote",
+            message = "새 공고 ${saved}건$companyNote 저장$failedNote",
             referenceType = NotificationReferenceType.PIPELINE_RUN,
             referenceId = run.id
         )

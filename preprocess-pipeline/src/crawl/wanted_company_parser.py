@@ -29,11 +29,11 @@ class WantedCompany(NamedTuple):
 
 def parse_wanted_company(html: str, company_id: int) -> WantedCompany:
     rows = read_rows(BeautifulSoup(html, "html.parser"))
-    info = _query_data(rows, "companyInfo")
+    info = _data_of(_find_query(rows, "companyInfo", str(company_id)), rows)
     if not info or info.get("wantedCompanyId") != company_id or not info.get("name"):
         raise DetailParseError(f"company data not found: {company_id}")
 
-    summary = _query_data(rows, "companySummary")
+    summary = _summary_of(info, rows, company_id)
     missing = [key for key in INFO_KEYS if key not in info]
     if summary is not None:
         missing += [key for key in SUMMARY_KEYS if key not in summary]
@@ -42,14 +42,31 @@ def parse_wanted_company(html: str, company_id: int) -> WantedCompany:
     )
 
 
-def _query_data(rows: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
+def _summary_of(
+    info: Dict[str, Any], rows: Dict[str, Any], company_id: int
+) -> Optional[Dict[str, Any]]:
+    """수치가 원래 없는 회사만 None. 못 찾은 것을 «없음» 으로 저장하면 다시 읽지 않아 영영 비게 된다."""
+    if "regNoHash" not in info:
+        raise DetailParseError(f"company summary key not found: {company_id}")
+    if not info["regNoHash"]:
+        return None
+    query = _find_query(rows, "companySummary", info["regNoHash"])
+    if query is None:
+        raise DetailParseError(f"company summary not found: {company_id}")
+    return _data_of(query, rows)
+
+
+def _data_of(query: Optional[Dict[str, Any]], rows: Dict[str, Any]) -> Any:
+    return None if query is None else resolve((query.get("state") or {}).get("data"), rows)
+
+
+def _find_query(rows: Dict[str, Any], name: str, key: str) -> Optional[Dict[str, Any]]:
     stack = list(rows.values())
     while stack:
         node = stack.pop()
         if isinstance(node, dict):
-            key = node.get("queryKey")
-            if isinstance(key, list) and key[:1] == [name]:
-                return resolve((node.get("state") or {}).get("data"), rows)
+            if node.get("queryKey") == [name, key]:
+                return node
             stack.extend(node.values())
         elif isinstance(node, list):
             stack.extend(node)

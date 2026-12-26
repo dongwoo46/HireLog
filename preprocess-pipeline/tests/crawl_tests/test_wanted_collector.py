@@ -241,7 +241,9 @@ class VisitDetailsTest(unittest.TestCase):
 
     def test_차단되면_남은_공고를_열지_않는다(self):
         for status in (403, 429):
-            with self.subTest(status=status), self.assertRaises(CollectBlockedError):
+            with self.subTest(status=status), self.assertRaisesRegex(
+                CollectBlockedError, f"status={status} url=a"
+            ):
                 self.visit({"a": status, "b": 200})
 
     def test_기다리는_사이_차단되면_다음_공고를_열지_않는다(self):

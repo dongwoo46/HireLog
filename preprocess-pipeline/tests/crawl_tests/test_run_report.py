@@ -43,6 +43,11 @@ class RunReportTest(unittest.TestCase):
             (CompanyResult(saved=5, missing_keys={"sales": 5}), {"COMPANY_SCHEMA_CHANGED"}),
             (CompanyResult(saved=5, missing_keys={"sales": 4}), set()),
             (CompanyResult(saved=4, missing_keys={"sales": 4}), set()),
+            (CompanyResult(saved=1, failed_again=1), set()),
+            (CompanyResult(error_type="Error"), {"COMPANY_FAILED"}),
+            (CompanyResult(gone=3), {"COMPANY_GONE"}),
+            (CompanyResult(gone=2), set()),
+            (CompanyResult(saved=1, gone=3), set()),
         )
         for companies, expected in cases:
             with self.subTest(companies=companies):
@@ -57,7 +62,10 @@ class RunReportTest(unittest.TestCase):
 
         self.assertEqual(
             set(result.healthy),
-            {"BLOCKED", "RUN_INTERRUPTED", "COMPANY_FAILED", "COMPANY_SCHEMA_CHANGED"},
+            {
+                "BLOCKED", "RUN_INTERRUPTED", "COMPANY_FAILED", "COMPANY_SCHEMA_CHANGED",
+                "COMPANY_GONE",
+            },
         )
 
     def test_본문만_읽은_회차는_목록에서_난_장애를_해결로_보지_않는다(self):

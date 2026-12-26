@@ -233,6 +233,20 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
     report.lists_done = True
 
 
+def _collect_companies(settings: _Settings, report: RunReport) -> None:
+    """회사 읽기가 멈춰도 이미 저장한 공고 회차는 성공. 차단만 회차 전체를 멈춘다."""
+    try:
+        run_companies(settings.dsn, MAX_COMPANIES, report.companies)
+    except CollectBlockedError:
+        raise
+    except Exception as exc:
+        # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록. 관리자에게는 COMPANY_FAILED 로 알림
+        report.companies.error_type = type(exc).__name__
+        logger.error(
+            "[CRAWL_COMPANIES_FAILED]", extra={"error_type": report.companies.error_type}
+        )
+
+
 def _collect(
     settings: _Settings, run: StartedRun, report: RunReport, read_lists: bool
 ) -> int:
@@ -245,7 +259,7 @@ def _collect(
             report.listed_urls if read_lists else None,
             report.details,
         )
-        run_companies(settings.dsn, MAX_COMPANIES, report.companies)
+        _collect_companies(settings, report)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)

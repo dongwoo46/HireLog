@@ -177,6 +177,19 @@ class IncidentDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("회사만 모은 회차는 회사 수를 함께 알린다")
+    fun notifiesCollectedCompanies() {
+        insertMember("admin", "ADMIN")
+        insertRun("SUCCEEDED", 1)
+        jdbc.update("""UPDATE pipeline_run SET metrics = '{"details":{"saved":0},"companies":{"saved":7}}'""")
+
+        assertThat(notifyService.notifyNextSucceededRun()).isTrue()
+
+        assertThat(jdbc.queryForObject("SELECT message FROM notification", String::class.java))
+            .isEqualTo("새 공고 0건, 회사 7곳 저장")
+    }
+
+    @Test
     @DisplayName("수집 실행 기록을 성공과 실패 모두 최신순으로 보여준다")
     fun listsRunsNewestFirst() {
         insertRun("SUCCEEDED", 3)

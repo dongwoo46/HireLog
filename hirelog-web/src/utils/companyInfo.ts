@@ -12,10 +12,11 @@ export function formatWon(value: number): string {
     return `${sign}${parts.join(' ')}원`;
 }
 
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
+
 /** 회사가 직접 적은 주소. http(s) 가 아닌 주소(javascript: 등)는 링크로 만들지 않음 */
 export function companyHomepageUrl(homepage?: string | null): string | null {
-    if (!homepage) return null;
-    const candidate = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(homepage) ? homepage : `https://${homepage}`;
-    if (!URL.canParse(candidate)) return null;
-    return /^https?:$/.test(new URL(candidate).protocol) ? candidate : null;
+    if (!homepage || /\s/.test(homepage)) return null;
+    if (/^https?:\/\//i.test(homepage)) return homepage;
+    return HAS_SCHEME.test(homepage) ? null : `https://${homepage}`;
 }

@@ -15,6 +15,9 @@ const TYPE_LABELS: Record<string, string> = {
     DETAIL_GONE: '상세 페이지 없음',
     SCHEMA_CHANGED: '원티드 구조 변경',
     DETAIL_FIELD_EMPTY: '빈 항목',
+    COMPANY_FAILED: '회사 정보 읽기 실패',
+    COMPANY_GONE: '회사 페이지 없음',
+    COMPANY_SCHEMA_CHANGED: '회사 정보 구조 변경',
     POSTING_STORE_FAILED: '공고 저장 실패',
 };
 

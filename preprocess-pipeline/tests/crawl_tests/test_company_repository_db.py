@@ -73,7 +73,9 @@ class CompanyRepositoryDbTest(unittest.TestCase):
         self.add_posting(2, 20)
         target = CompanyTarget("20", "회사")
 
-        repo.record_company_failure(DSN, target, "timeout", gone=False)
+        self.assertEqual(
+            repo.record_company_failure(DSN, target, "timeout", gone=False), 1
+        )
         self.assertEqual(self.ids(), ["10", "20"])
         for _ in range(2):
             repo.record_company_failure(DSN, target, "timeout", gone=False)
