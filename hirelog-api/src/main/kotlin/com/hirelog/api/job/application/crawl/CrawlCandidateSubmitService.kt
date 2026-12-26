@@ -16,7 +16,6 @@ import com.hirelog.api.job.application.summary.pipeline.RuleBasedJobSummarizer
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.domain.model.CrawlCandidate
 import com.hirelog.api.job.domain.model.JobSnapshot
-import com.hirelog.api.job.domain.type.CrawlCandidateStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -28,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional
  * - 저장 실패는 롤백 뒤 별도 트랜잭션으로 시도 횟수를 기록
  *
  * 중복 정책:
- * - URL, 공고 ID, 내용 해시 가운데 하나가 같은 것만 중복. 유사도 판정은 비슷한 다른 공고를 버려서 쓰지 않음
+ * - URL, 공고 ID, 게시일을 포함한 내용 해시 가운데 하나가 같은 것만 중복. 유사도 판정은 비슷한 다른 공고를 버려서 쓰지 않음
  */
 @Service
 class CrawlCandidateSubmitService(
@@ -91,9 +90,13 @@ class CrawlCandidateSubmitService(
     }
 
     // 같은 회사가 제목만 바꿔 같은 본문을 여러 공고에 씀. 본문만 해시하면 둘째부터 버려짐
+    // 게시일이 다르면 다시 올린 공고라 새로 저장
     private fun hashesOf(command: JobSummaryGenerateCommand): IntakeHashes =
         intakePolicy.generateIntakeHashes(
-            command.canonicalMap + ("title" to listOf(command.brandName, command.positionName))
+            command.canonicalMap + mapOf(
+                "title" to listOf(command.brandName, command.positionName),
+                "openedDate" to listOfNotNull(command.openedDate?.toString())
+            )
         )
 
     private fun findOrRecord(
@@ -132,7 +135,7 @@ class CrawlCandidateSubmitService(
      * - 잠금 조회로 PENDING 인 행에만 적용
      * - 다른 인스턴스가 이미 SUBMITTED 로 바꿨거나 잠그고 있으면 기록하지 않음
      *   (잠금 없이 덮어쓰면 SUBMITTED 가 PENDING 으로 되돌아가 다시 저장됨)
-     * - 마지막 시도까지 실패하면 공고 유실이라 같은 트랜잭션에서 장애로 기록
+     * - 이어서 실패하면 같은 트랜잭션에서 장애로 기록하고 재시도는 계속함
      */
     @Transactional
     fun recordFailure(id: Long, message: String?) {
@@ -148,7 +151,7 @@ class CrawlCandidateSubmitService(
             "[CRAWL_CANDIDATE_SUBMIT_FAILED] id={}, status={}, attemptCount={}, error={}",
             candidate.id, candidate.status, candidate.attemptCount, message
         )
-        if (candidate.status == CrawlCandidateStatus.FAILED) {
+        if (candidate.needsAlert()) {
             incidentService.raise(
                 IncidentKind.POSTING_STORE_FAILED,
                 "수집한 공고를 저장하지 못했어요: ${candidate.brandName} · ${candidate.positionName}",

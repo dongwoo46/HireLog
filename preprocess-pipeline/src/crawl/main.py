@@ -1,7 +1,7 @@
 # src/crawl/main.py
 #
 # 원티드 새 공고를 수집해 상세 원본을 crawl_candidate 에 넣는다.
-# 실행 주기: 매일 06:00, 18:00 (KST) 하루 두 번.
+# 실행 주기: 매일 08:00, 20:00 (KST) 하루 두 번.
 # 실행: python -m crawl.main
 #
 # 환경변수:
@@ -17,6 +17,7 @@
 import logging
 import os
 import sys
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -50,6 +51,7 @@ from domain.job_platform import JobPlatform
 
 logger = logging.getLogger("crawl.main")
 
+LIST_INTERVAL_SECONDS = 30
 DEFAULT_MAX_SCROLLS = 10
 MAX_SCROLLS_LIMIT = 20
 # 덜 읽은 구간을 다시 읽을 때의 상한(약 4,000건). 같은 상한이면 매번 같은 자리에서 멈춤
@@ -205,7 +207,9 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
     history = fetch_history(settings.dsn, run.run_id)
     logger.info("[CRAWL_KNOWN_URLS_LOADED]", extra={"count": len(known_urls)})
 
-    for source_list in LIST_URLS:
+    for index, source_list in enumerate(LIST_URLS):
+        if index:
+            time.sleep(LIST_INTERVAL_SECONDS)
         plan = _plan_list(settings, source_list, initialized, known_urls, history)
         try:
             _collect_list(settings, plan, run.last_candidate_id, report)
@@ -236,6 +240,7 @@ def _collect(settings: _Settings, run: StartedRun, report: RunReport) -> int:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)
         report.status = RunStatus.BLOCKED
+        report.block_reason = str(exc)
         return EXIT_BLOCKED
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록

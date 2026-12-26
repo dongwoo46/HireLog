@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.LocalDateTime
 
 /**
  * 두 조회 모두 상세 원본이 채워진 행만 대상
@@ -13,9 +14,14 @@ import org.springframework.data.repository.query.Param
  */
 interface CrawlCandidateJpaRepository : JpaRepository<CrawlCandidate, Long> {
 
-    @Query("select c.id from CrawlCandidate c where c.status = :status and c.detail is not null order by c.id")
-    fun findIdsByStatus(
+    @Query(
+        "select c.id from CrawlCandidate c where c.status = :status and c.detail is not null " +
+            "and (c.attemptCount < :quickAttempts or c.updatedAt < :retryBefore) order by c.attemptCount, c.id"
+    )
+    fun findIdsToSubmit(
         @Param("status") status: CrawlCandidateStatus,
+        @Param("quickAttempts") quickAttempts: Int,
+        @Param("retryBefore") retryBefore: LocalDateTime,
         pageable: Pageable
     ): List<Long>
 

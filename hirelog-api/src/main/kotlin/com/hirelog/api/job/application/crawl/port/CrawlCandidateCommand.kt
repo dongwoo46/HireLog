@@ -12,7 +12,9 @@ interface CrawlCandidateCommand {
     fun findById(id: Long): CrawlCandidate?
 
     /**
-     * 상세 원본이 채워진 PENDING 후보 ID 목록 (오래된 순)
+     * 상세 원본이 채워진 PENDING 후보 ID 목록 (실패가 적은 순, 오래된 순)
+     *
+     * 이어서 실패한 후보는 마지막 시도에서 12시간이 지나야 다시 나옴
      */
     fun findPendingIds(limit: Int): List<Long>
 

@@ -37,6 +37,7 @@ class MainExitCodeTest(unittest.TestCase):
         self.details = self._patch("run_details")
         self.start = self._patch("start_run", return_value=StartedRun(7, False, 50))
         self.finish = self._patch("finish_run")
+        self.sleep = self._patch("time").sleep
 
     def _patch(self, name, **kwargs):
         patcher = mock.patch.object(main, name, **kwargs)
@@ -81,6 +82,17 @@ class MainExitCodeTest(unittest.TestCase):
             str(record.exc_info) for record in logs.records
         )
         self.assertNotIn(secret, output)
+
+    def test_목록과_목록_사이에_쉰다(self):
+        with _env(), mock.patch.object(
+            main, "collect_wanted_list_html", return_value=_PAGE
+        ), mock.patch.object(main, "insert_candidates"):
+            main.run()
+
+        self.assertEqual(
+            self.sleep.call_args_list,
+            [mock.call(main.LIST_INTERVAL_SECONDS)] * (len(main.LIST_URLS) - 1),
+        )
 
     def test_이미_본_URL은_원티드_후보만_조회한다(self):
         with _env(), mock.patch.object(
