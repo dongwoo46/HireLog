@@ -52,7 +52,9 @@ FIRST_CARD_TIMEOUT_MS = 15_000
 # Playwright 호출 하나가 멈춰 스케줄러 전체가 영원히 기다리는 일을 막는다
 DEFAULT_ACTION_TIMEOUT_MS = 30_000
 
-DETAIL_INTERVAL_MS = 5_000
+# 요청 간격. 2026-12-26 운영 첫 수집이 차단돼 늘림
+SCROLL_INTERVAL_MS = 8_000
+DETAIL_INTERVAL_MS = 15_000
 TAGS_TIMEOUT_MS = 15_000
 TAGS_LOADED_SCRIPT = "() => !document.querySelector('[class*=\"Tags__Dimmed\"]')"
 
@@ -103,7 +105,7 @@ def is_block_response(url: str, status: int, resource_type: str) -> bool:
 def collect_wanted_list_html(
     list_url: str,
     max_scrolls: int,
-    scroll_wait_ms: int = 2_000,
+    scroll_wait_ms: int = SCROLL_INTERVAL_MS,
     known_urls: AbstractSet[str] = frozenset(),
 ) -> ListPage:
     """

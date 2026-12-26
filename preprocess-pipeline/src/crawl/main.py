@@ -17,6 +17,7 @@
 import logging
 import os
 import sys
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -50,6 +51,7 @@ from domain.job_platform import JobPlatform
 
 logger = logging.getLogger("crawl.main")
 
+LIST_INTERVAL_SECONDS = 30
 DEFAULT_MAX_SCROLLS = 10
 MAX_SCROLLS_LIMIT = 20
 # 덜 읽은 구간을 다시 읽을 때의 상한(약 4,000건). 같은 상한이면 매번 같은 자리에서 멈춤
@@ -205,7 +207,9 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
     history = fetch_history(settings.dsn, run.run_id)
     logger.info("[CRAWL_KNOWN_URLS_LOADED]", extra={"count": len(known_urls)})
 
-    for source_list in LIST_URLS:
+    for index, source_list in enumerate(LIST_URLS):
+        if index:
+            time.sleep(LIST_INTERVAL_SECONDS)
         plan = _plan_list(settings, source_list, initialized, known_urls, history)
         try:
             _collect_list(settings, plan, run.last_candidate_id, report)
