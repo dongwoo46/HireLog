@@ -93,6 +93,30 @@ export interface JobSummarySearchResult {
   nextCursor: string | null;
 }
 
+export type CompanyMetricType = 'SALES' | 'AVERAGE_SALARY' | 'EMPLOYEES' | 'HIRED' | 'LEFT';
+
+export interface CompanyMetricView {
+  type: CompanyMetricType;
+  value: number;
+  source?: string | null;
+  baseDate?: string | null;
+}
+
+/** 공고를 낸 회사 정보. 모으지 못한 값은 비어 있음 */
+export interface CompanyInfoView {
+  name: string;
+  description?: string | null;
+  industry?: string | null;
+  foundedYear?: number | null;
+  address?: string | null;
+  homepage?: string | null;
+  ownerName?: string | null;
+  corporationType?: string | null;
+  tags: string[];
+  metrics: CompanyMetricView[];
+  collectedAt: string;
+}
+
 export interface JobSummaryDetailView extends JobSummaryView {
   summaryId?: number;
   responsibilities: string;

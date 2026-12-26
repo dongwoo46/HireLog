@@ -38,6 +38,7 @@ import {
   type ReviewSortType,
   type ReviewWriteReq,
 } from '../types/jobSummary';
+import { CompanyInfoSection } from '../components/CompanyInfoSection';
 import { PostingText } from '../components/PostingText';
 
 const tabs = ['detail', 'review', 'prep'] as const;
@@ -922,6 +923,8 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
           ...(hasStrategy || hasInterview ? [] : [{ title: '회사 소개', text: jd.summaryText }]),
         ]}
       />
+
+      <CompanyInfoSection jobSummaryId={jd.id} />
 
       {(jd.technicalContext || jd.keyChallenges) && (
         <div className="grid gap-6 md:grid-cols-2">

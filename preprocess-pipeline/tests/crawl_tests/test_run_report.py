@@ -3,6 +3,7 @@
 import json
 import unittest
 
+from crawl.company_runner import CompanyResult
 from crawl.detail_runner import DetailResult
 from crawl.run_report import RunReport, RunStatus, judge
 
@@ -31,6 +32,39 @@ class RunReportTest(unittest.TestCase):
                 "BLOCKED", "RUN_ERROR", "RUN_INTERRUPTED", "LIST_EMPTY", "CARD_UNREADABLE",
                 "DETAIL_FAILED", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY", "LIST_INCOMPLETE",
                 "DETAIL_GONE",
+            },
+        )
+
+    def test_회사를_못_읽거나_모두에서_항목이_사라지면_장애다(self):
+        cases = (
+            (CompanyResult(saved=5), set()),
+            (CompanyResult(saved=5, gone=1), set()),
+            (CompanyResult(saved=5, failed=1), {"COMPANY_FAILED"}),
+            (CompanyResult(saved=5, missing_keys={"sales": 5}), {"COMPANY_SCHEMA_CHANGED"}),
+            (CompanyResult(saved=5, missing_keys={"sales": 4}), set()),
+            (CompanyResult(saved=4, missing_keys={"sales": 4}), set()),
+            (CompanyResult(saved=1, failed_again=1), set()),
+            (CompanyResult(error_type="Error"), {"COMPANY_FAILED"}),
+            (CompanyResult(gone=3), {"COMPANY_GONE"}),
+            (CompanyResult(gone=2), set()),
+            (CompanyResult(saved=1, gone=3), set()),
+        )
+        for companies, expected in cases:
+            with self.subTest(companies=companies):
+                self.assertEqual(self.found(_report(companies=companies)), expected)
+
+    def test_회사만_읽은_회차도_차단이_풀린_것으로_본다(self):
+        result = judge(
+            _report(
+                lists_done=False, lists={}, details=DetailResult(), companies=CompanyResult(saved=5)
+            )
+        )
+
+        self.assertEqual(
+            set(result.healthy),
+            {
+                "BLOCKED", "RUN_INTERRUPTED", "COMPANY_FAILED", "COMPANY_SCHEMA_CHANGED",
+                "COMPANY_GONE",
             },
         )
 

@@ -133,6 +133,8 @@ class MissedPostingsE2eTest(unittest.TestCase):
         run_details = main.run_details if details else mock.Mock()
         with mock.patch.dict(os.environ, env), mock.patch.object(
             main, "run_details", run_details
+        ), mock.patch.object(
+            main, "run_companies"
         ):
             return main.run()
 

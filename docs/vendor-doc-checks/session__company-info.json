@@ -1,0 +1,34 @@
+{
+  "rows": [
+    {
+      "vendor": "wanted",
+      "file": "preprocess-pipeline/src/crawl/wanted_collector.py",
+      "approach": "/wdlist/ 목록, /wd/ 상세, /company/{번호} 회사 페이지만 브라우저로 읽고 /api/ 는 직접 호출하지 않는다. 회사는 한 회차 최대 10곳, 15초 간격이고 이미 모은 회사는 열지 않는다. 403·429 를 받으면 우회 없이 그 회차를 끝낸다",
+      "kind": "doc",
+      "url": "https://www.wanted.co.kr/robots.txt",
+      "quote": "User-Agent: *\nAllow: /\nDisallow: /api/",
+      "verdict": "match"
+    },
+    {
+      "vendor": "wanted",
+      "file": "preprocess-pipeline/src/crawl/company_runner.py",
+      "approach": "회사 번호는 저장한 공고에서 얻고 /company/{번호} 만 연다. robots.txt 가 막는 회사 목록 /company-list 는 열지 않는다",
+      "kind": "doc",
+      "url": "https://www.wanted.co.kr/robots.txt",
+      "quote": "Disallow: /company-list",
+      "verdict": "match"
+    },
+    {
+      "vendor": "wanted",
+      "file": "preprocess-pipeline/src/crawl/company_runner.py",
+      "approach": "수집기로 회사 페이지를 자동으로 읽는다",
+      "kind": "doc",
+      "url": "https://www.wanted.co.kr/terms",
+      "quote": "사전 허락 없이 자동화된 수단(예: 매크로 프로그램, 로봇(봇), 스파이더, 스크래퍼 등)을 이용하여",
+      "verdict": "mismatch",
+      "improvement": "약관 제19조 7항은 사전 허락 없는 자동 수집을 제한하므로 허락을 받고 수집한다",
+      "resolution": "사용자가 허락을 받았다고 알림(2026-12-27). 허락의 문서와 범위는 직접 확인하지 않음"
+    }
+  ],
+  "accepted": []
+}

@@ -29,6 +29,7 @@ from crawl.candidate_repository import (
     fetch_known_urls_until,
     insert_candidates,
 )
+from crawl.company_runner import run_companies
 from crawl.database import read_dsn
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
@@ -58,6 +59,8 @@ MAX_SCROLLS_LIMIT = 20
 RECOVERY_MAX_SCROLLS = 100
 DEFAULT_MAX_DETAILS = 40
 MAX_DETAILS_LIMIT = 300
+# 회사 페이지는 한 회차에 조금씩만. 하루 최대 240곳(사용자 결정 2026-12-27)
+MAX_COMPANIES = 10
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -230,6 +233,20 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
     report.lists_done = True
 
 
+def _collect_companies(settings: _Settings, report: RunReport) -> None:
+    """회사 읽기가 멈춰도 이미 저장한 공고 회차는 성공. 차단만 회차 전체를 멈춘다."""
+    try:
+        run_companies(settings.dsn, MAX_COMPANIES, report.companies)
+    except CollectBlockedError:
+        raise
+    except Exception as exc:
+        # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록. 관리자에게는 COMPANY_FAILED 로 알림
+        report.companies.error_type = type(exc).__name__
+        logger.error(
+            "[CRAWL_COMPANIES_FAILED]", extra={"error_type": report.companies.error_type}
+        )
+
+
 def _collect(
     settings: _Settings, run: StartedRun, report: RunReport, read_lists: bool
 ) -> int:
@@ -242,6 +259,7 @@ def _collect(
             report.listed_urls if read_lists else None,
             report.details,
         )
+        _collect_companies(settings, report)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)

@@ -35,6 +35,7 @@ class MainExitCodeTest(unittest.TestCase):
         )
         self.history = self._patch("fetch_history", return_value=[])
         self.details = self._patch("run_details")
+        self.companies = self._patch("run_companies")
         self.start = self._patch("start_run", return_value=StartedRun(7, False, 50))
         self.finish = self._patch("finish_run")
         self.sleep = self._patch("time").sleep
@@ -246,6 +247,29 @@ class MainExitCodeTest(unittest.TestCase):
             self.assertEqual(main.run(), main.EXIT_FAILED)
             self.details.side_effect = CollectBlockedError("429")
             self.assertEqual(main.run(), main.EXIT_BLOCKED)
+
+    def test_공고를_다_읽은_뒤_회사를_최대_10곳_읽는다(self):
+        order = mock.Mock()
+        order.attach_mock(self.details, "details")
+        order.attach_mock(self.companies, "companies")
+        with _env():
+            self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
+
+        self.assertEqual([call[0] for call in order.mock_calls], ["details", "companies"])
+        self.assertEqual(self.companies.call_args.args[1], 10)
+
+    def test_회사를_읽다_차단되면_3으로_끝난다(self):
+        self.companies.side_effect = CollectBlockedError("429")
+        with _env():
+            self.assertEqual(main.run(read_lists=False), main.EXIT_BLOCKED)
+
+    def test_회사를_읽다_오류가_나도_공고_수집은_성공으로_남긴다(self):
+        self.companies.side_effect = RuntimeError("postgresql://u:s3cret@db")
+        with _env(), self.assertLogs("crawl.main", level="ERROR") as logs:
+            self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
+
+        self.assertEqual(self._recorded(), (RunStatus.SUCCEEDED, ["COMPANY_FAILED"]))
+        self.assertNotIn("s3cret", "".join(logs.output) + str(self.finish.call_args))
 
     def _recorded(self):
         self.finish.assert_called_once()

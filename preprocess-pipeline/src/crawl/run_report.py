@@ -6,10 +6,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, NamedTuple, Optional, Set
 
+from crawl.company_runner import CompanyResult
 from crawl.detail_runner import DetailResult
 
 # 이보다 적으면 우연히 전부 빌 수 있음
 MIN_DETAILS_TO_JUDGE_FIELDS = 5
+# 회사 한두 곳이 내려간 것과 주소 변경을 가르는 수
+MIN_GONE_TO_SUSPECT_URL = 3
 # 목록 화면을 열거나 읽다가 실패. 나머지 값은 ListEnd
 LOAD_FAILED = "LOAD_FAILED"
 
@@ -36,6 +39,7 @@ class RunReport:
     incomplete_lists: Dict[str, str] = field(default_factory=dict)
     listed_urls: Set[str] = field(default_factory=set)
     details: DetailResult = field(default_factory=DetailResult)
+    companies: CompanyResult = field(default_factory=CompanyResult)
 
     def add_list(
         self,
@@ -61,6 +65,7 @@ class RunReport:
             "empty_lists": self.empty_lists,
             "incomplete_lists": self.incomplete_lists,
             "details": self.details.metrics(),
+            "companies": self.companies.metrics(),
             "error_type": self.error_type,
             "block_reason": self.block_reason,
         }
@@ -85,7 +90,12 @@ class _Check(NamedTuple):
 
 
 def judge(report: RunReport) -> Judgement:
-    checks = [*_run_checks(report), *_list_checks(report), *_detail_checks(report)]
+    checks = [
+        *_run_checks(report),
+        *_list_checks(report),
+        *_detail_checks(report),
+        *_company_checks(report),
+    ]
     return Judgement(
         found=[check.incident for check in checks if check.broken],
         healthy=[
@@ -100,7 +110,9 @@ def _run_checks(report: RunReport) -> List[_Check]:
     blocked = report.status == RunStatus.BLOCKED
     errored = report.error_type is not None
     # 본문만 읽는 회차는 읽을 공고가 없으면 원티드를 열지 않음
-    reached_wanted = report.lists_done or report.details.parsed > 0
+    reached_wanted = (
+        report.lists_done or report.details.parsed > 0 or report.companies.saved > 0
+    )
     return [
         _Check(
             judged=reached_wanted and not errored,
@@ -221,6 +233,47 @@ def _detail_checks(report: RunReport) -> List[_Check]:
                 "DETAIL_FIELD_EMPTY",
                 f"이번에 읽은 공고 {parsed}건 모두 비어 있는 항목이 있어요: {', '.join(empty_fields)}",
                 {"fields": empty_fields, "parsed": parsed},
+            ),
+        ),
+    ]
+
+
+def _company_checks(report: RunReport) -> List[_Check]:
+    companies = report.companies
+    enough = companies.saved >= MIN_DETAILS_TO_JUDGE_FIELDS
+    # 일부 회사에만 없는 항목은 구조 변경이 아님
+    vanished = [
+        key for key, count in companies.missing_keys.items() if count >= companies.saved
+    ]
+    return [
+        _Check(
+            judged=companies.saved > 0,
+            broken=companies.failed > 0 or companies.error_type is not None,
+            incident=Incident(
+                "COMPANY_FAILED",
+                f"회사 정보 수집이 오류로 멈췄어요: {companies.error_type}"
+                if companies.error_type
+                else f"회사 정보를 읽거나 저장하지 못한 회사가 {companies.failed}곳 있어요.",
+                {"failures": companies.failures, "error_type": companies.error_type},
+            ),
+        ),
+        _Check(
+            judged=companies.saved > 0,
+            broken=companies.saved == 0 and companies.gone >= MIN_GONE_TO_SUSPECT_URL,
+            incident=Incident(
+                "COMPANY_GONE",
+                f"회사 페이지 {companies.gone}곳이 모두 없다고 나와요."
+                " 원티드 주소가 바뀌었을 수 있어요.",
+                {"gone": companies.gone},
+            ),
+        ),
+        _Check(
+            judged=enough,
+            broken=enough and bool(vanished),
+            incident=Incident(
+                "COMPANY_SCHEMA_CHANGED",
+                "원티드 회사 데이터에서 사라진 항목이 있어요: " + ", ".join(vanished),
+                {"removed": vanished, "saved": companies.saved},
             ),
         ),
     ]
