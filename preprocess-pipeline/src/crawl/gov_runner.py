@@ -96,7 +96,13 @@ class GovResult:
         """끝까지 읽은 회사가 없고 항목이 빠진 회사가 더 많음. «이름 없음» 은 항목이 그대로라는 근거가 아님"""
         has_read = bool(self.saved or self.unchanged)
         other_failures = sum(self.failures.values()) - self.schema_failed
-        others = self.count_unmatched(absent_reasons) + other_failures
+        # 자료가 있는 회사 한두 곳의 문제를 구조 변경으로 알리지 않음
+        ignored = (
+            absent_reasons
+            if self.schema_failed >= _MIN_SCHEMA_FAILURES
+            else frozenset()
+        )
+        others = self.count_unmatched(ignored) + other_failures
         return not has_read and self.schema_failed > others
 
     def metrics(self) -> Dict[str, Any]:
@@ -263,12 +269,12 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
 def _is_healthy(source: GovSource, result: GovResult, incident_type: str) -> bool:
     if result.saved:
         return True
-    # 회사 확인과 구조는 새로 저장한 회사로만 판단
-    if incident_type not in (f"{source.code}_FAILED", "RUN_INTERRUPTED"):
-        return False
-    # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 되풀이해 실패하는 회사가 있으면 «보고서 없음» 만으로 풀지 않음
-    absent = source.read_reasons & result.no_match.keys()
-    return bool(result.unchanged or (absent and not result.failed_again))
+    # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 회사 확인과 구조는 새로 저장한 회사로만 판단
+    absent = bool(source.read_reasons & result.no_match.keys())
+    if incident_type == f"{source.code}_FAILED":
+        # 되풀이해 실패하는 회사가 있으면 «보고서 없음» 만으로 풀지 않음
+        return bool(result.unchanged) or (absent and not result.failed_again)
+    return incident_type == "RUN_INTERRUPTED" and (bool(result.unchanged) or absent)
 
 
 def _match_incident(source: GovSource, result: GovResult, looked_up: int) -> Incident:

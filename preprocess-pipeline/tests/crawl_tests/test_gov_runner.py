@@ -212,6 +212,20 @@ class RunGovSourceTest(unittest.TestCase):
 
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"]))
 
+    def test_자료가_없는_회사_사이에서_한_곳만_항목이_빠지면_그_회사의_문제로_본다(
+        self,
+    ):
+        self.source = replace(self.source, absent_reasons=frozenset({"NO_REPORT"}))
+        self.targets.return_value = [target(str(n)) for n in range(5)]
+        self.lookup.side_effect = [Lookup(reason="NO_REPORT")] * 4 + [
+            GovSchemaChangedError("missing: sm")
+        ]
+
+        with self.assertLogs("crawl.gov_runner", level="WARNING"):
+            status, _, found = self.run_source()
+
+        self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
+
     def test_다른_실패가_더_많으면_구조_변경이_아니라_조회_실패로_알린다(self):
         changed = GovSchemaChangedError("missing: adptDt")
         for other in (GovApiError("HTTP 500"), ValueError("x"), psycopg.DataError("x")):
@@ -286,11 +300,13 @@ class JudgeTest(unittest.TestCase):
         judgement = judge_gov(dart, GovResult(no_match={"NO_DART_NUMBER": 20}))
         self.assertEqual((judgement.found, judgement.healthy), ([], []))
 
-        # 보고서 있는 회사가 계속 실패하는 동안에는 조회 실패를 풀지 않음
+        # 보고서 있는 회사가 계속 실패하는 동안에는 조회 실패만 풀지 않음
         judgement = judge_gov(
             dart, GovResult(no_match={"NO_REPORT": 20}, failed_again=1)
         )
-        self.assertEqual((judgement.found, judgement.healthy), ([], []))
+        self.assertEqual(
+            (judgement.found, judgement.healthy), ([], ["RUN_INTERRUPTED"])
+        )
 
         judgement = judge_gov(
             dart, GovResult(no_match={"NO_REPORT": 5, "NO_EVIDENCE": 10})

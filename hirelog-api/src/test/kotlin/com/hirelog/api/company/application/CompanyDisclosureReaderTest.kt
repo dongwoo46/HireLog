@@ -128,6 +128,12 @@ class CompanyDisclosureReaderTest {
         // «전사» 가 부문 자리에 있고 합계가 따로 있는 표
         assertThat(staffOf(staff("전사", "남", "3", "70,000,000"), staff("성별합계", "남", "3", "70,000,000")).single().employees)
             .isEqualTo(3)
+        // 부문 없이 합계만 두 종류인 표
+        listOf("합계" to "성별합계", "소계" to "총계", "전사" to "전체").forEach { (first, second) ->
+            assertThat(staffOf(staff(first, "남", "3", "-"), staff(second, "남", "3", "70,000,000")))
+                .containsExactly(CompanyStaffView(LocalDate.of(2025, 12, 31), 3, 70_000_000))
+            assertThat(staffOf(staff(first, "남", "3", "-"), staff(second, "남", "4", "70,000,000"))).isEmpty()
+        }
         // 부문을 나누지 않은 회사
         assertThat(staffOf(staff("전사", "남", "3", "70,000,000")).single().employees).isEqualTo(3)
     }
@@ -155,6 +161,12 @@ class CompanyDisclosureReaderTest {
         assertThat(staffOf(staff("가", "남", "3", "70,000")).single().averageSalary).isNull()
         assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "3", "50,000")).single().averageSalary).isNull()
         assertThat(staffOf(staff("-", "남", "-", "-"))).isEmpty()
+        // 해를 다 채우지 못한 한 명 때문에 회사 평균을 비우지 않음. 대원화성의 실제 값
+        assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "1", "3,765,990")).single().averageSalary)
+            .isEqualTo(53_441_497)
+        // 결산일이 빈 줄을 빼고 나머지만 더하지 않음
+        assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "5", "70,000,000").replace("2025-12-31", "")))
+            .isEmpty()
         // 읽지 못한 인원을 빼고 나머지만 더하지 않음
         assertThat(staffOf(staff("가", "남", "3", "70,000,000"), staff("가", "여", "약 5명", "70,000,000"))).isEmpty()
     }
