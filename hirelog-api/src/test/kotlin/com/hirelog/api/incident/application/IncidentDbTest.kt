@@ -156,4 +156,36 @@ class IncidentDbTest : PostgresJpaTestBase() {
         insertRun("FAILED", 13)
         assertThat(runQuery.isLastStartOlderThan("wanted-crawl", 14)).isFalse()
     }
+
+    @Test
+    @DisplayName("성공한 수집은 활성 관리자에게 회차당 한 번, 저장 건수와 함께 알린다")
+    fun notifiesSucceededRunOnce() {
+        insertMember("admin", "ADMIN")
+        insertRun("SUCCEEDED", 2)
+        insertRun("BLOCKED", 1)
+        jdbc.update(
+            """UPDATE pipeline_run SET metrics = '{"details":{"saved":20,"failed":1}}' WHERE status = 'SUCCEEDED'"""
+        )
+
+        assertThat(notifyService.notifyNextSucceededRun()).isTrue()
+        assertThat(notifyService.notifyNextSucceededRun()).isFalse()
+
+        val row = jdbc.queryForMap("SELECT type, reference_type, message FROM notification")
+        assertThat(row["type"]).isEqualTo("CRAWL_SUCCEEDED")
+        assertThat(row["reference_type"]).isEqualTo("PIPELINE_RUN")
+        assertThat(row["message"]).isEqualTo("새 공고 20건 저장 (읽기 실패 1건)")
+    }
+
+    @Test
+    @DisplayName("수집 실행 기록을 성공과 실패 모두 최신순으로 보여준다")
+    fun listsRunsNewestFirst() {
+        insertRun("SUCCEEDED", 3)
+        insertRun("FAILED", 2)
+        insertRun("BLOCKED", 1)
+
+        val page = readService.findRuns(0, 2)
+
+        assertThat(page.items.map { it.status.name }).containsExactly("BLOCKED", "FAILED")
+        assertThat(page.totalElements).isEqualTo(3)
+    }
 }

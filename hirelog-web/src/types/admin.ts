@@ -69,6 +69,13 @@ export interface AdminIncident {
     resolution: 'AUTO' | 'MANUAL' | null;
 }
 
+export interface AdminCrawlRun {
+    status: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'BLOCKED';
+    startedAt: string;
+    finishedAt: string | null;
+    metrics: { details?: { saved?: number; excluded?: number; failed?: number } };
+}
+
 export interface AdminIncidentOverview {
     openCount: number;
     /** 수집 기록이 한 번도 없으면 null */

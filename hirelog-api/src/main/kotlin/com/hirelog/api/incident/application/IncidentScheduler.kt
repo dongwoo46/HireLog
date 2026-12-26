@@ -47,6 +47,13 @@ class IncidentScheduler(
         <p>관리자 페이지의 «장애 기록» 에서 확인해 주세요.</p>
         """.trimIndent()
 
+    @Scheduled(cron = "45 * * * * *")
+    fun notifySucceededRuns() {
+        repeat(MAX_NOTIFY_PER_RUN) {
+            if (!notifyService.notifyNextSucceededRun()) return
+        }
+    }
+
     @Scheduled(cron = "0 15 * * * *")
     fun checkCrawlStarted() {
         val silent = runQuery.isLastStartOlderThan(PipelineRun.WANTED_CRAWL, MAX_SILENT_HOURS)

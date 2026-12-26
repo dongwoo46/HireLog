@@ -11,5 +11,8 @@ enum class NotificationType {
     USER_REQUEST_REPLIED,
 
     // 관리자용 장애 알림
-    SYSTEM_INCIDENT
+    SYSTEM_INCIDENT,
+
+    // 관리자용 수집 성공 알림
+    CRAWL_SUCCEEDED
 }

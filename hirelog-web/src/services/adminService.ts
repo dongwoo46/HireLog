@@ -2,6 +2,7 @@ import { apiClient } from '../utils/apiClient';
 import type {
   AdminCrawlStartResult,
   AdminCrawlStatus,
+  AdminCrawlRun,
   AdminIncident,
   AdminIncidentOverview,
   AdminJobSummaryDirectCreateReq,
@@ -260,6 +261,11 @@ export const adminService = {
 
   getIncidents: async (page = 0, status?: IncidentStatus): Promise<PagedResult<AdminIncident>> => {
     const response = await apiClient.get('/admin/incidents', { params: { page, status } });
+    return response.data;
+  },
+
+  getCrawlRuns: async (page = 0): Promise<PagedResult<AdminCrawlRun>> => {
+    const response = await apiClient.get('/admin/incidents/runs', { params: { page } });
     return response.data;
   },
 
