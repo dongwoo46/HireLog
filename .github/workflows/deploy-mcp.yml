@@ -58,10 +58,8 @@ jobs:
 
   deploy:
     needs: build
-    if: >-
-      always() &&
-      needs.build.result != 'failure' &&
-      needs.build.result != 'cancelled'
+    # build skipped 통과 시 빈 이미지 태그로 배포
+    if: needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Ensure target directory
