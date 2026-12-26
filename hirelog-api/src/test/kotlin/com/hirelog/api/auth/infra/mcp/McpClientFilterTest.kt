@@ -48,6 +48,23 @@ class McpClientFilterTest {
     }
 
     @Test
+    @DisplayName("로그인 없는 공고 검색과 상세는 MCP 요청 표시가 있을 때만 연다")
+    fun opensPostingReadOnlyForMcp() {
+        fun matches(method: String, path: String, client: String? = McpClientFilter.MCP_CLIENT): Boolean {
+            val request = MockHttpServletRequest(method, path)
+            if (client != null) request.addHeader(McpClientFilter.HEADER, client)
+            return McpClientFilter.isPostingRead(request)
+        }
+
+        assertThat(matches("GET", "/api/job-summary/search")).isTrue()
+        assertThat(matches("GET", "/api/job-summary/111")).isTrue()
+        assertThat(matches("GET", "/api/job-summary/111", client = null)).isFalse()
+        assertThat(matches("GET", "/api/job-summary/search", client = "web")).isFalse()
+        assertThat(matches("POST", "/api/job-summary/url")).isFalse()
+        assertThat(matches("GET", "/api/job-summary/review/1")).isFalse()
+    }
+
+    @Test
     @DisplayName("키 없이도 MCP 요청이면 정해 둔 계정의 일반 사용자 권한만 준다")
     fun grantsUserRole() {
         val authentication = authenticate("GET", "/api/member-job-summary")

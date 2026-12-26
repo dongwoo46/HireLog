@@ -85,20 +85,17 @@ function intArg(args: Args, name: string, fallback: number, min: number, max: nu
 
 async function callApi(
   url: string,
-  options: { payload?: Record<string, unknown>; asOwner?: boolean } = {}
+  options: { payload?: Record<string, unknown> } = {}
 ): Promise<string> {
   const method = options.payload ? "POST" : "GET";
   const headers: Record<string, string> = {
-    Accept: "application/json,text/plain,*/*"
+    Accept: "application/json,text/plain,*/*",
+    // 비밀값이 아니라 웹 요청과 가르는 표시
+    "X-Hirelog-Client": "mcp"
   };
   if (options.payload) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.asOwner) {
-    // 비밀값이 아니라 웹 요청과 가르는 표시
-    headers["X-Hirelog-Client"] = "mcp";
-  }
-
   const res = await fetch(url, {
     method,
     headers,
@@ -291,7 +288,7 @@ async function registerJd(args: Args, path: string, contentKey: "url" | "jdText"
   if (!payload) {
     return `\`brandName\`, \`brandPositionName\`, \`${contentKey}\` are required.`;
   }
-  return callApi(apiUrl(path), { payload, asOwner: true });
+  return callApi(apiUrl(path), { payload });
 }
 
 function listMine(args: Args, saveType: "APPLY" | "SAVED"): Promise<string> {
@@ -300,7 +297,7 @@ function listMine(args: Args, saveType: "APPLY" | "SAVED"): Promise<string> {
     page: intArg(args, "page", 0, 0, Number.MAX_SAFE_INTEGER),
     size: intArg(args, "size", 20, 1, 100)
   });
-  return callApi(apiUrl("/member-job-summary", query), { asOwner: true });
+  return callApi(apiUrl("/member-job-summary", query));
 }
 
 function listIncidents(args: Args): Promise<string> {

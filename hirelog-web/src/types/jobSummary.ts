@@ -58,6 +58,10 @@ export interface JobSummarySearchReq {
   isSaved?: boolean;
 }
 
+/** LLM 없이 수집한 공고의 빈 값(OTHER, UNKNOWN)은 표시하지 않음 */
+export const isKnownValue = (value?: string): value is string =>
+  !!value && value !== 'OTHER' && value !== 'UNKNOWN';
+
 export interface JobSummaryView {
   id: number;
   brandName: string;
@@ -67,7 +71,7 @@ export interface JobSummaryView {
   positionName?: string;
   positionCategoryName?: string;
   careerType: CareerType;
-  careerYears?: number;
+  careerYears?: string;
   summaryText: string;
   techStackParsed?: string[];
   thumbnailUrl?: string;

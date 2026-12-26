@@ -38,6 +38,13 @@ class McpClientFilter(
             HttpMethod.POST.name() to "/api/job-summary/text"
         )
         private val ALLOWED = REGISTER_APIS + (HttpMethod.GET.name() to "/api/member-job-summary")
+        private val POSTING_READ_PATH = Regex("/api/job-summary/[^/]+")
+
+        // 웹은 로그인 필수, 로그인 없는 MCP 만 예외 (비밀값 아님). 인증은 부여하지 않음
+        fun isPostingRead(request: HttpServletRequest): Boolean =
+            request.method == HttpMethod.GET.name() &&
+                request.getHeader(HEADER) == MCP_CLIENT &&
+                POSTING_READ_PATH.matches(request.requestURI)
     }
 
     override fun doFilterInternal(
