@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+import org.springframework.security.web.util.matcher.RequestMatcher
 
 @Configuration
 @EnableWebSecurity
@@ -90,10 +91,9 @@ class SecurityConfig(
                         "/api/health",
                         "/api/public/**"
                     ).permitAll()
+                    .requestMatchers(RequestMatcher(McpClientFilter::isPostingRead)).permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
-                        "/api/job-summary/search",
-                        "/api/job-summary/*",
                         "/api/job-summary/review/*",
                         "/api/job-summary/review/*/like",
                         "/api/boards",

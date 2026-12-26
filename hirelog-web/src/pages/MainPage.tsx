@@ -16,7 +16,7 @@ const MainPage = () => {
   const [isRagModalOpen, setIsRagModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!isInitialized) return;
+    if (!isInitialized || !isAuthenticated) return;
 
     const loadFeatured = async () => {
       try {
@@ -28,7 +28,7 @@ const MainPage = () => {
     };
 
     loadFeatured();
-  }, [isInitialized]);
+  }, [isInitialized, isAuthenticated]);
 
   const handleSearch = (params: JobSummarySearchReq) => {
     const nextParams = new URLSearchParams();

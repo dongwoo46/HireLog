@@ -80,14 +80,6 @@ export const router = createBrowserRouter([
         element: <BoardDetailPage />,
       },
       {
-        path: 'jd',
-        element: <JobSummaryListPage />,
-      },
-      {
-        path: 'jd/:id',
-        element: <JobSummaryDetailPage />,
-      },
-      {
         path: 'boards',
         element: <BoardPage />,
       },
@@ -96,6 +88,14 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
+          {
+            path: 'jd',
+            element: <JobSummaryListPage />,
+          },
+          {
+            path: 'jd/:id',
+            element: <JobSummaryDetailPage />,
+          },
           {
             path: 'jd/request',
             element: <JobSummaryRequestPage />,
