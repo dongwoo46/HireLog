@@ -60,15 +60,30 @@ class PostingRecheckApplyService(
         return true
     }
 
+    /** 본문을 반영하지 못한 공고. 마감만이라도 반영하고 나머지는 뒤로 미룸 */
+    @Transactional
+    fun closeAndPostpone(snapshotId: Long) {
+        val snapshot = snapshotCommand.findPendingApply(snapshotId) ?: return
+        val summary = summaryCommand.findByJobSnapshotId(snapshotId)
+        val closedAt = snapshot.sourceClosedAt
+        if (summary != null && closedAt != null && summary.close(closedAt)) {
+            summaryCommand.update(summary)
+            if (summary.isActive) outboxPublisher.publishIndexed(summary)
+        }
+        snapshot.postponeApply(LocalDateTime.now())
+        snapshotCommand.update(snapshot)
+    }
+
     // 내용이 안 바뀐 공고까지 다시 옮기면 해석 규칙이 바뀐 것이 «내용 변경» 으로 보임
     private fun applyContent(
         snapshot: JobSnapshot,
         summary: JobSummary,
     ): Boolean {
-        if (snapshot.contentChangedAt == null) return false
+        val changedAt = snapshot.contentChangedAt
+        if (changedAt == null || changedAt == summary.contentChangedAt) return false
         val url = checkNotNull(snapshot.sourceUrl) { "sourceUrl is missing. snapshotId=${snapshot.id}" }
         val candidate =
             checkNotNull(crawlCandidateCommand.findByUrl(url)) { "CrawlCandidate not found. url=$url" }
-        return summary.applyContent(contentReader.read(candidate), LocalDateTime.now())
+        return summary.applyContent(contentReader.read(candidate), changedAt)
     }
 }

@@ -36,9 +36,13 @@ class PositionClassifierTest {
         "Robot System Engineer, Robotics Engineer",
         "로봇AI SW 개발자, Robotics Engineer",
         "자율주행 소프트웨어 엔지니어, Robotics Engineer",
-        "로봇 관제 백엔드 개발자, Backend Engineer"
+        "내비게이션 엔지니어, Robotics Engineer",
+        "로봇 관제 백엔드 개발자, Backend Engineer",
     )
-    fun classifyByTitle(title: String, expected: String) {
+    fun classifyByTitle(
+        title: String,
+        expected: String,
+    ) {
         assertThat(PositionClassifier.classify(listOf(title))).isEqualTo(expected)
     }
 

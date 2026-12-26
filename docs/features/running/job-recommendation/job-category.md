@@ -32,7 +32,7 @@
 |---|---|
 | `job_summary.posting_status` | `OPEN`, `CLOSED`. 기존 행은 `OPEN` |
 | `job_summary.closed_at` | 마감을 확인한 시각. `CLOSED`일 때만 값이 있음 |
-| `job_summary.closed_date` | 마감일. 색인과 화면에 쓰려고 `job_snapshot.closed_date`를 옮긴 사본 |
+| `job_summary.closed_date` | 마감일. 색인과 화면에 쓰려고 `job_snapshot.closed_date`를 옮긴 사본. 재확인 뒤에는 이 값이 최신 |
 
 - 마감으로 보는 조건: `posting_status`가 `CLOSED`이거나 마감일이 오늘보다 앞선 공고. 마감일이 지난 것은 조회할 때 판정해 매일 상태를 바꾸는 작업을 두지 않는다.
 - 검색 색인에 `postingStatus`, `closedDate`를 더한다. 새 필드의 매핑을 추가하고 기존 문서에는 두 값만 부분 갱신한다.
@@ -44,7 +44,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 대상 | 저장한 원티드 공고 중 열려 있고 7일 넘게 확인하지 않은 것 |
+| 대상 | 수집기가 저장한 원티드 공고 중 마감을 확인하지 않았고 숨기지 않았으며 7일 넘게 확인하지 않은 것. 마감일이 지난 공고도 포함(사용자 결정 2026-12-27). 회원이 주소로 등록한 공고는 제외 |
 | 시점 | 매시간 회차에서 새 공고와 회사를 읽은 뒤 |
 | 한 회차 | 최대 10건, 10초 간격. 한 주 최대 1,680건 |
 | 403·429 | 우회하지 않고 회차를 멈춤 |
@@ -54,9 +54,9 @@
 
 - `job_snapshot`에 `last_checked_at`, `raw_hash`, `raw_history`, `content_changed_at`을 추가한다. 재시도에 쓰는 `check_attempted_at`, `check_failed_count`, `check_gone_count`와 API 에 넘기는 `source_closed_at`, `apply_requested_at`도 함께 둔다(V27).
 - 수집기는 원본과 확인 결과만 쓰고, 본문·마감·색인은 API 가 10분마다 `apply_requested_at`이 있는 공고에 반영한다. 원문 해석과 색인 발행 코드가 API 에만 있어 수집기에 같은 것을 또 만들지 않기 위해서다.
-- 화면에 보이는 날짜는 `job_summary.content_changed_at`이다. 원본이 바뀌었어도 본문이 그대로면 남기지 않는다. 직무는 다시 분류하지 않는다.
-- 반영하지 못하면 `POSTING_UPDATE_FAILED`, 다시 읽지 못하면 `RECHECK_FAILED` 장애로 남긴다.
-- 조회수처럼 볼 때마다 바뀌는 값은 해시에서 뺀다. 본문, 마감일, 경력, 근무지, 상태만 비교한다.
+- 화면에 보이는 날짜는 `job_summary.content_changed_at`이다. 본문, 마감일, 경력 가운데 하나라도 달라졌을 때 수집기가 확인한 시각을 남긴다(사용자 결정 2026-12-27). 직무는 다시 분류하지 않는다.
+- 반영하지 못하면 `POSTING_UPDATE_FAILED`, 다시 읽지 못하면 `RECHECK_FAILED` 장애로 남긴다. 본문을 반영하지 못해도 마감은 반영한다.
+- 조회수처럼 볼 때마다 바뀌는 값은 해시에서 뺀다. 본문, 마감일, 경력, 근무지만 비교한다. 모집 상태는 마감으로 따로 남긴다.
 - 원티드 `status`는 열린 공고가 `active`, 마감 공고가 `close`다. 2026-12-27에 공고 5건(열림 2, 마감 3)을 열어 확인했고, 마감 공고도 응답은 200이다. 모르는 값이면 마감으로 바꾸지 않고 `POSTING_STATUS_UNKNOWN` 장애로 남긴다.
 
 ## 5. 사용자가 정한 것 (2026-12-27)

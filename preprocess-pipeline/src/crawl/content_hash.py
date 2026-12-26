@@ -4,7 +4,7 @@ import hashlib
 import json
 from typing import Any, Mapping
 
-# 조회수처럼 볼 때마다 바뀌는 값은 뺌. 본문, 마감일, 경력, 근무지, 상태만 비교
+# 조회수처럼 볼 때마다 바뀌는 값은 뺌. 본문, 마감일, 경력, 근무지만 비교. 모집 상태는 마감으로 따로 기록
 _COMPARED_KEYS = (
     "intro",
     "main_tasks",
@@ -15,7 +15,6 @@ _COMPARED_KEYS = (
     "due_time",
     "career",
     "address",
-    "status",
 )
 
 

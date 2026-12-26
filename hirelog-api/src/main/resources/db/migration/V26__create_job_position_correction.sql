@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '5s';
+
 -- 사람이 고친 직무의 이력. 덮어쓰지 않고 행을 더해 직무 분류 학습의 정답으로 씀
 CREATE TABLE job_position_correction
 (

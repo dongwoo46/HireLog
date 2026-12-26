@@ -68,6 +68,8 @@ class RunReportTest(unittest.TestCase):
             (RecheckResult(checked=3, gone=1), set()),
             (RecheckResult(checked=3, failed=1), {"RECHECK_FAILED"}),
             (RecheckResult(error_type="Error"), {"RECHECK_FAILED"}),
+            (RecheckResult(gone=3, gone_unjudged=3), {"RECHECK_FAILED"}),
+            (RecheckResult(gone=2, gone_unjudged=2), set()),
             (
                 RecheckResult(checked=1, unknown_statuses={"paused"}),
                 {"POSTING_STATUS_UNKNOWN"},
@@ -76,6 +78,12 @@ class RunReportTest(unittest.TestCase):
         for rechecks, expected in cases:
             with self.subTest(rechecks=rechecks):
                 self.assertEqual(self.found(_report(rechecks=rechecks)), expected)
+
+    def test_모르는_상태_장애는_다른_공고가_정상이어도_저절로_닫히지_않는다(self):
+        result = judge(_report(rechecks=RecheckResult(checked=10)))
+
+        self.assertIn("RECHECK_FAILED", result.healthy)
+        self.assertNotIn("POSTING_STATUS_UNKNOWN", result.healthy)
 
     def test_회사만_읽은_회차도_차단이_풀린_것으로_본다(self):
         result = judge(

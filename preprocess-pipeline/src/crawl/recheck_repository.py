@@ -17,6 +17,7 @@ MAX_GONE_CHECKS = 3
 
 _NOW = "timezone('Asia/Seoul', now())"
 
+# 마감일이 지난 공고도 포함. 원티드가 마감일을 늘릴 수 있음(사용자 결정 2026-12-27)
 # 방금 시도한 공고는 맨 뒤. 앞자리를 늘 실패하는 공고가 차지하면 나머지를 못 읽음
 _SELECT_TARGETS_SQL = f"""
 SELECT p.id, p.source_url, p.raw_hash, c.detail
@@ -25,7 +26,6 @@ SELECT p.id, p.source_url, p.raw_hash, c.detail
   JOIN crawl_candidate c ON c.url = p.source_url
  WHERE p.platform = 'WANTED' AND p.source_closed_at IS NULL AND c.detail IS NOT NULL
    AND s.is_active AND s.posting_status = 'OPEN'
-   AND (s.closed_date IS NULL OR s.closed_date >= ({_NOW})::date)
    AND COALESCE(p.last_checked_at, p.created_at) < {_NOW} - make_interval(days => %s)
    AND (p.check_failed_count < %s OR p.check_attempted_at < {_NOW} - make_interval(hours => %s))
  ORDER BY COALESCE(p.check_attempted_at, p.last_checked_at, p.created_at), p.id

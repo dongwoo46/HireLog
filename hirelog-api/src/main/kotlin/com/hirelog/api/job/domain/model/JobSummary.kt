@@ -33,7 +33,7 @@ import java.util.Objects
  *
  * 제약:
  * - JobSnapshot과 1:1 관계
- * - 원문을 다시 읽어 바뀐 본문과 마감 여부만 생성 이후에 고친다
+ * - 원문을 다시 읽어 바뀐 본문과 마감 여부, 관리자가 고친 직무만 생성 이후에 고친다
  */
 @Entity
 @Table(
@@ -208,7 +208,7 @@ class JobSummary protected constructor(
     @Column(name = "additional_info", columnDefinition = "TEXT")
     var additionalInfo: String? = null,
     /**
-     * 다시 읽은 원본의 본문이 달라진 것을 반영한 시각. 화면에 표시
+     * 다시 읽은 원본에서 본문, 마감일, 경력의 변경을 확인한 시각. 화면에 표시
      */
     @Column(name = "content_changed_at")
     var contentChangedAt: LocalDateTime? = null,

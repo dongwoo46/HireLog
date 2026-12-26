@@ -4,6 +4,7 @@ import com.hirelog.api.common.logging.log
 import com.hirelog.api.incident.application.IncidentWriteService
 import com.hirelog.api.incident.domain.IncidentKind
 import org.springframework.core.NestedRuntimeException
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
@@ -30,6 +31,10 @@ class PostingRecheckApplyScheduler(
     private fun applySafely(snapshotId: Long): Boolean =
         try {
             applyService.apply(snapshotId)
+        } catch (e: OptimisticLockingFailureException) {
+            // 관리자가 같은 공고를 고치는 중. 요청이 남아 다음 주기에 반영
+            log.warn("[POSTING_RECHECK_APPLY_CONFLICT] snapshotId={}", snapshotId, e)
+            false
         } catch (e: NestedRuntimeException) {
             reportFailure(snapshotId, e)
         } catch (e: IllegalStateException) {
@@ -49,6 +54,7 @@ class PostingRecheckApplyScheduler(
             "다시 읽은 공고를 화면에 반영하지 못했어요.",
             mapOf("snapshotId" to snapshotId, "error" to cause.javaClass.simpleName),
         )
+        applyService.closeAndPostpone(snapshotId)
         return false
     }
 

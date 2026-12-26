@@ -10,7 +10,6 @@ from crawl.scheduler import next_run_after, run_forever
 
 
 class NextRunAfterTest(unittest.TestCase):
-
     def test_다음_정각이다(self):
         cases = (
             (datetime(2026, 12, 16, 7, 59, 59), datetime(2026, 12, 16, 8, 0)),
@@ -33,13 +32,13 @@ class NextRunAfterTest(unittest.TestCase):
 
 
 class RunScheduledTest(unittest.TestCase):
-
     def setUp(self):
         self.relay = self._patch("pick_relay", return_value="http://relay:8899")
         self._patch("read_dsn", return_value="dsn")
         self.targets = self._patch("fetch_detail_targets", return_value=["url"])
         self.companies = self._patch("fetch_company_targets", return_value=[])
-        self.run = self._patch("run", return_value=0)
+        self.rechecks = self._patch("fetch_recheck_targets", return_value=[])
+        self.crawl = self._patch("run", return_value=0)
 
     def _patch(self, name, **kwargs):
         patcher = mock.patch.object(scheduler, name, **kwargs)
@@ -49,7 +48,7 @@ class RunScheduledTest(unittest.TestCase):
     def test_준비되면_수집한다(self):
         scheduler.run_scheduled(False)
 
-        self.run.assert_called_once_with(False)
+        self.crawl.assert_called_once_with(False)
 
     def test_중계기가_모두_꺼져_있으면_기록_없이_건너뛴다(self):
         self.relay.side_effect = RelayUnavailableError("off")
@@ -57,14 +56,14 @@ class RunScheduledTest(unittest.TestCase):
         with self.assertLogs("crawl.scheduler", level="WARNING"):
             self.assertEqual(scheduler.run_scheduled(True), 0)
 
-        self.run.assert_not_called()
+        self.crawl.assert_not_called()
 
     def test_본문만_읽는_시각에_읽을_공고가_없으면_건너뛴다(self):
         self.targets.return_value = []
 
         self.assertEqual(scheduler.run_scheduled(False), 0)
 
-        self.run.assert_not_called()
+        self.crawl.assert_not_called()
 
     def test_남은_본문이_없어도_읽을_회사가_있으면_수집한다(self):
         self.targets.return_value = []
@@ -72,14 +71,22 @@ class RunScheduledTest(unittest.TestCase):
 
         scheduler.run_scheduled(False)
 
-        self.run.assert_called_once_with(False)
+        self.crawl.assert_called_once_with(False)
+
+    def test_다시_확인할_공고만_있어도_수집한다(self):
+        self.targets.return_value = []
+        self.rechecks.return_value = ["posting"]
+
+        scheduler.run_scheduled(False)
+
+        self.crawl.assert_called_once_with(False)
 
     def test_목록을_읽는_시각에는_남은_본문이_없어도_수집한다(self):
         self.targets.return_value = []
 
         scheduler.run_scheduled(True)
 
-        self.run.assert_called_once_with(True)
+        self.crawl.assert_called_once_with(True)
 
     def test_예외_메시지는_로그에_남기지_않는다(self):
         with self.assertLogs("crawl.scheduler", level="ERROR") as logs:
@@ -123,7 +130,6 @@ class _FakeStop:
 
 
 class RunForeverTest(unittest.TestCase):
-
     def test_매시간_실행하고_목록은_4시간마다_읽는다(self):
         clock = _Clock(datetime(2026, 12, 16, 7, 0))
         calls = []

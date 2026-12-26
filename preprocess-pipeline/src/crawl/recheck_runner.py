@@ -42,6 +42,8 @@ class RecheckResult:
     failed: int = 0
     # 사라진 페이지(404·410). 내려간 공고라 장애가 아님
     gone: int = 0
+    # 다른 공고를 못 읽어 내려간 것인지 주소가 바뀐 것인지 모르는 404·410
+    gone_unjudged: int = 0
     failures: Dict[str, int] = field(default_factory=dict)
     unknown_statuses: Set[str] = field(default_factory=set)
     # 재확인 단계 전체를 멈춘 예외. DSN 비밀번호가 메시지에 실릴 수 있어 종류만 저장
@@ -155,5 +157,6 @@ def _settle_gone(
     if can_judge:
         record_gone(dsn, [target.snapshot_id for target in gone])
         return
+    result.gone_unjudged = len(gone)
     for target in gone:
         record_check_failure(dsn, target.snapshot_id)

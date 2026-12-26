@@ -294,19 +294,26 @@ def _recheck_checks(report: RunReport) -> List[_Check]:
     rechecks = report.rechecks
     errored = rechecks.error_type is not None
     tried = rechecks.checked > 0 or rechecks.failed > 0
+    url_suspected = rechecks.gone_unjudged >= MIN_GONE_TO_SUSPECT_URL
+    not_read = rechecks.failed + rechecks.gone_unjudged
     unknown = sorted(rechecks.unknown_statuses)
     return [
         _Check(
             judged=tried or errored,
-            broken=errored or rechecks.failed > 0,
+            broken=errored or rechecks.failed > 0 or url_suspected,
             incident=Incident(
                 "RECHECK_FAILED",
-                f"저장한 공고를 다시 읽지 못했어요: {rechecks.error_type or rechecks.failed}",
-                {"failures": rechecks.failures, "error_type": rechecks.error_type},
+                f"저장한 공고를 다시 읽지 못했어요: {rechecks.error_type or f'{not_read}건'}",
+                {
+                    "failures": rechecks.failures,
+                    "gone": rechecks.gone_unjudged,
+                    "error_type": rechecks.error_type,
+                },
             ),
         ),
         _Check(
-            judged=rechecks.checked > 0,
+            # 다른 공고가 정상이어도 풀린 것이 아님. 관리자가 확인하고 닫음
+            judged=False,
             broken=bool(unknown),
             incident=Incident(
                 "POSTING_STATUS_UNKNOWN",

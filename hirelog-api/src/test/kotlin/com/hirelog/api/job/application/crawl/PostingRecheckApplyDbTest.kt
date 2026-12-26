@@ -3,6 +3,7 @@ package com.hirelog.api.job.application.crawl
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -108,6 +109,40 @@ class PostingRecheckApplyDbTest : PostgresJpaTestBase() {
         assertThat(summary()["closed_at"]).isNotNull()
         assertThat(summary()["content_changed_at"]).isNull()
         assertThat(eventCount()).isEqualTo(2)
+    }
+
+    @Test
+    @DisplayName("본문을 읽을 수 없는 공고도 마감은 반영하고 요청은 맨 뒤로 미룬다")
+    fun closesPostingWithBrokenBody() {
+        val snapshotId = storePosting()
+        recheck(snapshotId, newDetail = "{}", closed = true)
+        jdbc.update("UPDATE job_snapshot SET apply_requested_at = '2026-01-01' WHERE id = ?", snapshotId)
+
+        assertThatThrownBy { service.apply(snapshotId) }.isInstanceOf(IllegalArgumentException::class.java)
+        entityManager.clear()
+        service.closeAndPostpone(snapshotId)
+        entityManager.flush()
+
+        assertThat(summary()["posting_status"]).isEqualTo("CLOSED")
+        assertThat(eventCount()).isEqualTo(2)
+        assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM job_snapshot WHERE apply_requested_at > '2026-01-02'",
+                Int::class.java,
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("변경 날짜는 반영한 때가 아니라 수집기가 확인한 때다")
+    fun keepsConfirmedTime() {
+        val snapshotId = storePosting()
+        recheck(snapshotId, newDetail = detail.replace("재택근무", "주 4일 근무"))
+        jdbc.update("UPDATE job_snapshot SET content_changed_at = '2026-12-01 23:55' WHERE id = ?", snapshotId)
+
+        apply(snapshotId)
+
+        assertThat(summary()["content_changed_at"].toString()).startsWith("2026-12-01 23:55")
     }
 
     @Test

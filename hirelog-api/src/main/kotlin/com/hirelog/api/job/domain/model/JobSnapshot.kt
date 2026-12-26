@@ -194,6 +194,11 @@ class JobSnapshot protected constructor(
     @Column(name = "source_closed_at", insertable = false, updatable = false)
     val sourceClosedAt: LocalDateTime? = null
 
+    /** 반영에 실패한 요청을 맨 뒤로 보냄. 늘 실패하는 공고가 앞자리를 막지 않기 위함 */
+    fun postponeApply(now: LocalDateTime) {
+        applyRequestedAt = now
+    }
+
     fun completeApply() {
         applyRequestedAt = null
     }

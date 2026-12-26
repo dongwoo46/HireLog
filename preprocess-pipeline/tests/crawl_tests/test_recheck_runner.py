@@ -87,6 +87,7 @@ class RecheckRunnerTest(unittest.TestCase):
         self.run_rechecks()
 
         self.assertTrue(self.saved().closed)
+        self.assertFalse(self.saved().changed)
         self.assertEqual(self.result.closed, 1)
 
     def test_모르는_상태는_마감으로_바꾸지_않고_센다(self):

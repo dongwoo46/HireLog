@@ -69,6 +69,11 @@ const JobSummaryDetailPage = () => {
   const isAdmin = user?.role === "ADMIN";
 
   const [jd, setJd] = useState<JobSummaryDetailView | null>(null);
+  // jd 를 바꾸면 준비 기록을 다시 읽어 쓰던 메모가 사라짐
+  const [correctedPosition, setCorrectedPosition] = useState<{
+    positionId: number;
+    positionName: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("detail");
@@ -117,7 +122,10 @@ const JobSummaryDetailPage = () => {
     setLoadFailed(false);
     jdSummaryService
       .getDetail(Number(id))
-      .then(setJd)
+      .then((detail) => {
+        setJd(detail);
+        setCorrectedPosition(null);
+      })
       .catch((error) => {
         console.error(error);
         setLoadFailed(true);
@@ -509,10 +517,10 @@ const JobSummaryDetailPage = () => {
         </button>
 
         <PostingHeader
-          jd={jd}
+          jd={{ ...jd, ...correctedPosition }}
           canCorrectPosition={isAdmin}
           onPositionCorrected={({ id: positionId, name: positionName }) =>
-            setJd({ ...jd, positionId, positionName })
+            setCorrectedPosition({ positionId, positionName })
           }
         />
 

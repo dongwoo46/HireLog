@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '5s';
+
 -- 주 1회 재확인. 수집기가 job_snapshot 에 결과를 쓰고, API 가 apply_requested_at 을 보고 job_summary 에 반영
 ALTER TABLE job_snapshot
     ADD COLUMN last_checked_at    TIMESTAMP,

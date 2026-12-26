@@ -82,7 +82,7 @@ class RecheckRepositoryDbTest(unittest.TestCase):
         self.insert(4, active=False)
         self.insert(5, closed_date="2020-01-01")
 
-        self.assertEqual(self.target_urls(), [_url(1)])
+        self.assertEqual(self.target_urls(), [_url(1), _url(5)])
 
     def test_확인한_공고는_다시_읽지_않는다(self):
         snapshot_id = self.insert(1)
