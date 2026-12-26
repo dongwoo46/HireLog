@@ -1,7 +1,7 @@
 # src/crawl/wanted_collector.py
 
 import logging
-from typing import AbstractSet, Callable, List, NamedTuple, Optional, Sequence
+from typing import AbstractSet, Any, Callable, List, NamedTuple, Optional, Sequence
 from urllib.parse import urlparse
 
 from playwright.sync_api import Error as PlaywrightError
@@ -56,6 +56,7 @@ DEFAULT_ACTION_TIMEOUT_MS = 30_000
 # 요청 간격. 2026-12-26 운영 첫 수집이 차단돼 늘림
 SCROLL_INTERVAL_MS = 8_000
 DETAIL_INTERVAL_MS = 10_000
+COMPANY_INTERVAL_MS = 15_000
 TAGS_TIMEOUT_MS = 15_000
 TAGS_LOADED_SCRIPT = "() => !document.querySelector('[class*=\"Tags__Dimmed\"]')"
 
@@ -152,6 +153,25 @@ def collect_details(
 
     한 건의 실패는 on_failure 로 알리고 다음 공고로 넘어간다. 차단은 즉시 전체를 중단한다.
     """
+    _collect_pages(urls, on_html, on_failure, interval_ms, _detail_html)
+
+
+def collect_companies(
+    urls: Sequence[str],
+    on_html: Callable[[str, str], None],
+    on_failure: Callable[[str, Exception], None],
+) -> None:
+    """회사 페이지를 공고 상세와 같은 규칙으로 읽는다. 데이터가 첫 응답에 있어 화면 로딩은 기다리지 않는다."""
+    _collect_pages(urls, on_html, on_failure, COMPANY_INTERVAL_MS, _page_html)
+
+
+def _collect_pages(
+    urls: Sequence[str],
+    on_html: Callable[[str, str], None],
+    on_failure: Callable[[str, Exception], None],
+    interval_ms: int,
+    read_html: Callable[[Any, str], str],
+) -> None:
     if not urls:
         return
     blocked_urls: List[str] = []
@@ -159,7 +179,9 @@ def collect_details(
         browser = _launch(playwright)
         try:
             page = _new_page(browser, blocked_urls)
-            _visit_details(page, urls, blocked_urls, on_html, on_failure, interval_ms)
+            _visit_details(
+                page, urls, blocked_urls, on_html, on_failure, interval_ms, read_html
+            )
         finally:
             _close_quietly(browser)
 
@@ -171,13 +193,14 @@ def _visit_details(
     on_html: Callable[[str, str], None],
     on_failure: Callable[[str, Exception], None],
     interval_ms: int,
+    read_html: Callable[[Any, str], str],
 ) -> None:
     for index, url in enumerate(urls):
         if index:
             page.wait_for_timeout(interval_ms)
             _raise_if_blocked(blocked_urls)
         try:
-            html = _detail_html(page, url)
+            html = read_html(page, url)
         except (PlaywrightError, DetailUnavailableError) as exc:
             _raise_if_blocked(blocked_urls, cause=exc)
             logger.warning(
@@ -190,15 +213,24 @@ def _visit_details(
         on_html(url, html)
 
 
-def _detail_html(page, url: str) -> str:
+def _open_page(page, url: str) -> None:
     response = page.goto(
         url, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS
     )
     status = getattr(response, "status", None)
     if status in BLOCK_STATUSES:
-        raise CollectBlockedError(f"detail page blocked: status={status}")
+        raise CollectBlockedError(f"page blocked: status={status} url={url}")
     if status != 200:
         raise DetailUnavailableError(status)
+
+
+def _page_html(page, url: str) -> str:
+    _open_page(page, url)
+    return page.content()
+
+
+def _detail_html(page, url: str) -> str:
+    _open_page(page, url)
     page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
     # 태그는 화면이 열린 뒤 채워짐. 로딩용 빈 칸이 사라질 때까지 대기
     page.wait_for_function(TAGS_LOADED_SCRIPT, timeout=TAGS_TIMEOUT_MS)

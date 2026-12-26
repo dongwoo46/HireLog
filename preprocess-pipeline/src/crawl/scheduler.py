@@ -1,7 +1,7 @@
 # src/crawl/scheduler.py
 #
 # 원티드 수집을 매시간(KST) 실행하는 상주 스케줄러.
-# 목록은 4시간마다 읽고 나머지 시각에는 남은 본문만 읽는다.
+# 목록은 4시간마다 읽고 나머지 시각에는 남은 본문과 회사만 읽는다.
 # 집 중계기가 모두 꺼져 있거나 읽을 것이 없는 시각은 실행 기록 없이 건너뛴다.
 # preprocess 컨테이너의 별도 프로세스로 돈다 (main_kafka.py 가 CRAWL_SCHEDULE_ENABLED=true 일 때 띄움).
 #
@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from crawl.candidate_repository import fetch_detail_targets
+from crawl.company_repository import fetch_company_targets
 from crawl.database import read_dsn
 from crawl.main import EXIT_OK, run
 from crawl.relay_client import RelayUnavailableError, pick_relay
@@ -61,10 +62,14 @@ def run_scheduled(read_lists: bool) -> int:
     except RelayUnavailableError:
         logger.warning("[CRAWL_SKIPPED_NO_RELAY]", exc_info=True)
         return EXIT_OK
-    if not read_lists and not fetch_detail_targets(read_dsn(), 1):
+    if not read_lists and not _has_pages_to_read(read_dsn()):
         logger.info("[CRAWL_SKIPPED_NOTHING_TO_READ]")
         return EXIT_OK
     return run(read_lists)
+
+
+def _has_pages_to_read(dsn: str) -> bool:
+    return bool(fetch_detail_targets(dsn, 1) or fetch_company_targets(dsn, 1))
 
 
 def run_forever(

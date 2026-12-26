@@ -1,0 +1,21 @@
+{
+  "info": {
+    "name": "예시회사",
+    "wantedCompanyId": 7,
+    "description": "회사 소개",
+    "industryName": "IT, 컨텐츠",
+    "foundedYear": 2020,
+    "link": "www.example.com",
+    "address": { "location": "서울", "full_location": "서울 관악구 1" },
+    "companyTags": [
+      { "id": 10431, "title": "스톡옵션", "tag_category_id": 1 },
+      { "id": 10403, "title": "51~300명", "tag_category_id": 3 }
+    ]
+  },
+  "summary": {
+    "detail": { "corpType": "주식회사", "ownerName": null },
+    "sales": { "total": 28794424000, "source": "KODATA", "updatedAt": "2024-12-31" },
+    "salary": { "salary": 52154032, "source": "NPS", "updatedAt": "2026-12-04T08:14:52+09:00" },
+    "employee": { "total": 70, "hired": null, "left": null, "source": "NPS", "updatedAt": "2026-12-04T08:13:31+09:00" }
+  }
+}

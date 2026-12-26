@@ -2,6 +2,8 @@ package com.hirelog.api.job.presentation.controller
 
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
+import com.hirelog.api.company.application.CompanyInfoReadService
+import com.hirelog.api.company.application.view.CompanyInfoView
 import com.hirelog.api.job.application.intake.JdIntakeService
 import com.hirelog.api.job.application.intake.UrlIntakeResult
 import com.hirelog.api.job.application.summary.JobSummaryReadService
@@ -25,7 +27,8 @@ import org.springframework.web.bind.annotation.*
 class JobSummaryController(
     private val jdIntakeService: JdIntakeService,
     private val readService: JobSummaryReadService,
-    private val jobSummaryWriteService: JobSummaryWriteService
+    private val jobSummaryWriteService: JobSummaryWriteService,
+    private val companyInfoReadService: CompanyInfoReadService
 ) {
 
     /**
@@ -71,6 +74,18 @@ class JobSummaryController(
         val detail = readService.getDetail(id, member?.memberId)
             ?: throw IllegalArgumentException("JobSummary not found: $id")
         return ResponseEntity.ok(detail)
+    }
+
+    /**
+     * 공고를 낸 회사 정보
+     *
+     * 아직 모으지 못했거나 직접 등록한 공고면 204. 상세와 나눠 회사 조회가 실패해도 본문은 열림
+     */
+    @GetMapping("/{id}/company")
+    fun getCompany(@PathVariable id: Long): ResponseEntity<CompanyInfoView> {
+        val company = readService.getDetail(id, null)?.sourceUrl?.let(companyInfoReadService::findByPostingUrl)
+            ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(company)
     }
 
     /**
