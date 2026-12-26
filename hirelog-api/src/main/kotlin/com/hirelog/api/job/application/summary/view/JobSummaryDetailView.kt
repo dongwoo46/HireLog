@@ -1,6 +1,9 @@
 package com.hirelog.api.job.application.summary.view
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.hirelog.api.job.domain.type.CareerType
+import com.hirelog.api.job.domain.type.PostingStatus
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -63,4 +66,11 @@ data class JobSummaryDetailView(
     val memberJobSummaryId: Long? = null,
     val memberSaveType: String? = null,
     val createdAt: LocalDateTime = LocalDateTime.now(),
-)
+    @JsonIgnore
+    val postingStatus: PostingStatus = PostingStatus.OPEN,
+    val closedDate: LocalDate? = null,
+) {
+    /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
+    val closed: Boolean
+        get() = postingStatus.isClosedOn(LocalDate.now(), closedDate)
+}

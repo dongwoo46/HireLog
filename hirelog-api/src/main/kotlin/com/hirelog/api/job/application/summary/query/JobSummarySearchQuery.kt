@@ -1,6 +1,7 @@
 package com.hirelog.api.job.application.summary.query
 
 import com.hirelog.api.job.domain.type.CareerType
+import com.hirelog.api.job.domain.type.PostingStatus
 import java.time.LocalDate
 
 data class JobSummarySearchQuery(
@@ -24,6 +25,8 @@ data class JobSummarySearchQuery(
     /** 등록일(createdAt) 범위. 두 날짜 모두 포함한다 */
     val createdFrom: LocalDate? = null,
     val createdTo: LocalDate? = null,
+    /** 모집 중 또는 마감만 찾기. 비우면 전체 */
+    val postingStatus: PostingStatus? = null,
 ) {
     enum class SortBy {
         CREATED_AT_DESC,

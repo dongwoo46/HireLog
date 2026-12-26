@@ -31,6 +31,8 @@ class JobSummaryJpaCommandAdapter(
 
     override fun findByJobSnapshotId(jobSnapshotId: Long): JobSummary? = repository.findByJobSnapshotId(jobSnapshotId)
 
+    override fun findAllByIds(ids: List<Long>): List<JobSummary> = repository.findAllById(ids)
+
     override fun findAllForReindex(
         lastId: Long,
         size: Int,

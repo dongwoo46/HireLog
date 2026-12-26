@@ -2,6 +2,7 @@ package com.hirelog.api.job.presentation.controller.dto.request
 
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.domain.type.CareerType
+import com.hirelog.api.job.domain.type.PostingStatus
 import java.time.LocalDate
 
 data class JobSummarySearchReq(
@@ -35,6 +36,8 @@ data class JobSummarySearchReq(
     /** 등록일 범위(yyyy-MM-dd). 두 날짜 모두 포함한다 */
     val createdFrom: LocalDate? = null,
     val createdTo: LocalDate? = null,
+    /** OPEN 은 모집 중, CLOSED 는 마감. 비우면 전체 */
+    val postingStatus: PostingStatus? = null,
 ) {
     private fun <T> merge(
         single: T?,
@@ -90,6 +93,7 @@ data class JobSummarySearchReq(
                 }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
             createdFrom = createdFrom,
             createdTo = createdTo,
+            postingStatus = postingStatus,
         )
     }
 }

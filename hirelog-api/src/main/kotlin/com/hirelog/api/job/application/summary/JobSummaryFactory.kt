@@ -2,6 +2,7 @@ package com.hirelog.api.job.application.summary
 
 import com.hirelog.api.common.config.properties.LlmProperties
 import com.hirelog.api.common.domain.LlmProvider
+import com.hirelog.api.job.application.snapshot.port.JobSnapshotCommand
 import com.hirelog.api.job.application.summary.view.JobSummaryInsightResult
 import com.hirelog.api.job.application.summary.view.JobSummaryLlmResult
 import com.hirelog.api.job.domain.model.JobSummary
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class JobSummaryFactory(
     private val llmProperties: LlmProperties,
+    private val snapshotCommand: JobSnapshotCommand,
 ) {
     fun create(
         snapshotId: Long,
@@ -19,6 +21,7 @@ class JobSummaryFactory(
         result: JobSummaryLlmResult,
         sourceUrl: String?,
     ): JobSummary {
+        val snapshot = checkNotNull(snapshotCommand.findById(snapshotId)) { "Snapshot not found. id=$snapshotId" }
         val withoutLlm = result.llmProvider == LlmProvider.NONE
         return JobSummary.create(
             jobSnapshotId = snapshotId,
@@ -48,6 +51,7 @@ class JobSummaryFactory(
             llmProvider = if (withoutLlm) LlmProvider.NONE else llmProperties.provider,
             llmModel = if (withoutLlm) LlmProvider.NONE.name else llmProperties.model,
             sourceUrl = sourceUrl,
+            closedDate = snapshot.closedDate,
         )
     }
 

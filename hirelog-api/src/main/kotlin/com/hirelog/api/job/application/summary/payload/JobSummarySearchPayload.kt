@@ -47,6 +47,9 @@ data class JobSummarySearchPayload(
     val questionsToAsk: String?,
     val considerations: String?,
     val createdAt: String, // ISO-8601 형식
+    // null 이면 다음 시작 때 JobSummaryPostingFieldsBackfill 이 채움
+    val postingStatus: String?,
+    val closedDate: String?,
     // === 임베딩 벡터 (k-NN 검색용) ===
     // null: 임베딩 서버 호출 실패 시 (BM25 검색은 동작)
     val embeddingVector: List<Float>? = null,
@@ -94,6 +97,8 @@ data class JobSummarySearchPayload(
                 questionsToAsk = outbox.questionsToAsk,
                 considerations = outbox.considerations,
                 createdAt = outbox.createdAt,
+                postingStatus = outbox.postingStatus,
+                closedDate = outbox.closedDate,
             )
     }
 }

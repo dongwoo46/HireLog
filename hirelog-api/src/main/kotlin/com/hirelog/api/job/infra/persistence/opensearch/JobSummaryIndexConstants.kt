@@ -55,6 +55,8 @@ object JobSummaryIndexConstants {
 
         // 메타
         const val CREATED_AT = "createdAt"
+        const val POSTING_STATUS = "postingStatus"
+        const val CLOSED_DATE = "closedDate"
 
         // Multi-field suffixes
         const val ENGLISH_SUFFIX = "english"

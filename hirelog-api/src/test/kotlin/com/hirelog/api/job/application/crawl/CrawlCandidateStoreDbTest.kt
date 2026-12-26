@@ -35,6 +35,7 @@ import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDate
 
 @DataJpaTest
 @Import(CrawlCandidateStoreDbTest.StoreConfig::class)
@@ -159,6 +160,22 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         assertThat(row["is_active"]).isEqualTo(true)
         assertThat(countOf("outbox_event")).isEqualTo(1)
         assertThat(statusOf(id)).isEqualTo("SUBMITTED")
+    }
+
+    @Test
+    @DisplayName("마감일이 공고와 색인 이벤트에 들어가고, 지난 공고는 상세에서 마감으로 보인다")
+    fun storesClosedDate() {
+        submit(insert(1, "백엔드 개발자", detail = detail.replace("\"due_time\": null", "\"due_time\": \"2026-01-31\"")))
+
+        val row = jdbc.queryForMap("SELECT id, posting_status, closed_date, closed_at FROM job_summary")
+        assertThat(row["posting_status"]).isEqualTo("OPEN")
+        assertThat(row["closed_date"].toString()).isEqualTo("2026-01-31")
+        assertThat(row["closed_at"]).isNull()
+        assertThat(textsOf("SELECT payload::text FROM outbox_event").single())
+            .contains("closedDate", "2026-01-31", "postingStatus")
+        val view = summaries.findDetailById((row["id"] as Number).toLong(), null)!!
+        assertThat(view.closedDate).isEqualTo(LocalDate.of(2026, 1, 31))
+        assertThat(view.closed).isTrue()
     }
 
     @Test

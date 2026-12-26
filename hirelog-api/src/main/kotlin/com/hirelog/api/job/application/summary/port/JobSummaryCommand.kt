@@ -45,6 +45,8 @@ interface JobSummaryCommand {
      */
     fun findByJobSnapshotId(jobSnapshotId: Long): JobSummary?
 
+    fun findAllByIds(ids: List<Long>): List<JobSummary>
+
     /**
      * 전체 재인덱싱용 커서 기반 조회
      *

@@ -1,6 +1,7 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.domain.type.PostingStatus
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -75,5 +76,23 @@ class JobSummaryOpenSearchQueryTest {
 
         assertTrue(rendered.contains("\"range\""))
         assertTrue(rendered.contains("백엔드"))
+    }
+
+    @Test
+    fun `모집 중은 마감으로 확인됐거나 마감일이 지난 공고를 뺀다`() {
+        val rendered = render(JobSummarySearchQuery(postingStatus = PostingStatus.OPEN))
+
+        assertTrue(rendered.contains("\"must_not\""))
+        assertTrue(rendered.contains("\"postingStatus\":{\"query\":\"CLOSED\"}"))
+        assertTrue(rendered.contains("\"closedDate\":{\"lt\":\"${LocalDate.now()}\"}"))
+    }
+
+    @Test
+    fun `마감은 둘 중 하나에 해당하는 공고만 남긴다`() {
+        val rendered = render(JobSummarySearchQuery(postingStatus = PostingStatus.CLOSED))
+
+        assertTrue(rendered.contains("\"should\""))
+        assertTrue(rendered.contains("\"minimum_should_match\":\"1\""))
+        assertFalse(rendered.contains("must_not"))
     }
 }

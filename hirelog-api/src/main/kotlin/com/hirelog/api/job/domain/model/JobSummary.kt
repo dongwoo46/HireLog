@@ -5,6 +5,7 @@ import com.hirelog.api.common.infra.jpa.entity.VersionedEntity
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.CompanySize
+import com.hirelog.api.job.domain.type.PostingStatus
 import jakarta.persistence.Column
 import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
@@ -15,6 +16,8 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.Table
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Job Description 요약 엔티티 (Read Model)
@@ -238,6 +241,19 @@ class JobSummary protected constructor(
      */
     @Column(name = "is_active", nullable = false)
     var isActive: Boolean = true,
+    /**
+     * 채용 지원 마감일. 상시채용이거나 모르면 null
+     */
+    @Column(name = "closed_date")
+    var closedDate: LocalDate? = null,
+    @Enumerated(EnumType.STRING)
+    @Column(name = "posting_status", nullable = false, length = 20)
+    var postingStatus: PostingStatus = PostingStatus.OPEN,
+    /**
+     * 마감을 확인한 시각
+     */
+    @Column(name = "closed_at")
+    var closedAt: LocalDateTime? = null,
 ) : VersionedEntity() {
     /**
      * 비활성화 처리
@@ -304,6 +320,7 @@ class JobSummary protected constructor(
             sourceUrl: String? = null,
             benefits: String? = null,
             additionalInfo: String? = null,
+            closedDate: LocalDate? = null,
         ): JobSummary =
             JobSummary(
                 jobSnapshotId = jobSnapshotId,
@@ -334,6 +351,7 @@ class JobSummary protected constructor(
                 llmModel = llmModel,
                 sourceUrl = sourceUrl,
                 isActive = true,
+                closedDate = closedDate,
             )
     }
 }

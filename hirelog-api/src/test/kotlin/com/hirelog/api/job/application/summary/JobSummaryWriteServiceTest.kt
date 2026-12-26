@@ -45,7 +45,7 @@ class JobSummaryWriteServiceTest {
         service =
             JobSummaryWriteService(
                 summaryCommand,
-                JobSummaryFactory(llmProperties),
+                JobSummaryFactory(llmProperties, mockk()),
                 JobSummaryOutboxPublisher(objectMapper, outboxEventWriteService),
                 processingCommand,
                 processingQuery,

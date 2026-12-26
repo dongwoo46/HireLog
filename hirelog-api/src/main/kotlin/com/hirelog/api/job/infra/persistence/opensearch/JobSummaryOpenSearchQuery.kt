@@ -7,6 +7,7 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.query.SearchCursor
+import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.Fields
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.INDEX_NAME
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
@@ -270,6 +271,8 @@ class JobSummaryOpenSearchQuery(
         buildCreatedAtRangeQuery(query.createdFrom, query.createdTo)
             ?.let { filterQueries += it }
 
+        query.postingStatus?.let { filterQueries += buildPostingStatusQuery(it) }
+
         if (filterQueries.isNotEmpty()) {
             filterQueries.forEach { boolQuery.filter(it) }
         }
@@ -296,6 +299,25 @@ class JobSummaryOpenSearchQuery(
         to?.let { range.lt(JsonData.of(it.plusDays(1).atStartOfDay().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME))) }
 
         return Query.of { q -> q.range(range.build()) }
+    }
+
+    /** PostingStatus.isClosedOn 과 같은 조건. 값이 없는 옛 문서는 모집 중으로 나옴 */
+    private fun buildPostingStatusQuery(status: PostingStatus): Query {
+        val confirmed =
+            Query.of { q ->
+                // term 은 필드가 text 로 만들어진 색인에서 아무것도 못 찾음
+                q.match { m -> m.field(Fields.POSTING_STATUS).query(FieldValue.of(PostingStatus.CLOSED.name)) }
+            }
+        val expired =
+            Query.of { q ->
+                q.range { r -> r.field(Fields.CLOSED_DATE).lt(JsonData.of(LocalDate.now().toString())) }
+            }
+        val builder = BoolQuery.Builder()
+        when (status) {
+            PostingStatus.OPEN -> builder.mustNot(confirmed, expired)
+            PostingStatus.CLOSED -> builder.should(confirmed, expired).minimumShouldMatch("1")
+        }
+        return Query.of { q -> q.bool(builder.build()) }
     }
 
     private fun buildStringTermsQuery(
@@ -527,6 +549,8 @@ class JobSummaryOpenSearchQuery(
                 summaryText = source[Fields.SUMMARY_TEXT] as? String ?: "",
                 techStackParsed = source[Fields.TECH_STACK_PARSED] as? List<String>,
                 createdAt = parseDateTime(source[Fields.CREATED_AT]),
+                postingStatus = (source[Fields.POSTING_STATUS] as? String)?.let(PostingStatus::valueOf) ?: PostingStatus.OPEN,
+                closedDate = (source[Fields.CLOSED_DATE] as? String)?.let(LocalDate::parse),
             )
         } catch (e: Exception) {
             log.warn("[OPENSEARCH_MAPPING_ERROR] Failed to map source: {}", e.message)

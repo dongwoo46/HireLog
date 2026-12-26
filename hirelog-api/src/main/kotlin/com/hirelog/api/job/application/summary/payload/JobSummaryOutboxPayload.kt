@@ -52,6 +52,9 @@ data class JobSummaryOutboxPayload(
     val considerations: String?,
     // ISO-8601 형식
     val createdAt: String,
+    // 배포 전에 쌓인 메시지에는 없음. OPEN 으로 메우면 마감일을 잃은 채 색인됨
+    val postingStatus: String? = null,
+    val closedDate: String? = null,
 ) {
     companion object {
         private val ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME
@@ -100,6 +103,8 @@ data class JobSummaryOutboxPayload(
                 questionsToAsk = entity.insight.questionsToAsk,
                 considerations = entity.insight.considerations,
                 createdAt = entity.createdAt.format(ISO_FORMATTER),
+                postingStatus = entity.postingStatus.name,
+                closedDate = entity.closedDate?.toString(),
             )
 
         private fun parseTechStack(techStack: String?): List<String>? {
