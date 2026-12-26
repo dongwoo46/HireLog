@@ -5830,10 +5830,6 @@
         <error line="187" column="72" source="standard:function-signature" />
         <error line="188" column="26" source="standard:multiline-expression-wrapping" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/port/MemberJobSummaryCommand.kt">
-        <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="26" column="27" source="standard:trailing-comma-on-declaration-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/port/MemberJobSummaryQuery.kt">
         <error line="24" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="35" column="18" source="standard:trailing-comma-on-declaration-site" />
@@ -6157,13 +6153,6 @@
         <error line="28" column="23" source="standard:function-expression-body" />
         <error line="33" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/adapter/MemberJobSummaryJpaCommand.kt">
-        <error line="18" column="61" source="standard:trailing-comma-on-declaration-site" />
-        <error line="20" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="23" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="24" column="26" source="standard:function-expression-body" />
-        <error line="27" column="40" source="standard:trailing-comma-on-call-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/adapter/MemberJobSummaryJpaQuery.kt">
         <error line="26" column="64" source="standard:trailing-comma-on-declaration-site" />
         <error line="28" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -6286,11 +6275,6 @@
         <error line="258" column="26" source="standard:multiline-expression-wrapping" />
         <error line="264" column="31" source="standard:multiline-expression-wrapping" />
         <error line="266" column="39" source="standard:trailing-comma-on-call-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/MemberJobSummaryJpaRepository.kt">
-        <error line="14" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="17" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="21" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/ReviewLikeJpaRepository.kt">
         <error line="9" column="35" source="standard:function-signature" />

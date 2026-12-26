@@ -15,20 +15,26 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Component
 class MemberJobSummaryJpaCommand(
-    private val jpaRepository: MemberJobSummaryJpaRepository
+    private val jpaRepository: MemberJobSummaryJpaRepository,
 ) : MemberJobSummaryCommand {
-
     override fun findEntityByMemberIdAndJobSummaryId(
         memberId: Long,
-        jobSummaryId: Long
-    ): MemberJobSummary? {
-        return jpaRepository.findByMemberIdAndJobSummaryId(
+        jobSummaryId: Long,
+    ): MemberJobSummary? =
+        jpaRepository.findByMemberIdAndJobSummaryId(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     override fun save(memberJobSummary: MemberJobSummary) {
         jpaRepository.save(memberJobSummary)
+    }
+
+    override fun updatePosition(
+        jobSummaryId: Long,
+        positionName: String,
+        positionCategoryName: String,
+    ) {
+        jpaRepository.updatePosition(jobSummaryId, positionName, positionCategoryName)
     }
 }

@@ -6,11 +6,13 @@ import com.hirelog.api.company.application.CompanyInfoReadService
 import com.hirelog.api.company.application.view.CompanyInfoView
 import com.hirelog.api.job.application.intake.JdIntakeService
 import com.hirelog.api.job.application.intake.UrlIntakeResult
+import com.hirelog.api.job.application.summary.JobPositionCorrectionService
 import com.hirelog.api.job.application.summary.JobSummaryReadService
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.job.presentation.controller.dto.request.JobSummaryOcrReq
+import com.hirelog.api.job.presentation.controller.dto.request.JobSummaryPositionReq
 import com.hirelog.api.job.presentation.controller.dto.request.JobSummarySearchReq
 import com.hirelog.api.job.presentation.controller.dto.request.JobSummaryTextReq
 import com.hirelog.api.job.presentation.controller.dto.request.JobSummaryUrlReq
@@ -36,6 +38,7 @@ class JobSummaryController(
     private val readService: JobSummaryReadService,
     private val jobSummaryWriteService: JobSummaryWriteService,
     private val companyInfoReadService: CompanyInfoReadService,
+    private val positionCorrectionService: JobPositionCorrectionService,
 ) {
     /**
      * JobSummary OpenSearch 검색
@@ -170,6 +173,20 @@ class JobSummaryController(
             is UrlIntakeResult.Duplicate -> ResponseEntity.ok(JobSummaryUrlRes.duplicateOf(result.existing))
             is UrlIntakeResult.NewRequest -> ResponseEntity.ok(JobSummaryUrlRes.newRequest(result.requestId))
         }
+
+    /**
+     * 공고의 직무 고치기 (admin 전용). 모든 사용자에게 고친 직무가 보임
+     */
+    @PatchMapping("/{id}/position")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun correctPosition(
+        @PathVariable id: Long,
+        @Valid @RequestBody request: JobSummaryPositionReq,
+        @CurrentUser member: AuthenticatedMember,
+    ): ResponseEntity<Void> {
+        positionCorrectionService.correct(id, request.positionId, member.memberId)
+        return ResponseEntity.noContent().build()
+    }
 
     /**
      * JobSummary 비활성화 (admin 전용)

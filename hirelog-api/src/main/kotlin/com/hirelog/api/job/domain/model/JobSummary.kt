@@ -18,6 +18,7 @@ import jakarta.persistence.Index
 import jakarta.persistence.Table
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Objects
 
 /**
  * Job Description 요약 엔티티 (Read Model)
@@ -108,19 +109,19 @@ class JobSummary protected constructor(
     /**
      * 브랜드 기준 포지션 식별자
      */
-    @Column(name = "position_id", nullable = false, updatable = false)
-    val positionId: Long,
+    @Column(name = "position_id", nullable = false)
+    var positionId: Long,
     /**
      * 포지션명 (시스템 정규화된 이름)
      */
-    @Column(name = "position_name", nullable = false, length = 200, updatable = false)
-    val positionName: String,
+    @Column(name = "position_name", nullable = false, length = 200)
+    var positionName: String,
     /**
      * BrandPosition 식별자
      * Brand-Position 매핑 엔티티 참조
      */
-    @Column(name = "brand_position_id", nullable = false, updatable = false)
-    val brandPositionId: Long,
+    @Column(name = "brand_position_id", nullable = false)
+    var brandPositionId: Long,
     /**
      * 브랜드 내부 포지션명 (JD에 명시된 원본)
      * 예: "서버 개발자 (결제팀)"
@@ -131,14 +132,14 @@ class JobSummary protected constructor(
      * 포지션 카테고리 식별자 (비정규화)
      * 검색 필터링 최적화용
      */
-    @Column(name = "position_category_id", nullable = false, updatable = false)
-    val positionCategoryId: Long,
+    @Column(name = "position_category_id", nullable = false)
+    var positionCategoryId: Long,
     /**
      * 포지션 카테고리명 (비정규화)
      * 검색/조회 최적화용
      */
-    @Column(name = "position_category_name", nullable = false, length = 100, updatable = false)
-    val positionCategoryName: String,
+    @Column(name = "position_category_name", nullable = false, length = 100)
+    var positionCategoryName: String,
     /**
      * 채용 경력 유형
      */
@@ -209,11 +210,7 @@ class JobSummary protected constructor(
      */
     @Column(name = "additional_info", updatable = false, columnDefinition = "TEXT")
     val additionalInfo: String? = null,
-    /**
-     * JD 분석 기반 인사이트
-     */
-    @Embedded
-    val insight: JobSummaryInsight,
+    insight: JobSummaryInsight,
     /**
      * 요약 생성에 사용된 LLM Provider
      */
@@ -256,6 +253,15 @@ class JobSummary protected constructor(
     var closedAt: LocalDateTime? = null,
 ) : VersionedEntity() {
     /**
+     * JD 분석 기반 인사이트
+     *
+     * LLM 없이 저장한 공고는 칸이 모두 비어 있어 Hibernate 가 null 로 읽음
+     */
+    @Embedded
+    val insight: JobSummaryInsight = insight
+        get() = Objects.requireNonNullElseGet(field, JobSummaryInsight::empty)
+
+    /**
      * 비활성화 처리
      *
      * 용도:
@@ -277,6 +283,22 @@ class JobSummary protected constructor(
     fun activate() {
         if (isActive) return
         isActive = true
+    }
+
+    fun changePosition(
+        id: Long,
+        name: String,
+        categoryId: Long,
+        categoryName: String,
+    ) {
+        positionId = id
+        positionName = name
+        positionCategoryId = categoryId
+        positionCategoryName = categoryName
+    }
+
+    fun changeBrandPosition(id: Long) {
+        brandPositionId = id
     }
 
     fun applyCompany(
