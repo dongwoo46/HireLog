@@ -40,7 +40,7 @@ LIST_URLS = {
 CARD_SELECTOR = 'a[href^="/wd/"]'
 
 # 정직한 식별자 — 브라우저로 위장하지 않는다
-USER_AGENT = "HireLogBot/0.1 (personal job archive; every 2 hours, 08-20 KST)"
+USER_AGENT = "HireLogBot/0.1 (personal job archive; hourly)"
 
 # 차단 신호. 받으면 우회 없이 즉시 중단한다
 BLOCK_STATUSES = (403, 429)
@@ -55,7 +55,7 @@ DEFAULT_ACTION_TIMEOUT_MS = 30_000
 
 # 요청 간격. 2026-12-26 운영 첫 수집이 차단돼 늘림
 SCROLL_INTERVAL_MS = 8_000
-DETAIL_INTERVAL_MS = 15_000
+DETAIL_INTERVAL_MS = 10_000
 TAGS_TIMEOUT_MS = 15_000
 TAGS_LOADED_SCRIPT = "() => !document.querySelector('[class*=\"Tags__Dimmed\"]')"
 

@@ -1,13 +1,13 @@
 # src/crawl/main.py
 #
 # 원티드 새 공고를 수집해 상세 원본을 crawl_candidate 에 넣는다.
-# 실행 주기: 매일 08:00~20:00 (KST) 2시간마다. 목록은 08:00, 20:00 에만 읽음.
+# 실행 주기: 매시간(KST). 목록은 4시간마다 읽음.
 # 실행: python -m crawl.main
 #
 # 환경변수:
 #   CRAWL_DB_DSN         선택. 비우면 API 가 쓰는 DB_URL, DB_USERNAME, DB_PASSWORD 를 씀
 #   CRAWL_MAX_SCROLLS    선택. 기본 10 (스크롤 1회당 약 40건)
-#   CRAWL_MAX_DETAILS    선택. 기본 25 (한 회차에 여는 상세 페이지 수)
+#   CRAWL_MAX_DETAILS    선택. 기본 40 (한 회차에 여는 상세 페이지 수)
 #
 # 종료 코드: 0 성공 · 2 설정 오류 · 3 원티드 차단 · 1 그 밖의 실패
 #
@@ -56,7 +56,7 @@ DEFAULT_MAX_SCROLLS = 10
 MAX_SCROLLS_LIMIT = 20
 # 덜 읽은 구간을 다시 읽을 때의 상한(약 4,000건). 같은 상한이면 매번 같은 자리에서 멈춤
 RECOVERY_MAX_SCROLLS = 100
-DEFAULT_MAX_DETAILS = 25
+DEFAULT_MAX_DETAILS = 40
 MAX_DETAILS_LIMIT = 300
 
 EXIT_OK = 0
