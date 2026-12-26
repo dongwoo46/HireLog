@@ -34,7 +34,7 @@ logger = logging.getLogger("relay.home_relay")
 DEFAULT_PORT = 8899
 HTTPS_PORT = 443
 COMMAND_TIMEOUT_SECONDS = 5
-# 브라우저가 본문 25건을 읽는 동안 연결 하나를 계속 씀
+# 브라우저가 본문 40건을 읽는 동안 연결 하나를 계속 씀
 MAX_CONNECTION_SECONDS = 30 * 60
 MAX_CONNECTION_BYTES = 300 * 1024 * 1024
 _MAC = re.compile(r"\b(?:[0-9a-f]{1,2}:){5}[0-9a-f]{1,2}\b", re.IGNORECASE)
