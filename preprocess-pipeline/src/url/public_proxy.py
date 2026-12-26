@@ -3,6 +3,8 @@
 리다이렉트, 페이지 안 요청, 확인 뒤 바뀌는 DNS 까지 한 자리에서 막으려고 URL 검사 대신 연결 시점에 검사.
 Playwright 의 route 는 리다이렉트된 요청을 가로채지 못함.
 """
+from __future__ import annotations
+
 import ipaddress
 import logging
 import os
@@ -43,20 +45,22 @@ class ConnectionLimitError(OSError):
 class _Allowance:
     """연결 하나에 남은 시간과 크기. 읽기 제한시간은 조금씩 끝없이 보내는 응답을 못 막음"""
 
-    def __init__(self):
-        self._deadline = time.monotonic() + MAX_CONNECTION_SECONDS
-        self._bytes_left = MAX_CONNECTION_BYTES
+    def __init__(self, seconds: int, size: int):
+        self._seconds = seconds
+        self._size = size
+        self._deadline = time.monotonic() + seconds
+        self._bytes_left = size
 
     def wait_seconds(self) -> float:
         left = self._deadline - time.monotonic()
         if left <= 0:
-            raise ConnectionLimitError(f"{MAX_CONNECTION_SECONDS}초 초과")
+            raise ConnectionLimitError(f"{self._seconds}초 초과")
         return min(left, IDLE_TIMEOUT_SECONDS)
 
     def spend(self, size: int) -> None:
         self._bytes_left -= size
         if self._bytes_left < 0:
-            raise ConnectionLimitError(f"{MAX_CONNECTION_BYTES}바이트 초과")
+            raise ConnectionLimitError(f"{self._size}바이트 초과")
 
 
 def is_public(address: str) -> bool:
@@ -129,6 +133,9 @@ def require_http(url: str) -> None:
 class _ProxyHandler(BaseHTTPRequestHandler):
     timeout = IDLE_TIMEOUT_SECONDS
 
+    def _new_allowance(self) -> _Allowance:
+        return _Allowance(MAX_CONNECTION_SECONDS, MAX_CONNECTION_BYTES)
+
     def do_CONNECT(self):
         target = urlsplit(f"//{self.path}")
         upstream = self._connect(target.hostname, target.port or 443)
@@ -145,7 +152,7 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         if upstream is None:
             return
         with upstream:
-            allowance = _Allowance()
+            allowance = self._new_allowance()
             upstream.settimeout(allowance.wait_seconds())
             upstream.sendall(self._request_bytes(target))
             while chunk := self._receive(upstream, allowance):
@@ -186,7 +193,7 @@ class _ProxyHandler(BaseHTTPRequestHandler):
 
     def _relay(self, upstream: socket.socket) -> None:
         peers = {self.connection: upstream, upstream: self.connection}
-        allowance = _Allowance()
+        allowance = self._new_allowance()
         while True:
             readable, _, _ = select.select(list(peers), [], [], allowance.wait_seconds())
             if not readable:
