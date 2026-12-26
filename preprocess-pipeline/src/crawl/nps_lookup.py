@@ -3,11 +3,12 @@
 # 원티드 회사와 같은 회사로 확인된 국민연금 사업장의 달마다 값
 
 from datetime import date
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
+from crawl.company_repository import SOURCE_WANTED
+from crawl.gov_repository import SOURCE_ESTIMATE, SOURCE_NPS, GovTarget, Lookup
 from crawl.nps_client import NpsClient, NpsMonth, Workplace
 from crawl.nps_match import clues_of, normalize_name, search_names
-from crawl.nps_repository import NpsTarget
 from crawl.salary_estimate import estimate_salary
 
 # 자료는 한 달쯤 늦게 나옴. 이보다 오래 안 보이면 없어진 사업장
@@ -19,19 +20,10 @@ _MAX_SAME_NAMES = 5
 _Group = Dict[str, List[Workplace]]
 
 
-class Lookup(NamedTuple):
-    payload: Optional[Dict[str, Any]]
-    estimate: Optional[Dict[str, Any]]
-    # 확인하지 못한 이유
-    reason: Optional[str]
-    # 다시 찾았지만 새 달이 없음
-    unchanged: bool = False
-
-
-def lookup_company(client: NpsClient, target: NpsTarget, today: date) -> Lookup:
+def lookup_company(client: NpsClient, target: GovTarget, today: date) -> Lookup:
     """같은 회사로 확인한 사업장의 달마다 값. 확실하지 않으면 이유만 돌려준다."""
     reader = _MonthReader(client)
-    if target.stored is not None:
+    if SOURCE_NPS in target.payloads:
         return _refresh(client, reader, target)
     reason = "NAME_NOT_FOUND"
     for name in search_names(target.name):
@@ -43,9 +35,9 @@ def lookup_company(client: NpsClient, target: NpsTarget, today: date) -> Lookup:
     return _unknown(reason)
 
 
-def _refresh(client: NpsClient, reader: "_MonthReader", target: NpsTarget) -> Lookup:
+def _refresh(client: NpsClient, reader: "_MonthReader", target: GovTarget) -> Lookup:
     """한 번 확인한 회사는 이사하거나 사원 수가 바뀌어도 같은 사업자번호로 이어 간다."""
-    stored = target.stored or {}
+    stored = target.payloads[SOURCE_NPS]
     for name in search_names(target.name):
         groups = _find_groups(client, name) or {}
         group = groups.get(stored["match"]["business_no"])
@@ -55,7 +47,7 @@ def _refresh(client: NpsClient, reader: "_MonthReader", target: NpsTarget) -> Lo
 
 
 def _match_name(
-    client: NpsClient, reader: "_MonthReader", target: NpsTarget, name: str, today: date
+    client: NpsClient, reader: "_MonthReader", target: GovTarget, name: str, today: date
 ) -> Lookup:
     groups = _find_groups(client, name)
     if groups is None:
@@ -96,7 +88,7 @@ class _MonthReader:
 
 
 def _unknown(reason: str) -> Lookup:
-    return Lookup(None, None, reason)
+    return Lookup(reason=reason)
 
 
 def _find_groups(client: NpsClient, name: str) -> Optional[Dict[str, _Group]]:
@@ -137,8 +129,8 @@ def _is_active(group: _Group, today: date) -> bool:
     return silent <= _MAX_SILENT_MONTHS
 
 
-def _evidence_of(reader: _MonthReader, group: _Group, target: NpsTarget) -> List[str]:
-    clues = clues_of(target.wanted)
+def _evidence_of(reader: _MonthReader, group: _Group, target: GovTarget) -> List[str]:
+    clues = clues_of(target.payloads[SOURCE_WANTED])
     places = [place for month in group.values() for place in month]
     recent = sorted(group, reverse=True)[:_MONTHS_TO_COMPARE]
     evidence = []
@@ -175,4 +167,5 @@ def _merge(reader: _MonthReader, group: _Group, stored: Dict[str, Any]) -> Looku
     estimate = estimate_salary(
         {key: NpsMonth(**value) for key, value in months.items()}
     )
-    return Lookup(payload, estimate, None, unchanged=not new_months)
+    derived = {} if estimate is None else {SOURCE_ESTIMATE: estimate}
+    return Lookup(payload, unchanged=not new_months, derived=derived)

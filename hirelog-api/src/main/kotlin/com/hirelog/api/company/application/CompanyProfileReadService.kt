@@ -8,6 +8,7 @@ import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyProfileDetailView
 import com.hirelog.api.company.application.view.CompanyProfileListView
 import com.hirelog.api.company.application.view.CompanySourceStatus
+import com.hirelog.api.company.application.view.CompanySourceView
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -18,6 +19,7 @@ class CompanyProfileReadService(
     private val query: CompanyInfoQuery,
     private val wantedReader: WantedCompanyReader,
     private val pensionReader: CompanyPensionReader,
+    private val corporationReader: CompanyCorporationReader,
     private val summaryReader: CompanySummaryReader,
 ) {
     companion object {
@@ -39,18 +41,15 @@ class CompanyProfileReadService(
 
     fun findDetail(id: Long): CompanyProfileDetailView? {
         val company = query.findById(id) ?: return null
-        val pensionStatus = pensionStatusOf(company)
+        val pension = sourceViewOf(company, CompanyDataSource.NPS, pensionReader.pension(company))
         return CompanyProfileDetailView(
             id = company.id,
             name = company.name,
             wanted = wantedReader.read(company),
-            pension = pensionReader.pension(company),
-            pensionStatus = pensionStatus,
-            pensionReason =
-                CompanyNoMatchReason.entries.find {
-                    pensionStatus == CompanySourceStatus.NO_MATCH &&
-                        it.name == company.source(CompanyDataSource.NPS)?.reason
-                },
+            pension = pension,
+            corporation =
+                sourceViewOf(company, CompanyDataSource.FSC, corporationReader.read(company))
+                    .orBasisNotMatched(pension),
             estimate = pensionReader.estimate(company),
         )
     }
@@ -63,10 +62,34 @@ class CompanyProfileReadService(
             summary = summaryReader.readForList(company),
         )
 
-    private fun pensionStatusOf(company: CompanyRecord): CompanySourceStatus {
-        val pension = company.source(CompanyDataSource.NPS) ?: return CompanySourceStatus.PENDING
-        // 수집기는 읽다가 실패했을 때만 PENDING 행을 만듦
-        return CompanySourceStatus.entries.find { it.name == pension.status && it != CompanySourceStatus.PENDING }
-            ?: CompanySourceStatus.FAILED
+    private fun <T> sourceViewOf(
+        company: CompanyRecord,
+        source: CompanyDataSource,
+        data: T?,
+    ): CompanySourceView<T> {
+        val row = company.source(source)
+        val status =
+            when (row?.status) {
+                null -> CompanySourceStatus.PENDING
+
+                CompanySourceStatus.FETCHED.name -> CompanySourceStatus.FETCHED
+
+                CompanySourceStatus.NO_MATCH.name -> CompanySourceStatus.NO_MATCH
+
+                // 수집기는 읽다가 실패했을 때만 PENDING 행을 만듦
+                else -> CompanySourceStatus.FAILED
+            }
+        // 정해진 이유 값만 내보냄. 내부 오류 문구일 수 있음
+        val reason =
+            CompanyNoMatchReason.entries.find { status == CompanySourceStatus.NO_MATCH && it.name == row?.reason }
+        return CompanySourceView(status, reason, data)
     }
+
+    /** 앞 출처에서 확인하지 못한 회사는 수집기가 이 출처를 찾지 않음 */
+    private fun <T> CompanySourceView<T>.orBasisNotMatched(basis: CompanySourceView<*>): CompanySourceView<T> =
+        if (status == CompanySourceStatus.PENDING && basis.status == CompanySourceStatus.NO_MATCH) {
+            copy(status = CompanySourceStatus.NO_MATCH, reason = CompanyNoMatchReason.BASIS_NOT_MATCHED)
+        } else {
+            this
+        }
 }

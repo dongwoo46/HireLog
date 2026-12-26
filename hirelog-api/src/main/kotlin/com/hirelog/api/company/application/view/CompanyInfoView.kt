@@ -33,6 +33,9 @@ enum class CompanyMetricType {
     /** 매출액(원) */
     SALES,
 
+    /** 영업이익(원). 적자면 음수 */
+    OPERATING_PROFIT,
+
     /** 평균 연봉(원) */
     AVERAGE_SALARY,
 

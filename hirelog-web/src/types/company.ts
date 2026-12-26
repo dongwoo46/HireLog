@@ -2,6 +2,13 @@ import type { CompanyInfoView, CompanyMetricView } from "./jobSummary";
 
 export type CompanySourceStatus = "PENDING" | "FAILED" | "FETCHED" | "NO_MATCH";
 
+/** 정부 출처 하나. data 가 없으면 status 와 reason 이 까닭 */
+export interface CompanySourceView<T> {
+  status: CompanySourceStatus;
+  reason?: string | null;
+  data?: T | null;
+}
+
 /** 회사 목록의 한 줄 */
 export interface CompanyProfileListView {
   id: number;
@@ -37,13 +44,34 @@ export interface CompanySalaryEstimateView {
   ratePercent: string;
 }
 
+/** 한 결산의 재무(원). consolidated 가 false 면 별도 재무제표, 없으면 모르는 구분 */
+export interface CompanyFinanceView {
+  baseDate: string;
+  consolidated?: boolean | null;
+  sales?: number | null;
+  operatingProfit?: number | null;
+  netProfit?: number | null;
+}
+
+/** 금융위에 등록된 법인. finances 는 최근 연도부터 */
+export interface CompanyCorporationView {
+  corporationName?: string | null;
+  representative?: string | null;
+  market?: string | null;
+  foundedOn?: string | null;
+  address?: string | null;
+  employees?: number | null;
+  averageSalary?: number | null;
+  finances: CompanyFinanceView[];
+  collectedAt: string;
+}
+
 /** 회사 상세. 출처마다 따로 */
 export interface CompanyProfileDetailView {
   id: number;
   name: string;
   wanted?: CompanyInfoView | null;
-  pension?: CompanyPensionView | null;
-  pensionStatus: CompanySourceStatus;
-  pensionReason?: string | null;
+  pension: CompanySourceView<CompanyPensionView>;
+  corporation: CompanySourceView<CompanyCorporationView>;
   estimate?: CompanySalaryEstimateView | null;
 }

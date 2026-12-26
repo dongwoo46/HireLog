@@ -1,9 +1,9 @@
 import type {
   CompanyPensionMonthView,
   CompanyPensionView,
-  CompanyProfileDetailView,
+  CompanySourceView,
 } from "../../types/company";
-import { formatMonth, pensionEmptyMessage } from "../../utils/companyInfo";
+import { formatMonth, sourceEmptyMessage } from "../../utils/companyInfo";
 import { CompanyFactList } from "./CompanyFactList";
 import { CompanySection } from "./CompanySection";
 
@@ -71,15 +71,15 @@ function PensionContent({ pension }: { pension: CompanyPensionView }) {
 }
 
 export function CompanyPensionSection({
-  company,
+  source,
 }: {
-  company: CompanyProfileDetailView;
+  source: CompanySourceView<CompanyPensionView>;
 }) {
-  if (company.pension) return <PensionContent pension={company.pension} />;
+  if (source.data) return <PensionContent pension={source.data} />;
   return (
     <CompanySection title="국민연금">
       <p className="text-[15px] text-gray-600">
-        {pensionEmptyMessage(company.pensionStatus, company.pensionReason)}
+        {sourceEmptyMessage("NPS", source)}
       </p>
     </CompanySection>
   );

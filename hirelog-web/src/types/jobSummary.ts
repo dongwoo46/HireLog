@@ -107,6 +107,7 @@ export interface JobSummarySearchResult {
 
 export type CompanyMetricType =
   | "SALES"
+  | "OPERATING_PROFIT"
   | "AVERAGE_SALARY"
   | "ESTIMATED_SALARY"
   | "EMPLOYEES"
