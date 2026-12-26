@@ -35,7 +35,7 @@ function CompanySummary({ company }: { company: CompanyInfoView }) {
           to={`/companies/${company.companyId}`}
           className="inline-block text-sm font-bold text-[#1f8a83] underline"
         >
-          회사 정보 모두 보기
+          회사 정보 상세 보기
         </Link>
       )}
     </CompanySection>
