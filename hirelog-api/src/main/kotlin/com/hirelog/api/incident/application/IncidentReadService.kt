@@ -27,6 +27,12 @@ class IncidentReadService(
         return incidentQuery.findPage(status, page, size)
     }
 
+    fun findRuns(page: Int, size: Int): PagedResult<PipelineRun> {
+        require(page >= 0) { "page must be >= 0" }
+        require(size in 1..MAX_PAGE_SIZE) { "size must be between 1 and $MAX_PAGE_SIZE" }
+        return runQuery.findPage(PipelineRun.WANTED_CRAWL, page, size)
+    }
+
     fun overview(): IncidentOverview =
         IncidentOverview(
             openCount = incidentQuery.countOpen(),

@@ -31,6 +31,13 @@ class IncidentAdminController(
     ): ResponseEntity<PagedResult<IncidentRes>> =
         ResponseEntity.ok(readService.findPage(status, page, size).map { IncidentRes.from(it) })
 
+    @GetMapping("/runs")
+    fun getRuns(
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<PagedResult<IncidentOverviewRes.RunRes>> =
+        ResponseEntity.ok(readService.findRuns(page, size).map { IncidentOverviewRes.RunRes.from(it) })
+
     @GetMapping("/overview")
     fun getOverview(): ResponseEntity<IncidentOverviewRes> =
         ResponseEntity.ok(IncidentOverviewRes.from(readService.overview()))

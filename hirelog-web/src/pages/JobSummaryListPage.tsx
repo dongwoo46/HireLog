@@ -100,6 +100,8 @@ const JobSummaryListPage = () => {
         techStacks: searchParams.get('techStacks') || '',
         companyDomains: searchParams.get('companyDomains') || '',
         companySizes: searchParams.get('companySizes') || '',
+        createdFrom: searchParams.get('createdFrom') || '',
+        createdTo: searchParams.get('createdTo') || '',
         sortBy: searchParams.get('sortBy') || 'CREATED_AT_DESC',
       }),
     [searchParams],
@@ -119,6 +121,8 @@ const JobSummaryListPage = () => {
       techStacks: parseTechStacks(),
       companyDomains: parseCsvParam('companyDomains'),
       companySizes: parseCsvParam('companySizes'),
+      createdFrom: searchParams.get('createdFrom') || undefined,
+      createdTo: searchParams.get('createdTo') || undefined,
       sortBy: searchParams.get('sortBy') || 'CREATED_AT_DESC',
       size: 12,
       cursor: cursor || undefined,
@@ -375,6 +379,8 @@ const JobSummaryListPage = () => {
               techStacks: parseTechStacks(),
               companyDomains: parseCsvParam('companyDomains'),
               companySizes: parseCsvParam('companySizes'),
+              createdFrom: searchParams.get('createdFrom') || undefined,
+              createdTo: searchParams.get('createdTo') || undefined,
               sortBy: searchParams.get('sortBy') || 'CREATED_AT_DESC',
             }}
           />

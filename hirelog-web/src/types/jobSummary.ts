@@ -52,6 +52,11 @@ export interface JobSummarySearchReq {
   techStacks?: string[];
   companyDomains?: string[];
   companySizes?: string[];
+
+  // 등록일 범위 (yyyy-MM-dd, 양 끝 날짜 포함)
+  createdFrom?: string;
+  createdTo?: string;
+
   sortBy?: string; // e.g., "CREATED_AT_DESC"
   cursor?: string;
   size?: number;

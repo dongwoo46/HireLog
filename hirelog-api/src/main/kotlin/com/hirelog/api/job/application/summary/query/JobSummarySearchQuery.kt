@@ -1,6 +1,7 @@
 package com.hirelog.api.job.application.summary.query
 
 import com.hirelog.api.job.domain.type.CareerType
+import java.time.LocalDate
 
 data class JobSummarySearchQuery(
     val keyword: String? = null,
@@ -22,7 +23,11 @@ data class JobSummarySearchQuery(
     val companySizes: List<String>? = null,
     val cursor: String? = null,
     val size: Int = 20,
-    val sortBy: SortBy = SortBy.CREATED_AT_DESC
+    val sortBy: SortBy = SortBy.CREATED_AT_DESC,
+
+    /** 등록일(createdAt) 범위. 두 날짜 모두 포함한다 */
+    val createdFrom: LocalDate? = null,
+    val createdTo: LocalDate? = null
 ) {
     enum class SortBy {
         CREATED_AT_DESC,
@@ -33,5 +38,8 @@ data class JobSummarySearchQuery(
 
     init {
         require(size in 1..100) { "size must be between 1 and 100" }
+        require(createdFrom == null || createdTo == null || !createdFrom.isAfter(createdTo)) {
+            "createdFrom must not be after createdTo"
+        }
     }
 }

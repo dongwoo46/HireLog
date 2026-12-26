@@ -112,7 +112,7 @@ export function Header() {
       return;
     }
 
-    if (notification.referenceType === 'SYSTEM_INCIDENT') {
+    if (notification.referenceType === 'SYSTEM_INCIDENT' || notification.referenceType === 'PIPELINE_RUN') {
       navigate('/admin?tab=incidents');
     }
   };

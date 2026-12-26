@@ -37,7 +37,7 @@ export default function AdminPage() {
   const tabs = [
     { id: 'job-summary', label: '\ucc44\uc6a9\uacf5\uace0', icon: TbBriefcase },
     { id: 'crawl', label: '\uacf5\uace0 \uc218\uc9d1', icon: TbCloudDownload },
-    { id: 'incidents', label: '장애 기록', icon: TbBellRinging },
+    { id: 'incidents', label: '수집 기록·장애', icon: TbBellRinging },
     { id: 'reports', label: '\uc2e0\uace0 \ucc98\ub9ac', icon: TbAlertTriangle },
     { id: 'brand', label: '\ube0c\ub79c\ub4dc', icon: TbShieldCheck },
     { id: 'user-request', label: '\uc0ac\uc6a9\uc790 \ubb38\uc758', icon: TbMessageDots },
