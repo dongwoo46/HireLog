@@ -7,7 +7,7 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from url.fetcher import UrlFetcher
+from url.fetcher import BodyTooLargeError, UrlFetcher
 from url.playwright_fetcher import PlaywrightFetcher
 from url.public_proxy import launch_public_chromium, require_http
 
@@ -121,6 +121,9 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                 finally:
                     deadline.cancel()
                     browser.close()
+        except BodyTooLargeError:
+            # 정적 결과로 바꾸면 빈 껍데기 화면이 공고 본문이 됨
+            raise
         except Exception:
             logger.exception("Saramin Playwright fetch failed", extra={"url": target_url})
             if static_html:
@@ -250,6 +253,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                     html = self._read_html(frame)
                     if html and len(html) > 300:
                         return html
+        except BodyTooLargeError:
+            raise
         except Exception:
             logger.warning("Saramin frame extraction failed", exc_info=True)
         return ""

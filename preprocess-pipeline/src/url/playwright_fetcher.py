@@ -5,7 +5,6 @@ import os
 import signal
 import threading
 import time
-from typing import Optional, List
 
 from url.fetcher import require_body_size
 from url.public_proxy import launch_public_chromium, require_http
@@ -178,7 +177,10 @@ class PlaywrightFetcher:
     def _read_html(frame) -> str:
         """크기를 먼저 재서 큰 본문은 파이썬으로 옮기지 않음"""
         require_body_size(frame.evaluate("() => document.documentElement.outerHTML.length"))
-        return frame.content()
+        html = frame.content()
+        # evaluate 는 페이지 JS 세계라 outerHTML getter 를 바꾸면 작은 값이 나옴
+        require_body_size(len(html))
+        return html
 
     def _wait_for_load(self, page, state: str, timeout_ms: int) -> None:
         """추가 로딩 대기. 끝나지 않아도 지금까지 열린 화면으로 진행"""
