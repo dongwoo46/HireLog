@@ -1,32 +1,29 @@
 package com.hirelog.api.company.application
 
+import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.time.YearMonth
 
-/** 목록과 공고에 쓰는 대표값. 항목마다 한 출처만 고르고 순서는 설계 문서 company-info.md 4절 */
+/** 목록과 공고에 쓰는 대표값. 항목마다 한 출처만 고르고 기준은 설계 문서 company-info.md 4절 */
 @Component
 class CompanySummaryReader(
     private val wantedReader: WantedCompanyReader,
     private val pensionReader: CompanyPensionReader,
+    private val corporationReader: CompanyCorporationReader,
 ) {
-    companion object {
-        private const val PENSION_SOURCE = "NPS"
-    }
-
     fun read(company: CompanyRecord): List<CompanyMetricView> {
-        val wanted =
-            wantedReader
-                .read(company)
-                ?.metrics
-                .orEmpty()
-                .associateBy { it.type }
+        val wanted = wantedReader.read(company)?.metrics.orEmpty()
+        // 앞에 둔 출처가 기준일이 같을 때 이김
+        val finances = financeMetrics(company) + wanted
         return listOfNotNull(
-            wanted[CompanyMetricType.SALES],
-            latestEmployees(company) ?: wanted[CompanyMetricType.EMPLOYEES],
-            wanted[CompanyMetricType.AVERAGE_SALARY] ?: estimatedSalary(company),
+            latest(finances, CompanyMetricType.SALES),
+            latest(finances, CompanyMetricType.OPERATING_PROFIT),
+            latestEmployees(company) ?: wanted.find { it.type == CompanyMetricType.EMPLOYEES },
+            wanted.find { it.type == CompanyMetricType.AVERAGE_SALARY } ?: estimatedSalary(company),
         )
     }
 
@@ -34,19 +31,33 @@ class CompanySummaryReader(
     fun readForList(company: CompanyRecord): List<CompanyMetricView> =
         (read(company) + listOfNotNull(estimatedSalary(company))).distinctBy { it.type }
 
+    /** 오래된 정부 값이 최근 값을 가리지 않게 기준일이 가장 나중인 것 */
+    private fun latest(
+        metrics: List<CompanyMetricView>,
+        type: CompanyMetricType,
+    ): CompanyMetricView? = metrics.filter { it.type == type }.maxByOrNull { it.baseDate ?: LocalDate.MIN }
+
+    private fun financeMetrics(company: CompanyRecord): List<CompanyMetricView> =
+        corporationReader.read(company)?.finances.orEmpty().flatMap { finance ->
+            listOfNotNull(
+                finance.sales?.let { CompanyMetricType.SALES to it },
+                finance.operatingProfit?.let { CompanyMetricType.OPERATING_PROFIT to it },
+            ).map { (type, value) -> CompanyMetricView(type, value, CompanyDataSource.FSC.name, finance.baseDate) }
+        }
+
     private fun latestEmployees(company: CompanyRecord): CompanyMetricView? =
         pensionReader.pension(company)?.months?.firstOrNull()?.let {
-            metricOf(CompanyMetricType.EMPLOYEES, it.employees.toLong(), it.month)
+            pensionMetric(CompanyMetricType.EMPLOYEES, it.employees.toLong(), it.month)
         }
 
     private fun estimatedSalary(company: CompanyRecord): CompanyMetricView? =
         pensionReader.estimate(company)?.let {
-            metricOf(CompanyMetricType.ESTIMATED_SALARY, it.salary, it.month)
+            pensionMetric(CompanyMetricType.ESTIMATED_SALARY, it.salary, it.month)
         }
 
-    private fun metricOf(
+    private fun pensionMetric(
         type: CompanyMetricType,
         value: Long,
         month: String,
-    ) = CompanyMetricView(type, value, PENSION_SOURCE, YearMonth.parse(month).atEndOfMonth())
+    ) = CompanyMetricView(type, value, CompanyDataSource.NPS.name, YearMonth.parse(month).atEndOfMonth())
 }

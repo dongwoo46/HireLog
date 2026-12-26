@@ -2,11 +2,13 @@ package com.hirelog.api.company.application
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.hirelog.api.company.application.view.CompanyFinanceView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyPensionMonthView
 import com.hirelog.api.company.application.view.CompanySourceStatus
+import com.hirelog.api.company.application.view.CompanySourceView
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import org.assertj.core.api.Assertions.assertThat
@@ -32,6 +34,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         CompanyProfileReadService::class,
         WantedCompanyReader::class,
         CompanyPensionReader::class,
+        CompanyCorporationReader::class,
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
     )
@@ -55,6 +58,22 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         """.trimIndent()
     private val estimate =
         """{"salary": 48653196, "month": "202611", "employees": 70, "amount": 26961980, "rate_permille": 95}"""
+
+    private fun finance(
+        year: Int,
+        kind: String,
+        sales: String,
+        profit: String,
+        currency: String = "KRW",
+    ) = """{"bizYear": "$year", "basDt": "${year}1231", "fnclDcd": "$kind", "curCd": "$currency",
+            "enpSaleAmt": "$sales", "enpBzopPft": "$profit", "enpCrtmNpf": "-5"}"""
+
+    private fun corporation(
+        vararg finances: String,
+        employees: String = "0",
+    ) = """{"corporation": {"corpNm": "주식회사 예시", "enpRprFnm": "김예시", "corpRegMrktDcdNm": "코스닥",
+            "enpEstbDt": "20120601", "enpBsadr": "서울특별시 서초구 사임당로 157", "enpEmpeCnt": "$employees",
+            "enpPn1AvgSlryAmt": "0"}, "finances": [${finances.joinToString()}]}"""
 
     private fun insertCompany(
         externalId: String,
@@ -105,7 +124,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
 
         assertThat(detail.name).isEqualTo("예시회사")
         assertThat(detail.wanted!!.metrics.map { it.type }).contains(CompanyMetricType.SALES)
-        val found = detail.pension!!
+        val found = detail.pension.data!!
         assertThat(found.workplaceName).isEqualTo("주식회사예시")
         assertThat(found.evidence).containsExactly("ADDRESS", "EMPLOYEES")
         assertThat(found.collectedAt).isEqualTo(LocalDate.of(2026, 12, 27))
@@ -113,7 +132,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
             CompanyPensionMonthView("2026-11", 70, 2, 1),
             CompanyPensionMonthView("2026-10", 68, 6, 2),
         )
-        assertThat(detail.pensionStatus).isEqualTo(CompanySourceStatus.FETCHED)
+        assertThat(detail.pension.status).isEqualTo(CompanySourceStatus.FETCHED)
         assertThat(detail.estimate!!.salary).isEqualTo(48653196)
         assertThat(detail.estimate!!.month).isEqualTo("2026-11")
         assertThat(detail.estimate!!.ratePercent).isEqualTo("9.5")
@@ -129,13 +148,13 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         val waiting = insertCompany("9", "다")
 
         val detail = service.findDetail(unmatched)!!
-        assertThat(detail.pension).isNull()
-        assertThat(detail.pensionStatus).isEqualTo(CompanySourceStatus.NO_MATCH)
-        assertThat(detail.pensionReason).isEqualTo(CompanyNoMatchReason.NO_EVIDENCE)
+        assertThat(detail.pension.data).isNull()
+        assertThat(detail.pension.status).isEqualTo(CompanySourceStatus.NO_MATCH)
+        assertThat(detail.pension.reason).isEqualTo(CompanyNoMatchReason.NO_EVIDENCE)
         // 내부 오류 문구는 화면으로 내보내지 않음
-        assertThat(service.findDetail(failed)!!.pensionReason).isNull()
-        assertThat(service.findDetail(failed)!!.pensionStatus).isEqualTo(CompanySourceStatus.FAILED)
-        assertThat(service.findDetail(waiting)!!.pensionStatus).isEqualTo(CompanySourceStatus.PENDING)
+        assertThat(service.findDetail(failed)!!.pension.reason).isNull()
+        assertThat(service.findDetail(failed)!!.pension.status).isEqualTo(CompanySourceStatus.FAILED)
+        assertThat(service.findDetail(waiting)!!.pension.status).isEqualTo(CompanySourceStatus.PENDING)
         assertThat(service.findDetail(0)).isNull()
     }
 
@@ -193,10 +212,78 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
 
         assertThat(service.findPage(null, 0, 20).items).hasSize(3)
         val detail = service.findDetail(id)!!
-        assertThat(detail.pension!!.months.map { it.month }).containsExactly("2026-11")
+        assertThat(
+            detail.pension.data!!
+                .months
+                .map { it.month },
+        ).containsExactly("2026-11")
         assertThat(detail.estimate).isNull()
         // 정해진 이유 값이 아니면 내보내지 않음
-        assertThat(service.findDetail(unknown)!!.pensionReason).isNull()
+        assertThat(service.findDetail(unknown)!!.pension.reason).isNull()
+    }
+
+    @Test
+    @DisplayName("금융위 값은 최근 연도와 연결부터 보여주고 0 으로 온 인원과 급여는 비운다")
+    fun showsCorporation() {
+        val id = insertCompany("1", "가나")
+        insertSource(
+            id,
+            "FSC",
+            corporation(
+                finance(2024, "120", "100", "-10"),
+                finance(2025, "120", "200", "20"),
+                finance(2025, "110", "300", "30"),
+                finance(2023, "120", "1", "1", currency = "USD"),
+            ),
+        )
+
+        val found = service.findDetail(id)!!.corporation
+
+        assertThat(found.status).isEqualTo(CompanySourceStatus.FETCHED)
+        assertThat(found.data!!.corporationName).isEqualTo("주식회사 예시")
+        assertThat(found.data!!.foundedOn).isEqualTo(LocalDate.of(2012, 6, 1))
+        assertThat(found.data!!.employees).isNull()
+        assertThat(found.data!!.averageSalary).isNull()
+        assertThat(found.data!!.finances).containsExactly(
+            CompanyFinanceView(LocalDate.of(2025, 12, 31), true, 300, 30, -5),
+            CompanyFinanceView(LocalDate.of(2025, 12, 31), false, 200, 20, -5),
+            CompanyFinanceView(LocalDate.of(2024, 12, 31), false, 100, -10, -5),
+        )
+    }
+
+    @Test
+    @DisplayName("국민연금에서 확인하지 못한 회사는 금융위를 찾지 않은 까닭을 보여준다")
+    fun showsWhyCorporationIsNotSearched() {
+        val id = insertCompany("1", "가나")
+        insertSource(id, "NPS", null, status = "NO_MATCH", reason = "NO_EVIDENCE")
+        val waiting = insertCompany("2", "다라")
+        insertSource(waiting, "NPS", pension)
+
+        assertThat(service.findDetail(id)!!.corporation)
+            .isEqualTo(CompanySourceView(CompanySourceStatus.NO_MATCH, CompanyNoMatchReason.BASIS_NOT_MATCHED, null))
+        assertThat(service.findDetail(waiting)!!.corporation.status).isEqualTo(CompanySourceStatus.PENDING)
+    }
+
+    @Test
+    @DisplayName("대표 매출과 영업이익은 기준일이 가장 나중인 값이고 같으면 금융위 연결이 먼저다")
+    fun picksLatestFinance() {
+        val old = insertCompany("1", "가", wantedSample())
+        insertSource(old, "FSC", corporation(finance(2018, "120", "1", "2")))
+        val same = insertCompany("2", "나", wantedSample())
+        insertSource(same, "FSC", corporation(finance(2024, "120", "1", "2"), finance(2024, "110", "3", "4")))
+
+        val summaries = service.findPage(null, 0, 20).items.map { it.summary.take(2) }
+
+        assertThat(summaries).containsExactly(
+            listOf(
+                CompanyMetricView(CompanyMetricType.SALES, 28794424000, "KODATA", LocalDate.of(2024, 12, 31)),
+                CompanyMetricView(CompanyMetricType.OPERATING_PROFIT, 2, "FSC", LocalDate.of(2018, 12, 31)),
+            ),
+            listOf(
+                CompanyMetricView(CompanyMetricType.SALES, 3, "FSC", LocalDate.of(2024, 12, 31)),
+                CompanyMetricView(CompanyMetricType.OPERATING_PROFIT, 4, "FSC", LocalDate.of(2024, 12, 31)),
+            ),
+        )
     }
 
     @Test

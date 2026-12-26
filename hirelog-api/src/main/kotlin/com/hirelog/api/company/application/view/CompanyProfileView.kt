@@ -15,11 +15,17 @@ data class CompanyProfileDetailView(
     val id: Long,
     val name: String,
     val wanted: CompanyInfoView?,
-    val pension: CompanyPensionView?,
-    val pensionStatus: CompanySourceStatus,
-    /** 확인하지 못한 이유. 수집기의 NO_MATCH 이유 값 */
-    val pensionReason: CompanyNoMatchReason?,
+    val pension: CompanySourceView<CompanyPensionView>,
+    val corporation: CompanySourceView<CompanyCorporationView>,
     val estimate: CompanySalaryEstimateView?,
+)
+
+/** 정부 출처 하나. data 가 없으면 status 와 reason 이 까닭 */
+data class CompanySourceView<T>(
+    val status: CompanySourceStatus,
+    /** NO_MATCH 일 때만 */
+    val reason: CompanyNoMatchReason?,
+    val data: T?,
 )
 
 enum class CompanySourceStatus {
@@ -34,8 +40,17 @@ enum class CompanySourceStatus {
     NO_MATCH,
 }
 
-/** 수집기 nps_lookup.py 의 이유 값과 같음 */
-enum class CompanyNoMatchReason { NAME_NOT_FOUND, NO_EVIDENCE, SEVERAL_MATCHED, TOO_MANY_WORKPLACES }
+/** 수집기 nps_lookup.py, fsc_lookup.py 의 이유 값과 같음 */
+enum class CompanyNoMatchReason {
+    NAME_NOT_FOUND,
+    NO_EVIDENCE,
+    SEVERAL_MATCHED,
+    TOO_MANY_WORKPLACES,
+    TOO_MANY_CORPORATIONS,
+
+    /** 대조할 값을 주는 앞 출처에서 확인하지 못해 찾지 않음. 수집기는 저장하지 않고 조회할 때 붙임 */
+    BASIS_NOT_MATCHED,
+}
 
 /** 국민연금 가입 사업장 */
 data class CompanyPensionView(
@@ -64,4 +79,28 @@ data class CompanySalaryEstimateView(
     val employees: Int,
     val amount: Long,
     val ratePercent: String,
+)
+
+/** 금융위에 등록된 법인. 0 으로 오는 모르는 값은 null */
+data class CompanyCorporationView(
+    val corporationName: String?,
+    val representative: String?,
+    val market: String?,
+    val foundedOn: LocalDate?,
+    val address: String?,
+    val employees: Long?,
+    val averageSalary: Long?,
+    /** 최근 연도부터. 같은 해에 연결과 별도가 함께 있을 수 있음 */
+    val finances: List<CompanyFinanceView>,
+    val collectedAt: LocalDate,
+)
+
+/** 한 해의 재무(원) */
+data class CompanyFinanceView(
+    val baseDate: LocalDate,
+    /** 연결 재무제표인지. 아니면 별도 */
+    val consolidated: Boolean,
+    val sales: Long?,
+    val operatingProfit: Long?,
+    val netProfit: Long?,
 )
