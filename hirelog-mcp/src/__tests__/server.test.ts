@@ -4,7 +4,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 process.env.HIRELOG_API_BASE_URL = "http://localhost:1";
-process.env.HIRELOG_MCP_SERVICE_KEY = "test-key";
 const { createHirelogServer } = await import("../server.js");
 
 const originalFetch = globalThis.fetch;
@@ -49,7 +48,7 @@ test("로그인 없이 모든 도구를 보여주고 로그인·관리자 도구
   );
 });
 
-test("등록과 내 목록은 서버 키로 부른다", async () => {
+test("등록과 내 목록은 키 없이 MCP 요청 표시로 부른다", async () => {
   const calls = stubFetch();
   const client = await connect();
 
@@ -66,10 +65,10 @@ test("등록과 내 목록은 서버 키로 부른다", async () => {
       "GET http://localhost:1/api/member-job-summary?saveType=SAVED&page=0&size=20"
     ]
   );
-  assert.ok(calls.every((call) => call.headers["X-Mcp-Service-Key"] === "test-key"));
+  assert.ok(calls.every((call) => call.headers["X-Hirelog-Client"] === "mcp"));
 });
 
-test("공고 조회와 장애 기록에는 서버 키를 싣지 않는다", async () => {
+test("공고 조회와 장애 기록에는 MCP 요청 표시를 싣지 않는다", async () => {
   const calls = stubFetch();
   const client = await connect();
 
@@ -77,7 +76,7 @@ test("공고 조회와 장애 기록에는 서버 키를 싣지 않는다", asyn
   await client.callTool({ name: "jd_list", arguments: { size: 3 } });
 
   assert.equal(calls[0].url, "http://localhost:1/api/public/incidents?status=OPEN&page=0&size=100");
-  assert.ok(calls.every((call) => call.headers["X-Mcp-Service-Key"] === undefined));
+  assert.ok(calls.every((call) => call.headers["X-Hirelog-Client"] === undefined));
 });
 
 test("API 가 실패하면 상태 코드만 알리고 내부 주소와 오류 본문은 숨긴다", async () => {
@@ -89,7 +88,7 @@ test("API 가 실패하면 상태 코드만 알리고 내부 주소와 오류 �
   const shown = JSON.stringify(result);
   assert.equal(result.isError, true);
   assert.match(shown, /HTTP 500/);
-  assert.doesNotMatch(shown, /localhost|stack trace|SERVICE_KEY/);
+  assert.doesNotMatch(shown, /localhost|stack trace/);
 });
 
 test("남이 쓴 글이 섞인 결과는 원문과 따로 외부 자료라고 알린다", async () => {
