@@ -117,9 +117,8 @@ hirelog:
       max-poll-records: 1
       max-poll-interval-ms: 300000
       session-timeout-ms: 10000
-  # MCP 서버가 로그인 없이 쓰는 키와 계정. 비우면 꺼짐
+  # MCP 서버가 로그인 없이 쓰는 계정. 비우면 꺼짐
   mcp:
-    service-key: ${HIRELOG_MCP_SERVICE_KEY:}
     member-id: ${HIRELOG_MCP_MEMBER_ID:}
 
 worknet:

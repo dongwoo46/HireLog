@@ -8,8 +8,6 @@ const RAW_API_BASE_URL =
   process.env.HIRELOG_API_BASE_URL ??
   process.env.VITE_API_BASE_URL ??
   "https://hirelog.kro.kr";
-// API 서버의 HIRELOG_MCP_SERVICE_KEY 와 같은 값. 없거나 다르면 등록과 내 목록 도구만 HTTP 401
-const SERVICE_KEY = process.env.HIRELOG_MCP_SERVICE_KEY?.trim();
 // 등록 도구와 본문을 받는 인자 이름
 const REGISTER_CONTENT_KEYS = new Map<string, "url" | "jdText">([
   ["jd_register", "url"],
@@ -96,8 +94,9 @@ async function callApi(
   if (options.payload) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.asOwner && SERVICE_KEY) {
-    headers["X-Mcp-Service-Key"] = SERVICE_KEY;
+  if (options.asOwner) {
+    // 비밀값이 아니라 웹 요청과 가르는 표시
+    headers["X-Hirelog-Client"] = "mcp";
   }
 
   const res = await fetch(url, {
