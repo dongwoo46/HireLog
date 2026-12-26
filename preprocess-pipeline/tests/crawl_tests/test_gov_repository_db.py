@@ -1,6 +1,6 @@
-# tests/crawl_tests/test_nps_repository_db.py
+# tests/crawl_tests/test_gov_repository_db.py
 #
-# 국민연금 저장 SQL 을 실제 Postgres 에서 확인. CRAWL_TEST_DSN 이 없으면 건너뜀
+# 정부 출처 저장 SQL 을 실제 Postgres 에서 확인. CRAWL_TEST_DSN 이 없으면 건너뜀
 # 주의: 표를 지우고 다시 만들므로 빈 시험용 DB 만 넘길 것
 
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import psycopg
 
-from crawl import nps_repository as repo
+from crawl import gov_repository as repo
 from crawl.company_repository import CompanyTarget, save_company
 
 DSN = os.environ.get("CRAWL_TEST_DSN", "")
@@ -21,7 +21,7 @@ NPS = {"months": {"202611": {"employees": 70}}}
 
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
-class NpsRepositoryDbTest(unittest.TestCase):
+class GovRepositoryDbTest(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(
@@ -49,7 +49,10 @@ class NpsRepositoryDbTest(unittest.TestCase):
             connection.execute(sql)
 
     def ids(self, limit=10):
-        return [target.profile_id for target in repo.fetch_nps_targets(DSN, limit)]
+        return [target.profile_id for target in self.targets(limit=limit)]
+
+    def targets(self, source="NPS", basis="WANTED", limit=10):
+        return repo.fetch_gov_targets(DSN, source, basis, limit)
 
     def age(self, column, interval):
         self.execute(
@@ -65,14 +68,12 @@ class NpsRepositoryDbTest(unittest.TestCase):
 
         self.assertEqual(self.ids(), [second, first])
         self.assertEqual(self.ids(limit=1), [second])
-        target = repo.fetch_nps_targets(DSN, 1)[0]
-        self.assertEqual(
-            (target.name, target.wanted, target.stored), ("회사", WANTED, None)
-        )
+        target = self.targets(limit=1)[0]
+        self.assertEqual((target.name, target.payloads), ("회사", {"WANTED": WANTED}))
 
     def test_저장하면_출처마다_따로_남고_30일_뒤에_다시_고른다(self):
         profile_id = self.add("1")
-        repo.save_nps(DSN, profile_id, NPS, {"salary": 1})
+        repo.save_gov_data(DSN, profile_id, {"NPS": NPS, "ESTIMATE": {"salary": 1}})
 
         self.assertEqual(
             self.query(
@@ -87,10 +88,10 @@ class NpsRepositoryDbTest(unittest.TestCase):
         self.age("fetched_at", "29 days")
         self.assertEqual(self.ids(), [])
         self.age("fetched_at", "2 days")
-        self.assertEqual(repo.fetch_nps_targets(DSN, 1)[0].stored, NPS)
+        self.assertEqual(self.targets()[0].payloads["NPS"], NPS)
 
-    def test_추정할_수_없으면_추정값을_저장하지_않는다(self):
-        repo.save_nps(DSN, self.add("1"), NPS, None)
+    def test_넘겨받은_출처만_저장한다(self):
+        repo.save_gov_data(DSN, self.add("1"), {"NPS": NPS})
 
         self.assertEqual(
             self.query("SELECT source FROM company_source_data ORDER BY source"),
@@ -99,7 +100,7 @@ class NpsRepositoryDbTest(unittest.TestCase):
 
     def test_확인_못_한_회사는_이유를_남기고_30일_뒤에_다시_찾는다(self):
         profile_id = self.add("1")
-        repo.save_nps_no_match(DSN, profile_id, "NO_EVIDENCE")
+        repo.save_no_match(DSN, profile_id, "NPS", "NO_EVIDENCE")
 
         self.assertEqual(
             self.query(
@@ -111,7 +112,7 @@ class NpsRepositoryDbTest(unittest.TestCase):
         self.age("fetched_at", "31 days")
         self.assertEqual(self.ids(), [profile_id])
 
-        repo.save_nps(DSN, profile_id, NPS, None)
+        repo.save_gov_data(DSN, profile_id, {"NPS": NPS})
         self.assertEqual(
             self.query(
                 "SELECT status, last_error FROM company_source_data WHERE source = 'NPS'"
@@ -121,8 +122,8 @@ class NpsRepositoryDbTest(unittest.TestCase):
 
     def test_다시_찾다가_실패해도_확인_못_한_이유를_남긴다(self):
         profile_id = self.add("1")
-        repo.save_nps_no_match(DSN, profile_id, "NO_EVIDENCE")
-        repo.record_nps_failure(DSN, profile_id, "GovApiError: HTTP 500")
+        repo.save_no_match(DSN, profile_id, "NPS", "NO_EVIDENCE")
+        repo.record_gov_failure(DSN, profile_id, "NPS", "GovApiError: HTTP 500")
 
         self.assertEqual(
             self.query(
@@ -134,8 +135,8 @@ class NpsRepositoryDbTest(unittest.TestCase):
 
     def test_확인_못_함이_모은_값을_지우지_않는다(self):
         profile_id = self.add("1")
-        repo.save_nps(DSN, profile_id, NPS, None)
-        repo.save_nps_no_match(DSN, profile_id, "NAME_NOT_FOUND")
+        repo.save_gov_data(DSN, profile_id, {"NPS": NPS})
+        repo.save_no_match(DSN, profile_id, "NPS", "NAME_NOT_FOUND")
 
         self.assertEqual(
             self.query(
@@ -147,19 +148,19 @@ class NpsRepositoryDbTest(unittest.TestCase):
     def test_실패한_회사는_뒤로_미루고_세_번째부터는_12시간_뒤에_다시_고른다(self):
         first, second = self.add("1"), self.add("2")
 
-        self.assertEqual(repo.record_nps_failure(DSN, second, "HTTP 500"), 1)
+        self.assertEqual(repo.record_gov_failure(DSN, second, "NPS", "HTTP 500"), 1)
         self.assertEqual(self.ids(), [first, second])
-        repo.record_nps_failure(DSN, second, "HTTP 500")
-        self.assertEqual(repo.record_nps_failure(DSN, second, "HTTP 500"), 3)
+        repo.record_gov_failure(DSN, second, "NPS", "HTTP 500")
+        self.assertEqual(repo.record_gov_failure(DSN, second, "NPS", "HTTP 500"), 3)
         self.assertEqual(self.ids(), [first])
         self.age("updated_at", "13 hours")
         self.assertEqual(self.ids(), [first, second])
 
     def test_다시_읽다가_실패해도_모은_값이_남고_다시_시도한다(self):
         profile_id = self.add("1")
-        repo.save_nps(DSN, profile_id, NPS, None)
+        repo.save_gov_data(DSN, profile_id, {"NPS": NPS})
         self.age("fetched_at", "31 days")
-        repo.record_nps_failure(DSN, profile_id, "HTTP 500")
+        repo.record_gov_failure(DSN, profile_id, "NPS", "HTTP 500")
 
         self.assertEqual(self.ids(), [profile_id])
         self.assertEqual(
@@ -168,6 +169,18 @@ class NpsRepositoryDbTest(unittest.TestCase):
             ),
             [("FETCHED", NPS, 1)],
         )
+
+    def test_앞_출처를_모은_회사만_고르고_앞서_모은_값을_함께_준다(self):
+        first, second = self.add("1"), self.add("2")
+        repo.save_gov_data(DSN, first, {"NPS": NPS})
+        repo.save_no_match(DSN, second, "NPS", "NO_EVIDENCE")
+
+        found = self.targets("FSC", "NPS")
+
+        self.assertEqual([target.profile_id for target in found], [first])
+        self.assertEqual(found[0].payloads, {"WANTED": WANTED, "NPS": NPS})
+        repo.save_no_match(DSN, first, "FSC", "NAME_NOT_FOUND")
+        self.assertEqual(self.targets("FSC", "NPS"), [])
 
 
 if __name__ == "__main__":

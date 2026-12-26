@@ -9,15 +9,12 @@ from unittest import mock
 
 import requests
 
-from crawl.nps_client import (
+from crawl.gov_client import (
     GovApiError,
     GovApiStoppedError,
     GovSchemaChangedError,
-    NpsClient,
-    NpsMonth,
-    Workplace,
-    WorkplaceSearch,
 )
+from crawl.nps_client import NpsClient, NpsMonth, Workplace, WorkplaceSearch
 
 KEY = "s3cret-key"
 ITEM = {
@@ -141,6 +138,8 @@ class NpsClientTest(unittest.TestCase):
             answer("API token quota exceeded", 429),
             answer(limit),
             answer(page([], code="30")),
+            # 차단된 IP
+            answer(page([], code="29")),
         ):
             with self.subTest(response.text[:30]):
                 self.answers(response)

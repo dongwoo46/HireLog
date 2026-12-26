@@ -23,8 +23,9 @@ import psycopg
 from crawl.candidate_repository import fetch_detail_targets
 from crawl.company_repository import fetch_company_targets
 from crawl.database import read_dsn
+from crawl.gov_runner import GovSource, run_gov_source
+from crawl.gov_sources import GOV_SOURCES
 from crawl.main import EXIT_OK, run
-from crawl.nps_runner import run_nps
 from crawl.recheck_repository import fetch_recheck_targets
 from crawl.relay_client import RelayUnavailableError, pick_relay
 
@@ -76,14 +77,15 @@ def run_hourly(read_lists: bool) -> int:
     try:
         return run_scheduled(read_lists)
     finally:
-        _run_nps_safely()
+        for source in GOV_SOURCES:
+            _run_gov_safely(source)
 
 
-def _run_nps_safely() -> None:
+def _run_gov_safely(source: GovSource) -> None:
     try:
-        run_nps()
+        run_gov_source(source)
     except (psycopg.Error, ValueError) as exc:
-        _log_error_type("[NPS_JOB_FAILED]", exc)
+        _log_error_type(f"[GOV_JOB_FAILED] {source.code}", exc)
 
 
 def _log_error_type(event: str, error: Exception) -> None:
