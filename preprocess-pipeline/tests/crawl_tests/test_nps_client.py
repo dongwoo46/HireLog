@@ -98,8 +98,10 @@ class NpsClientTest(unittest.TestCase):
         for responses in (
             [answer(page([ITEM] * 100, total=130)), answer(page([], total=130))],
             [answer(page([], total=12))],
+            # 뒤쪽이 «0건» 으로 와도 앞에서 본 건수를 기준으로 함
+            [answer(page([ITEM] * 100, total=130)), answer(page([], total=0))],
         ):
-            with self.subTest(len(responses)):
+            with self.subTest(responses[-1].text):
                 self.answers(*responses)
                 with self.assertRaises(GovApiError):
                     self.client.find_workplaces("와드")

@@ -80,7 +80,9 @@ class NpsClient:
         found: List[Workplace] = []
         total = 0
         for page in range(1, _MAX_PAGES + 1):
-            total, items = self._call(_FIND, {"wkplNm": name, "pageNo": page})
+            count, items = self._call(_FIND, {"wkplNm": name, "pageNo": page})
+            # 뒤쪽이 «0건» 으로 와도 다 읽은 것으로 보지 않게 가장 큰 건수를 기준으로 함
+            total = max(total, count)
             if total > _PAGE_SIZE * _MAX_PAGES:
                 return WorkplaceSearch([], complete=False)
             found += [_workplace_of(item) for item in items]

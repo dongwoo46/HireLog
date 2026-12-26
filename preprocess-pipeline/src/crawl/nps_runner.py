@@ -64,8 +64,9 @@ class NpsResult:
     # 키나 한도 문제로 회차를 멈춘 이유
     stopped: Optional[str] = None
     schema_changed: Optional[str] = None
-    # 쓰는 항목이 빠진 회사 수
+    # 쓰는 항목이 빠진 회사 수와 마지막 이유
     schema_failed: int = 0
+    schema_error: Optional[str] = None
     # DSN 비밀번호가 메시지에 실릴 수 있어 예외 종류만 저장
     error_type: Optional[str] = None
     # 앞 회차가 끝을 기록하지 못하고 멈춤
@@ -76,8 +77,10 @@ class NpsResult:
         return not (self.stopped or self.schema_changed or self.error_type)
 
     @property
-    def has_read(self) -> bool:
-        return bool(self.saved or self.unchanged or self.no_match)
+    def looks_changed(self) -> bool:
+        """끝까지 읽은 회사가 없고 항목이 빠진 회사가 더 많음. «이름 없음» 은 항목이 그대로라는 근거가 아님"""
+        has_read = bool(self.saved or self.unchanged)
+        return not has_read and self.schema_failed > sum(self.no_match.values())
 
     def metrics(self) -> Dict[str, Any]:
         return dict(vars(self))
@@ -114,12 +117,16 @@ def _read_targets(
     try:
         for target in targets:
             _read_target(dsn, client, target, today, result)
+            if result.schema_failed >= _MIN_SCHEMA_FAILURES and result.looks_changed:
+                break
+        if result.looks_changed:
+            result.schema_changed = result.schema_error
+            logger.error(
+                "[NPS_SCHEMA_CHANGED]", extra={"reason": result.schema_changed}
+            )
     except GovApiStoppedError as exc:
         logger.exception("[NPS_STOPPED]")
         result.stopped = str(exc)
-    except GovSchemaChangedError as exc:
-        logger.exception("[NPS_SCHEMA_CHANGED]")
-        result.schema_changed = str(exc)
     except psycopg.Error as exc:
         result.error_type = type(exc).__name__
         _log_error_type("[NPS_DB_FAILED]", exc)
@@ -149,9 +156,7 @@ def _read_target(
         logger.warning("[NPS_FIELD_MISSING]", exc_info=True)
         _record_failure(dsn, target, name, f"{name}: {exc}", result)
         result.schema_failed += 1
-        # 한 회사만 이상하면 계속 읽고, 처음부터 모두 이상하면 구조 변경으로 멈춤
-        if result.schema_failed >= _MIN_SCHEMA_FAILURES and not result.has_read:
-            raise
+        result.schema_error = str(exc)
     except psycopg.DataError as exc:
         _log_error_type("[NPS_COMPANY_SAVE_FAILED]", exc)
         _record_failure(dsn, target, type(exc).__name__, type(exc).__name__, result)

@@ -321,6 +321,38 @@ class RunNpsTest(unittest.TestCase):
 
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"]))
 
+    def test_이름_없음이_먼저_나오거나_읽을_회사가_적어도_구조_변경을_알린다(self):
+        changed = GovSchemaChangedError("missing: jnngpCnt")
+        no_match = Lookup(None, None, "NAME_NOT_FOUND")
+        for results, calls in (([no_match] + [changed] * 8, 4), ([changed] * 2, 2)):
+            with self.subTest(calls):
+                self.lookup.reset_mock()
+                self.targets.return_value = [
+                    target(str(n)) for n in range(len(results))
+                ]
+                self.lookup.side_effect = results
+
+                with self.assertLogs("crawl.nps_runner", level="WARNING"):
+                    status, _, found = self.run_nps()
+
+                self.assertEqual(self.lookup.call_count, calls)
+                self.assertEqual(
+                    (status, found), (RunStatus.FAILED, ["NPS_SCHEMA_CHANGED"])
+                )
+
+    def test_확인_못_한_회사가_더_많으면_한_회사의_문제로_본다(self):
+        self.targets.return_value = [target(str(n)) for n in range(3)]
+        self.lookup.side_effect = [
+            GovSchemaChangedError("missing: adptDt"),
+            Lookup(None, None, "NAME_NOT_FOUND"),
+            Lookup(None, None, "NO_EVIDENCE"),
+        ]
+
+        with self.assertLogs("crawl.nps_runner", level="WARNING"):
+            status, _, found = self.run_nps()
+
+        self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
+
     def test_키가_없으면_조용히_넘어가지_않는다(self):
         del os.environ["DATA_GO_KR_KEY"]
 

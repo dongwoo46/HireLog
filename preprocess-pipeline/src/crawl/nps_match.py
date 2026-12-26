@@ -21,6 +21,9 @@ _PARENTHESES = re.compile(r"\(([^)]*)\)")
 # «테헤란로 98길» 처럼 띄어 쓴 도로명
 _SPLIT_ROAD = re.compile(r"(로)\s+(\d+[가-힣]?길)")
 _ROAD = re.compile(r".+(?:로|길)")
+# 건물 번호가 붙은 도로명까지. «종로구» 와 «구로구» 는 도로명이 아님
+_ROAD_WORD = re.compile(r".+(?:로|길)(?:[^가-힣].*)?")
+_POSTAL_CODE = re.compile(r"^[(우)\s]*\d{5}\)?\s*")
 _CITY = re.compile(r".+[시군]")
 _WARD = re.compile(r".+구")
 # 여러 시도에 있는 이름. 시도를 모르면 같은 곳이라고 말할 수 없음
@@ -121,16 +124,20 @@ def _is_same_area(ours: _Address, theirs: _Address) -> bool:
 
 def _parse(address: str) -> _Address:
     text = _SPLIT_ROAD.sub(r"\1\2", unicodedata.normalize("NFKC", address))
+    text = _POSTAL_CODE.sub("", text)
     words = tuple(word for word in re.split(r"[\s,]+", text) if word)
-    regions = _regions_of(words[0]) if words else frozenset()
     # 도로명 뒤의 건물 이름을 시군구로 읽지 않게 함
-    area = list(
-        takewhile(lambda word: not _ROAD.match(word), words[1:] if regions else words)
-    )
+    area = list(takewhile(lambda word: not _ROAD_WORD.fullmatch(word), words))
+    wards = frozenset(word for word in area if _WARD.fullmatch(word))
+    regions = _regions_of(area[0]) if area else frozenset()
+    # 시도를 뺀 «제주시» 와 경기도 «광주시». 구가 있는 «광주시» 는 광역시
+    if area and (area[0] == "제주시" or area[0] == "광주시" and not wards):
+        regions = frozenset()
+    cities = area[1:] if regions else area
     return _Address(
         regions,
-        frozenset(word for word in area if _CITY.fullmatch(word)),
-        frozenset(word for word in area if _WARD.fullmatch(word)),
+        frozenset(word for word in cities if _CITY.fullmatch(word)),
+        wards,
         words,
     )
 
