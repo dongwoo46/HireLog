@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import psycopg
 from playwright.sync_api import Error as PlaywrightError
 
 from crawl.candidate_repository import (
@@ -33,6 +34,7 @@ from crawl.company_runner import run_companies
 from crawl.database import read_dsn
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
+from crawl.recheck_runner import run_rechecks
 from crawl.run_report import LOAD_FAILED, RunReport, RunStatus, judge
 from crawl.run_repository import (
     StartedRun,
@@ -61,6 +63,8 @@ DEFAULT_MAX_DETAILS = 40
 MAX_DETAILS_LIMIT = 300
 # 회사 페이지는 한 회차에 조금씩만. 하루 최대 240곳(사용자 결정 2026-12-27)
 MAX_COMPANIES = 10
+# 저장한 공고의 재확인. 한 주 최대 1,680건(사용자 결정 2026-12-27)
+MAX_RECHECKS = 10
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -251,6 +255,17 @@ def _collect_companies(settings: _Settings, report: RunReport) -> None:
         _log_error_type("[CRAWL_COMPANIES_FAILED]", exc)
 
 
+def _collect_rechecks(settings: _Settings, report: RunReport) -> None:
+    """재확인이 DB·브라우저 오류로 멈춰도 새 공고 회차는 성공. 차단은 회차 전체를 멈춘다."""
+    try:
+        other_read = report.details.parsed > 0
+        run_rechecks(settings.dsn, MAX_RECHECKS, other_read, report.rechecks)
+    except (psycopg.Error, PlaywrightError) as exc:
+        # 관리자에게는 RECHECK_FAILED 로 알림
+        report.rechecks.error_type = type(exc).__name__
+        _log_error_type("[CRAWL_RECHECKS_FAILED]", exc)
+
+
 def _collect(
     settings: _Settings, run: StartedRun, report: RunReport, read_lists: bool
 ) -> int:
@@ -264,6 +279,7 @@ def _collect(
             report.details,
         )
         _collect_companies(settings, report)
+        _collect_rechecks(settings, report)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)

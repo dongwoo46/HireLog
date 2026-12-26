@@ -3,6 +3,7 @@
 import unittest
 from unittest import mock
 
+import psycopg
 from playwright.sync_api import Error as PlaywrightError
 
 from crawl import main
@@ -35,6 +36,7 @@ class MainExitCodeTest(unittest.TestCase):
         self.history = self._patch("fetch_history", return_value=[])
         self.details = self._patch("run_details")
         self.companies = self._patch("run_companies")
+        self.rechecks = self._patch("run_rechecks")
         self.start = self._patch("start_run", return_value=StartedRun(7, False, 50))
         self.finish = self._patch("finish_run")
         self.sleep = self._patch("time").sleep
@@ -87,6 +89,29 @@ class MainExitCodeTest(unittest.TestCase):
             str(record.exc_info) for record in logs.records
         )
         self.assertNotIn(secret, output)
+
+    def test_재확인이_실패해도_회차는_성공이고_종류만_남긴다(self):
+        self.rechecks.side_effect = psycopg.OperationalError("secret dsn")
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+            self.assertLogs("crawl.main", level="ERROR") as logs,
+        ):
+            self.assertEqual(main.run(), main.EXIT_OK)
+
+        metrics = self.finish.call_args.args[3]
+        self.assertEqual(metrics["rechecks"]["error_type"], "OperationalError")
+        self.assertNotIn("secret dsn", "\n".join(logs.output))
+
+    def test_재확인에서_차단되면_회차를_멈춘다(self):
+        self.rechecks.side_effect = CollectBlockedError("403")
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
+            self.assertEqual(main.run(), main.EXIT_BLOCKED)
 
     def test_목록과_목록_사이에_쉰다(self):
         with (

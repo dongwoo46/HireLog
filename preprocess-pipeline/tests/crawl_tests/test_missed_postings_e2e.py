@@ -140,6 +140,7 @@ class MissedPostingsE2eTest(unittest.TestCase):
             mock.patch.dict(os.environ, env),
             mock.patch.object(main, "run_details", run_details),
             mock.patch.object(main, "run_companies"),
+            mock.patch.object(main, "run_rechecks"),
         ):
             return main.run()
 

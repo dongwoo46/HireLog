@@ -5,6 +5,7 @@ import unittest
 
 from crawl.company_runner import CompanyResult
 from crawl.detail_runner import DetailResult
+from crawl.recheck_runner import RecheckResult
 from crawl.run_report import RunReport, RunStatus, judge
 
 
@@ -61,6 +62,20 @@ class RunReportTest(unittest.TestCase):
         for companies, expected in cases:
             with self.subTest(companies=companies):
                 self.assertEqual(self.found(_report(companies=companies)), expected)
+
+    def test_다시_읽기에_실패하거나_모르는_상태가_나오면_장애다(self):
+        cases = (
+            (RecheckResult(checked=3, gone=1), set()),
+            (RecheckResult(checked=3, failed=1), {"RECHECK_FAILED"}),
+            (RecheckResult(error_type="Error"), {"RECHECK_FAILED"}),
+            (
+                RecheckResult(checked=1, unknown_statuses={"paused"}),
+                {"POSTING_STATUS_UNKNOWN"},
+            ),
+        )
+        for rechecks, expected in cases:
+            with self.subTest(rechecks=rechecks):
+                self.assertEqual(self.found(_report(rechecks=rechecks)), expected)
 
     def test_회사만_읽은_회차도_차단이_풀린_것으로_본다(self):
         result = judge(

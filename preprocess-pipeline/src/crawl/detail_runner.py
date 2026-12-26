@@ -27,7 +27,7 @@ logger = logging.getLogger("crawl.detail_runner")
 
 _JOB_ID = re.compile(r"/wd/([0-9]+)$")
 # 공고 한 건의 값이 예상과 다를 때 나는 예외. DB 연결 오류는 회차 전체를 멈춰야 해서 제외
-_BROKEN_POSTING_ERRORS = (
+BROKEN_POSTING_ERRORS = (
     DetailParseError,
     psycopg.DataError,
     AttributeError,
@@ -105,7 +105,7 @@ def run_details(
     def on_html(url: str, html: str) -> None:
         try:
             _store(dsn, url, html, result)
-        except _BROKEN_POSTING_ERRORS as exc:
+        except BROKEN_POSTING_ERRORS as exc:
             on_failure(url, exc)
 
     collect_details(fetch_detail_targets(dsn, limit), on_html, on_failure)
@@ -135,19 +135,19 @@ def _count_fields(result: DetailResult, detail: WantedDetail) -> None:
 
 
 def _store(dsn: str, url: str, html: str, result: DetailResult) -> None:
-    detail = parse_wanted_detail(html, _job_id_of(url))
+    detail = parse_wanted_detail(html, job_id_of(url))
     _warn_if_changed(detail)
     reason = first_filter(detail.payload)
     if reason:
         exclude_candidate(dsn, url, reason.value)
         result.excluded += 1
     else:
-        save_detail(dsn, url, _to_record(detail))
+        save_detail(dsn, url, to_record(detail))
         result.saved += 1
     _count_fields(result, detail)
 
 
-def _to_record(detail: WantedDetail) -> Dict[str, Any]:
+def to_record(detail: WantedDetail) -> Dict[str, Any]:
     return {
         "payload": detail.payload,
         "skill_tags": list(detail.skill_tags),
@@ -156,7 +156,7 @@ def _to_record(detail: WantedDetail) -> Dict[str, Any]:
     }
 
 
-def _job_id_of(url: str) -> int:
+def job_id_of(url: str) -> int:
     match = _JOB_ID.search(url)
     if match is None:
         raise DetailParseError(f"not a job url: {url}")
