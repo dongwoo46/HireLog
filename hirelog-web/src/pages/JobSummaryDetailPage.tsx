@@ -7,15 +7,9 @@ import {
   TbChevronUp,
   TbDeviceFloppy,
   TbReload,
-  TbNotes,
-  TbBriefcase,
-  TbUserCheck,
-  TbStar,
   TbBulb,
   TbDiscount,
   TbMessages,
-  TbCode,
-  TbRoute,
   TbEye,
   TbExternalLink,
   TbTarget,
@@ -44,6 +38,7 @@ import {
   type ReviewSortType,
   type ReviewWriteReq,
 } from '../types/jobSummary';
+import { PostingText } from '../components/PostingText';
 
 const tabs = ['detail', 'review', 'prep'] as const;
 type TabType = (typeof tabs)[number];
@@ -851,68 +846,33 @@ const JobSummaryDetailPage = () => {
   );
 };
 
-const TechStackBlock = ({ tags, delay = 0 }: { tags: string[]; delay?: number }) => (
-  <div
-    className="group flex flex-col rounded-3xl border border-gray-100 bg-white p-7 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#3FB6B2]/40 hover:shadow-[0_8px_30px_-4px_rgba(63,182,178,0.15)] overflow-hidden relative"
-    style={{ animationDelay: `${delay}ms`, animationFillMode: 'both', animationName: 'fadeUp', animationDuration: '0.6s' }}
-  >
-    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#3FB6B2] to-[#6EC8A7] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-    <div className="mb-5 flex items-center gap-3 text-xl font-bold text-gray-800">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3FB6B2]/10 to-[#6EC8A7]/10 text-2xl text-[#3FB6B2] transition-all duration-300 group-hover:scale-110 group-hover:bg-[#3FB6B2] group-hover:text-white group-hover:shadow-md">
-        <TbCode />
-      </div>
-      기술 스택
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {tags.map((tag, i) => (
-        <span key={i} className="inline-flex items-center rounded-xl bg-[#3FB6B2]/10 px-3 py-1.5 text-sm font-bold text-[#3FB6B2] ring-1 ring-[#3FB6B2]/20">
-          {tag}
-        </span>
+const PostingDocument = ({ sections, techTags }: {
+  sections: { title: string; text?: string | null }[];
+  techTags: string[];
+}) => (
+  <article className="rounded-3xl border border-gray-100 bg-white px-6 py-8 sm:px-10">
+    <div className="mx-auto max-w-3xl divide-y divide-gray-100">
+      {techTags.length > 0 && (
+        <div className="flex flex-wrap gap-2 pb-6">
+          {techTags.map((tag) => (
+            <span key={tag} className="rounded-lg bg-[#3FB6B2]/10 px-2.5 py-1 text-xs font-bold text-[#2ca9a1]">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+      {sections.filter((section) => section.text).map((section) => (
+        <section key={section.title} className="py-9 first:pt-0 last:pb-0">
+          <h3 className="mb-4 flex items-center gap-2.5 text-lg font-extrabold text-gray-900">
+            <span aria-hidden className="h-5 w-1 rounded-full bg-[#3FB6B2]" />
+            {section.title}
+          </h3>
+          <PostingText text={section.text!} title={section.title} />
+        </section>
       ))}
     </div>
-  </div>
+  </article>
 );
-
-// 원문 그대로 수집한 글은 단계 목록이 아니라 문단이라 단계로 쪼개지 않음
-const MAX_STEPS = 8;
-const MAX_STEP_LENGTH = 30;
-
-const RecruitmentProcessBlock = ({ content, delay = 0 }: { content: string; delay?: number }) => {
-  const steps = content
-    .split(/\n|→|->|-＞/)
-    .map((s) => s.replace(/^[-•*\d.]\s*/, '').trim())
-    .filter(Boolean);
-
-  if (steps.length > MAX_STEPS || steps.some((step) => step.length > MAX_STEP_LENGTH)) {
-    return <Block title="채용 프로세스" content={content} icon={TbRoute} delay={delay} />;
-  }
-
-  return (
-    <div
-      className="group flex flex-col rounded-3xl border border-gray-100 bg-white p-7 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#3FB6B2]/40 hover:shadow-[0_8px_30px_-4px_rgba(63,182,178,0.15)] overflow-hidden relative"
-      style={{ animationDelay: `${delay}ms`, animationFillMode: 'both', animationName: 'fadeUp', animationDuration: '0.6s' }}
-    >
-      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#3FB6B2] to-[#6EC8A7] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      <div className="mb-5 flex items-center gap-3 text-xl font-bold text-gray-800">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3FB6B2]/10 to-[#6EC8A7]/10 text-2xl text-[#3FB6B2] transition-all duration-300 group-hover:scale-110 group-hover:bg-[#3FB6B2] group-hover:text-white group-hover:shadow-md">
-          <TbRoute />
-        </div>
-        채용 프로세스
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {steps.map((step, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <div className="flex items-center gap-2 rounded-xl bg-gray-50 px-4 py-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#3FB6B2] text-[11px] font-black text-white">{i + 1}</span>
-              <span className="text-sm font-semibold text-gray-700">{step}</span>
-            </div>
-            {i < steps.length - 1 && <span className="text-sm font-bold text-[#3FB6B2]">→</span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const SectionDivider = ({ label }: { label: string }) => (
   <div className="flex items-center gap-3 pt-2">
@@ -949,48 +909,26 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
         </a>
       )}
 
-      {/* 공고 핵심 정보 */}
-      <SectionDivider label="공고 핵심 정보" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="col-span-1 md:col-span-2">
-          <Block title={hasStrategy || hasInterview ? '요약' : '회사 소개'} content={jd.summaryText} icon={TbNotes} delay={0} />
-        </div>
-        <div className="col-span-1 md:col-span-2">
-          <Block title="주요 업무" content={jd.responsibilities} icon={TbBriefcase} delay={100} />
-        </div>
-        <div className="col-span-1">
-          <Block title="자격 요건" content={jd.requiredQualifications} icon={TbUserCheck} delay={200} />
-        </div>
-        <div className="col-span-1">
-          <Block title="우대 사항" content={jd.preferredQualifications} icon={TbStar} delay={300} />
-        </div>
-        {techTags.length > 0 && (
-          <div className="col-span-1 md:col-span-2">
-            <TechStackBlock tags={techTags} delay={350} />
-          </div>
-        )}
-        {jd.recruitmentProcess && (
-          <div className="col-span-1 md:col-span-2">
-            <RecruitmentProcessBlock content={jd.recruitmentProcess} delay={380} />
-          </div>
-        )}
-        {jd.benefits && (
-          <div className="col-span-1 md:col-span-2">
-            <Block title="혜택·복지" content={jd.benefits} icon={TbDiscount} delay={390} />
-          </div>
-        )}
-        {jd.additionalInfo && (
-          <div className="col-span-1 md:col-span-2">
-            <Block title="그 밖의 안내" content={jd.additionalInfo} icon={TbNotes} delay={395} />
-          </div>
-        )}
-        <div className="col-span-1">
+      <PostingDocument
+        techTags={techTags}
+        sections={[
+          ...(hasStrategy || hasInterview ? [{ title: '요약', text: jd.summaryText }] : []),
+          { title: '주요 업무', text: jd.responsibilities },
+          { title: '자격 요건', text: jd.requiredQualifications },
+          { title: '우대 사항', text: jd.preferredQualifications },
+          { title: '채용 절차', text: jd.recruitmentProcess },
+          { title: '혜택·복지', text: jd.benefits },
+          { title: '그 밖의 안내', text: jd.additionalInfo },
+          ...(hasStrategy || hasInterview ? [] : [{ title: '회사 소개', text: jd.summaryText }]),
+        ]}
+      />
+
+      {(jd.technicalContext || jd.keyChallenges) && (
+        <div className="grid gap-6 md:grid-cols-2">
           <Block title="기술 맥락" content={jd.technicalContext} icon={TbCpu} delay={400} />
-        </div>
-        <div className="col-span-1">
           <Block title="핵심 도전과제" content={jd.keyChallenges} icon={TbMountain} delay={420} />
         </div>
-      </div>
+      )}
 
       {/* 지원 전략 */}
       {hasStrategy && (
@@ -1246,34 +1184,9 @@ const Block = ({
           )}
         </div>
       ) : (
-      <ul className="space-y-4 grow">
-        {lines.map((line, idx) => {
-          const cleanLine = line.replace(/^[-•*]\s*/, '').trim();
-          if (!cleanLine) return null;
-
-          const bracketMatch = cleanLine.match(/^\[(.*?)\]\s*(.*)$/);
-
-          return (
-            <li key={idx} className="flex items-start gap-3.5 rounded-xl px-2 py-2 transition-colors hover:bg-gray-50/80 -mx-2">
-              <span className="mt-2.5 flex h-1.5 w-1.5 shrink-0 items-center justify-center rounded-full bg-[#3FB6B2]/40 ring-4 ring-[#3FB6B2]/10 transition-all duration-300 group-hover:bg-[#3FB6B2] group-hover:ring-[#3FB6B2]/20" />
-              {bracketMatch ? (
-                <div className="flex flex-col gap-1.5 w-full mt-[-2px]">
-                  <span className="text-[12px] font-black tracking-wide text-[#3FB6B2] bg-[#3FB6B2]/10 self-start px-2 py-1.5 rounded-lg leading-none">
-                    {bracketMatch[1]}
-                  </span>
-                  <div className="text-[15px] leading-[1.6] text-gray-600 font-medium break-keep">
-                    {highlightKeywords(bracketMatch[2])}
-                  </div>
-                </div>
-              ) : (
-                <div className="text-[15px] leading-[1.6] text-gray-600 font-medium break-keep">
-                  {highlightKeywords(cleanLine)}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="grow">
+        <PostingText text={content} />
+      </div>
       )}
       <style>{`
         @keyframes fadeUp {
