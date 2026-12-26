@@ -4,15 +4,14 @@
 
 from typing import Any, Dict, List, NamedTuple, Optional
 
-import psycopg
 from psycopg.types.json import Jsonb
 
+from crawl.database import connect
 from crawl.run_report import Judgement, RunStatus
 
 # Spring 의 WANTED_CRAWL 과 같은 값
 JOB_NAME = "wanted-crawl"
 
-_CONNECT_TIMEOUT_SECONDS = 10
 _MAX_MESSAGE_LENGTH = 500
 
 # 상세 300건도 2시간 안에 끝남. 수동과 정기 수집이 겹칠 수 있어 RUNNING 만으로는 판정 불가
@@ -61,7 +60,7 @@ class StartedRun(NamedTuple):
 
 
 def start_run(dsn: str) -> StartedRun:
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         interrupted = connection.execute(_INTERRUPT_SQL, (JOB_NAME,)).rowcount > 0
         run_id, last_id = connection.execute(_START_SQL, (JOB_NAME,)).fetchone()
         return StartedRun(run_id, interrupted, last_id)
@@ -69,7 +68,7 @@ def start_run(dsn: str) -> StartedRun:
 
 def fetch_history(dsn: str, before_run_id: int) -> List[Dict[str, Any]]:
     """이전 회차들의 metrics. 최신순."""
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         rows = connection.execute(_SELECT_HISTORY_SQL, (JOB_NAME, before_run_id))
         return [row[0] for row in rows.fetchall()]
 
@@ -101,7 +100,7 @@ def finish_run(
     judgement: Judgement,
 ) -> None:
     """실행 결과와 장애 판정을 한 트랜잭션으로 저장한다."""
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         connection.execute(_FINISH_SQL, (status.value, Jsonb(metrics), run_id))
         for incident in judgement.found:
             connection.execute(

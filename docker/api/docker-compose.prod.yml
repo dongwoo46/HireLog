@@ -205,6 +205,9 @@ services:
     logging: *default-logging
     env_file:
       - .env.prod
+    environment:
+      # 원티드 새 공고 수집 (매일 06:00, 18:00 KST). 끄려면 'false'
+      CRAWL_SCHEDULE_ENABLED: 'true'
     expose:
       - '8000'
     networks:

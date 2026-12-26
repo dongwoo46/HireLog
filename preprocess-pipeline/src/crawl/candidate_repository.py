@@ -3,9 +3,9 @@
 import logging
 from typing import Any, Dict, List, Set, Tuple
 
-import psycopg
 from psycopg.types.json import Jsonb
 
+from crawl.database import connect
 from crawl.wanted_list_parser import CrawlCandidate
 
 logger = logging.getLogger(__name__)
@@ -81,13 +81,11 @@ _SELECT_KNOWN_UNTIL_SQL = """
 SELECT url FROM crawl_candidate
  WHERE platform = %s AND (id <= %s OR status = 'BASELINE') ORDER BY id DESC LIMIT %s
 """
-# DB 가 응답하지 않을 때 스케줄러가 영원히 기다리지 않게 한다
-_CONNECT_TIMEOUT_SECONDS = 10
 
 
 def fetch_known_urls(dsn: str, platform: str) -> Set[str]:
     """해당 플랫폼의 최근 후보 URL 집합. 수집 전에 DB 연결을 확인하는 효과도 있다."""
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         with connection.cursor() as cursor:
             cursor.execute(_SELECT_KNOWN_SQL, (platform, _KNOWN_URLS_LIMIT))
             return {row[0] for row in cursor.fetchall()}
@@ -95,7 +93,7 @@ def fetch_known_urls(dsn: str, platform: str) -> Set[str]:
 
 def fetch_known_urls_until(dsn: str, platform: str, candidate_id: int) -> Set[str]:
     """그 번호까지 저장된 후보와 기준선의 URL. 덜 읽은 회차가 저장한 공고에서 멈추지 않게 한다."""
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         rows = connection.execute(
             _SELECT_KNOWN_UNTIL_SQL, (platform, candidate_id, _KNOWN_URLS_LIMIT)
         ).fetchall()
@@ -104,12 +102,12 @@ def fetch_known_urls_until(dsn: str, platform: str, candidate_id: int) -> Set[st
 
 def fetch_initialized_lists(dsn: str) -> Set[str]:
     """기준선을 이미 만든 수집 목록."""
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         return {row[0] for row in connection.execute(_SELECT_LISTS_SQL).fetchall()}
 
 
 def fetch_detail_targets(dsn: str, limit: int) -> List[str]:
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         rows = connection.execute(_SELECT_DETAIL_TARGETS_SQL, (limit,)).fetchall()
         return [row[0] for row in rows]
 
@@ -132,7 +130,7 @@ def give_up_gone(dsn: str, urls: List[str]) -> None:
 
 
 def _execute(dsn: str, sql: str, params: Tuple[Any, ...]) -> None:
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         connection.execute(sql, params)
 
 
@@ -148,7 +146,7 @@ def insert_candidates(
     """
     inserted = 0
 
-    with psycopg.connect(dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS) as connection:
+    with connect(dsn) as connection:
         with connection.cursor() as cursor:
             for candidate in candidates:
                 cursor.execute(

@@ -5,7 +5,7 @@
 # 실행: python -m crawl.main
 #
 # 환경변수:
-#   CRAWL_DB_DSN         필수. 예) postgresql://user:pass@host:5432/hirelog
+#   CRAWL_DB_DSN         선택. 비우면 API 가 쓰는 DB_URL, DB_USERNAME, DB_PASSWORD 를 씀
 #   CRAWL_MAX_SCROLLS    선택. 기본 10 (스크롤 1회당 약 40건)
 #   CRAWL_MAX_DETAILS    선택. 기본 100 (한 회차에 여는 상세 페이지 수)
 #
@@ -28,6 +28,7 @@ from crawl.candidate_repository import (
     fetch_known_urls_until,
     insert_candidates,
 )
+from crawl.database import read_dsn
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
 from crawl.run_report import LOAD_FAILED, RunReport, RunStatus, judge
@@ -77,9 +78,14 @@ def _read_int(name: str, default: int, limit: int) -> int:
 
 
 def _read_settings() -> Optional[_Settings]:
-    dsn = os.environ.get("CRAWL_DB_DSN", "").strip()
+    try:
+        dsn = read_dsn()
+    except ValueError:
+        # 예외 메시지에 접속 정보가 실릴 수 있음
+        logger.error("[CRAWL_CONFIG_ERROR] DB_URL is invalid")
+        return None
     if not dsn:
-        logger.error("[CRAWL_CONFIG_ERROR] CRAWL_DB_DSN is required")
+        logger.error("[CRAWL_CONFIG_ERROR] CRAWL_DB_DSN or DB_URL is required")
         return None
 
     try:
