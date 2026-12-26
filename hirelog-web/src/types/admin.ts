@@ -69,6 +69,20 @@ export interface AdminIncident {
     resolution: 'AUTO' | 'MANUAL' | null;
 }
 
+export type CrawlCandidateResult = 'SAVED' | 'FAILED' | 'EXCLUDED' | 'DUPLICATE' | 'WAITING';
+
+export interface AdminCrawlCandidate {
+    id: number;
+    url: string;
+    brandName: string;
+    positionName: string;
+    result: CrawlCandidateResult;
+    attemptCount: number;
+    lastError: string | null;
+    filterReason: string | null;
+    updatedAt: string;
+}
+
 export interface AdminCrawlRun {
     status: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'BLOCKED';
     startedAt: string;

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 class AdminCrawlControllerTest {
 
     private val port = mockk<AdminCrawlPort>()
-    private val controller = AdminCrawlController(port)
+    private val controller = AdminCrawlController(port, mockk())
 
     @Test
     fun `수집 시작 결과를 응답으로 옮긴다`() {
