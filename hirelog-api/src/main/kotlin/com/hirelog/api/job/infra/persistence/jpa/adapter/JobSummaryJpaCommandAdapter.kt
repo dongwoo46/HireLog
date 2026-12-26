@@ -19,26 +19,22 @@ import org.springframework.stereotype.Component
  */
 @Component
 class JobSummaryJpaCommandAdapter(
-    private val repository: JobSummaryJpaRepository
+    private val repository: JobSummaryJpaRepository,
 ) : JobSummaryCommand {
-
-    override fun save(summary: JobSummary): JobSummary {
-        return repository.save(summary)
-    }
+    override fun save(summary: JobSummary): JobSummary = repository.save(summary)
 
     override fun update(summary: JobSummary) {
         repository.save(summary)
     }
 
-    override fun findById(id: Long): JobSummary? {
-        return repository.findById(id).orElse(null)
-    }
+    override fun findById(id: Long): JobSummary? = repository.findById(id).orElse(null)
 
-    override fun findByJobSnapshotId(jobSnapshotId: Long): JobSummary? {
-        return repository.findByJobSnapshotId(jobSnapshotId)
-    }
+    override fun findByJobSnapshotId(jobSnapshotId: Long): JobSummary? = repository.findByJobSnapshotId(jobSnapshotId)
 
-    override fun findAllForReindex(lastId: Long, size: Int): List<JobSummary> {
-        return repository.findByIdGreaterThanOrderByIdAsc(lastId, PageRequest.of(0, size))
-    }
+    override fun findAllByIds(ids: List<Long>): List<JobSummary> = repository.findAllById(ids)
+
+    override fun findAllForReindex(
+        lastId: Long,
+        size: Int,
+    ): List<JobSummary> = repository.findByIdGreaterThanOrderByIdAsc(lastId, PageRequest.of(0, size))
 }

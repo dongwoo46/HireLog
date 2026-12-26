@@ -5,6 +5,7 @@ import unittest
 
 from crawl.company_runner import CompanyResult
 from crawl.detail_runner import DetailResult
+from crawl.recheck_runner import RecheckResult
 from crawl.run_report import RunReport, RunStatus, judge
 
 
@@ -18,7 +19,6 @@ def _report(**changes):
 
 
 class RunReportTest(unittest.TestCase):
-
     def found(self, report):
         return {incident.type for incident in judge(report).found}
 
@@ -29,8 +29,15 @@ class RunReportTest(unittest.TestCase):
         self.assertEqual(
             set(result.healthy),
             {
-                "BLOCKED", "RUN_ERROR", "RUN_INTERRUPTED", "LIST_EMPTY", "CARD_UNREADABLE",
-                "DETAIL_FAILED", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY", "LIST_INCOMPLETE",
+                "BLOCKED",
+                "RUN_ERROR",
+                "RUN_INTERRUPTED",
+                "LIST_EMPTY",
+                "CARD_UNREADABLE",
+                "DETAIL_FAILED",
+                "SCHEMA_CHANGED",
+                "DETAIL_FIELD_EMPTY",
+                "LIST_INCOMPLETE",
                 "DETAIL_GONE",
             },
         )
@@ -40,7 +47,10 @@ class RunReportTest(unittest.TestCase):
             (CompanyResult(saved=5), set()),
             (CompanyResult(saved=5, gone=1), set()),
             (CompanyResult(saved=5, failed=1), {"COMPANY_FAILED"}),
-            (CompanyResult(saved=5, missing_keys={"sales": 5}), {"COMPANY_SCHEMA_CHANGED"}),
+            (
+                CompanyResult(saved=5, missing_keys={"sales": 5}),
+                {"COMPANY_SCHEMA_CHANGED"},
+            ),
             (CompanyResult(saved=5, missing_keys={"sales": 4}), set()),
             (CompanyResult(saved=4, missing_keys={"sales": 4}), set()),
             (CompanyResult(saved=1, failed_again=1), set()),
@@ -53,17 +63,45 @@ class RunReportTest(unittest.TestCase):
             with self.subTest(companies=companies):
                 self.assertEqual(self.found(_report(companies=companies)), expected)
 
+    def test_다시_읽기에_실패하거나_모르는_상태가_나오면_장애다(self):
+        cases = (
+            (RecheckResult(checked=3, gone=1), set()),
+            (RecheckResult(checked=3, failed=1), {"RECHECK_FAILED"}),
+            (RecheckResult(error_type="Error"), {"RECHECK_FAILED"}),
+            (RecheckResult(gone=3, gone_unjudged=3), {"RECHECK_FAILED"}),
+            (RecheckResult(gone=2, gone_unjudged=2), set()),
+            (
+                RecheckResult(checked=1, unknown_statuses={"paused"}),
+                {"POSTING_STATUS_UNKNOWN"},
+            ),
+        )
+        for rechecks, expected in cases:
+            with self.subTest(rechecks=rechecks):
+                self.assertEqual(self.found(_report(rechecks=rechecks)), expected)
+
+    def test_모르는_상태_장애는_다른_공고가_정상이어도_저절로_닫히지_않는다(self):
+        result = judge(_report(rechecks=RecheckResult(checked=10)))
+
+        self.assertIn("RECHECK_FAILED", result.healthy)
+        self.assertNotIn("POSTING_STATUS_UNKNOWN", result.healthy)
+
     def test_회사만_읽은_회차도_차단이_풀린_것으로_본다(self):
         result = judge(
             _report(
-                lists_done=False, lists={}, details=DetailResult(), companies=CompanyResult(saved=5)
+                lists_done=False,
+                lists={},
+                details=DetailResult(),
+                companies=CompanyResult(saved=5),
             )
         )
 
         self.assertEqual(
             set(result.healthy),
             {
-                "BLOCKED", "RUN_INTERRUPTED", "COMPANY_FAILED", "COMPANY_SCHEMA_CHANGED",
+                "BLOCKED",
+                "RUN_INTERRUPTED",
+                "COMPANY_FAILED",
+                "COMPANY_SCHEMA_CHANGED",
                 "COMPANY_GONE",
             },
         )
@@ -75,7 +113,10 @@ class RunReportTest(unittest.TestCase):
         self.assertEqual(
             set(result.healthy),
             {
-                "BLOCKED", "RUN_INTERRUPTED", "DETAIL_FAILED", "SCHEMA_CHANGED",
+                "BLOCKED",
+                "RUN_INTERRUPTED",
+                "DETAIL_FAILED",
+                "SCHEMA_CHANGED",
                 "DETAIL_FIELD_EMPTY",
             },
         )
@@ -122,7 +163,12 @@ class RunReportTest(unittest.TestCase):
     def test_상세를_하나도_안_봤으면_상세_장애를_정상으로_판정하지_않는다(self):
         healthy = judge(_report(details=DetailResult())).healthy
 
-        for kind in ("DETAIL_FAILED", "DETAIL_GONE", "SCHEMA_CHANGED", "DETAIL_FIELD_EMPTY"):
+        for kind in (
+            "DETAIL_FAILED",
+            "DETAIL_GONE",
+            "SCHEMA_CHANGED",
+            "DETAIL_FIELD_EMPTY",
+        ):
             self.assertNotIn(kind, healthy)
 
     def test_차단되면_나머지는_판정하지_않는다(self):
@@ -145,7 +191,9 @@ class RunReportTest(unittest.TestCase):
         self.assertEqual(self.found(_report(interrupted=True)), {"RUN_INTERRUPTED"})
 
     def test_기록은_JSON_으로_저장할_수_있다(self):
-        details = DetailResult(saved=1, added_keys={"b", "a"}, failures={"TimeoutError": 1})
+        details = DetailResult(
+            saved=1, added_keys={"b", "a"}, failures={"TimeoutError": 1}
+        )
 
         metrics = json.loads(json.dumps(_report(details=details).metrics()))
 

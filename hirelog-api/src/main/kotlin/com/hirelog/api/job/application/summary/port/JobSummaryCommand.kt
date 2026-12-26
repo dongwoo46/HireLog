@@ -15,7 +15,6 @@ import com.hirelog.api.job.domain.model.JobSummary
  * - 영속화만 담당
  */
 interface JobSummaryCommand {
-
     /**
      * JobSummary 저장
      *
@@ -46,11 +45,16 @@ interface JobSummaryCommand {
      */
     fun findByJobSnapshotId(jobSnapshotId: Long): JobSummary?
 
+    fun findAllByIds(ids: List<Long>): List<JobSummary>
+
     /**
      * 전체 재인덱싱용 커서 기반 조회
      *
      * @param lastId 마지막으로 처리한 ID (0이면 처음부터)
      * @param size 조회할 건수
      */
-    fun findAllForReindex(lastId: Long, size: Int): List<JobSummary>
+    fun findAllForReindex(
+        lastId: Long,
+        size: Int,
+    ): List<JobSummary>
 }

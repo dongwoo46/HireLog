@@ -39,7 +39,6 @@ data class JobSummaryOutboxPayload(
     val techStack: String?,
     val techStackParsed: List<String>?,
     val recruitmentProcess: String?,
-
     // === Insight 필드 ===
     val idealCandidate: String?,
     val mustHaveSignals: String?,
@@ -51,11 +50,13 @@ data class JobSummaryOutboxPayload(
     val technicalContext: String?,
     val questionsToAsk: String?,
     val considerations: String?,
-
-    val createdAt: String  // ISO-8601 형식
+    // ISO-8601 형식
+    val createdAt: String,
+    // 배포 전에 쌓인 메시지에는 없음. OPEN 으로 메우면 마감일을 잃은 채 색인됨
+    val postingStatus: String? = null,
+    val closedDate: String? = null,
 ) {
     companion object {
-
         private val ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
         /**
@@ -65,8 +66,8 @@ data class JobSummaryOutboxPayload(
          * - Enum → name (String)
          * - LocalDateTime → ISO-8601 String
          */
-        fun from(entity: JobSummary): JobSummaryOutboxPayload {
-            return JobSummaryOutboxPayload(
+        fun from(entity: JobSummary): JobSummaryOutboxPayload =
+            JobSummaryOutboxPayload(
                 id = entity.id,
                 jobSnapshotId = entity.jobSnapshotId,
                 brandId = entity.brandId,
@@ -90,7 +91,6 @@ data class JobSummaryOutboxPayload(
                 techStack = entity.techStack,
                 techStackParsed = parseTechStack(entity.techStack),
                 recruitmentProcess = entity.recruitmentProcess,
-
                 // Insight
                 idealCandidate = entity.insight.idealCandidate,
                 mustHaveSignals = entity.insight.mustHaveSignals,
@@ -102,18 +102,19 @@ data class JobSummaryOutboxPayload(
                 technicalContext = entity.insight.technicalContext,
                 questionsToAsk = entity.insight.questionsToAsk,
                 considerations = entity.insight.considerations,
-
-                createdAt = entity.createdAt.format(ISO_FORMATTER)
+                createdAt = entity.createdAt.format(ISO_FORMATTER),
+                postingStatus = entity.postingStatus.name,
+                closedDate = entity.closedDate?.toString(),
             )
-        }
 
         private fun parseTechStack(techStack: String?): List<String>? {
             if (techStack.isNullOrBlank()) return null
 
-            val parsed = techStack
-                .split(",")
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
+            val parsed =
+                techStack
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
 
             if (parsed.size == 1 && parsed[0] == techStack.trim()) {
                 return null

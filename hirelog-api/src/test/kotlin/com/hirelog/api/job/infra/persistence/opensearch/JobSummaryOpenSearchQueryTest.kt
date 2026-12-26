@@ -1,6 +1,7 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.domain.type.PostingStatus
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -10,7 +11,6 @@ import java.io.StringWriter
 import java.time.LocalDate
 
 class JobSummaryOpenSearchQueryTest {
-
     private val searchQuery = JobSummaryOpenSearchQuery(mockk(relaxed = true), mockk(relaxed = true))
 
     // Query.toString() 은 JSON 이 아니므로 매퍼로 직렬화해서 본다
@@ -52,12 +52,13 @@ class JobSummaryOpenSearchQueryTest {
 
     @Test
     fun `시작일과 종료일이 함께 있으면 한 범위로 거른다`() {
-        val rendered = render(
-            JobSummarySearchQuery(
-                createdFrom = LocalDate.of(2026, 12, 1),
-                createdTo = LocalDate.of(2026, 12, 15)
+        val rendered =
+            render(
+                JobSummarySearchQuery(
+                    createdFrom = LocalDate.of(2026, 12, 1),
+                    createdTo = LocalDate.of(2026, 12, 15),
+                ),
             )
-        )
 
         assertTrue(rendered.contains("\"gte\":\"2026-12-01T00:00:00\""))
         assertTrue(rendered.contains("\"lt\":\"2026-12-16T00:00:00\""))
@@ -65,14 +66,33 @@ class JobSummaryOpenSearchQueryTest {
 
     @Test
     fun `키워드와 함께 써도 날짜 필터가 유지된다`() {
-        val rendered = render(
-            JobSummarySearchQuery(
-                keyword = "백엔드",
-                createdFrom = LocalDate.of(2026, 12, 1)
+        val rendered =
+            render(
+                JobSummarySearchQuery(
+                    keyword = "백엔드",
+                    createdFrom = LocalDate.of(2026, 12, 1),
+                ),
             )
-        )
 
         assertTrue(rendered.contains("\"range\""))
         assertTrue(rendered.contains("백엔드"))
+    }
+
+    @Test
+    fun `모집 중은 마감으로 확인됐거나 마감일이 지난 공고를 뺀다`() {
+        val rendered = render(JobSummarySearchQuery(postingStatus = PostingStatus.OPEN))
+
+        assertTrue(rendered.contains("\"must_not\""))
+        assertTrue(rendered.contains("\"postingStatus\":{\"query\":\"CLOSED\"}"))
+        assertTrue(rendered.contains("\"closedDate\":{\"lt\":\"${LocalDate.now()}\"}"))
+    }
+
+    @Test
+    fun `마감은 둘 중 하나에 해당하는 공고만 남긴다`() {
+        val rendered = render(JobSummarySearchQuery(postingStatus = PostingStatus.CLOSED))
+
+        assertTrue(rendered.contains("\"should\""))
+        assertTrue(rendered.contains("\"minimum_should_match\":\"1\""))
+        assertFalse(rendered.contains("must_not"))
     }
 }

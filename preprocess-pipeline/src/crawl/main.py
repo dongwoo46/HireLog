@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import psycopg
 from playwright.sync_api import Error as PlaywrightError
 
 from crawl.candidate_repository import (
@@ -33,6 +34,7 @@ from crawl.company_runner import run_companies
 from crawl.database import read_dsn
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
+from crawl.recheck_runner import run_rechecks
 from crawl.run_report import LOAD_FAILED, RunReport, RunStatus, judge
 from crawl.run_repository import (
     StartedRun,
@@ -61,11 +63,18 @@ DEFAULT_MAX_DETAILS = 40
 MAX_DETAILS_LIMIT = 300
 # 회사 페이지는 한 회차에 조금씩만. 하루 최대 240곳(사용자 결정 2026-12-27)
 MAX_COMPANIES = 10
+# 저장한 공고의 재확인. 한 주 최대 1,680건(사용자 결정 2026-12-27)
+MAX_RECHECKS = 10
 
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_CONFIG = 2
 EXIT_BLOCKED = 3
+
+
+def _log_error_type(event: str, error: Exception) -> None:
+    """DSN 비밀번호가 메시지에 실릴 수 있는 예외는 종류만 기록한다."""
+    logger.error(event, extra={"error_type": type(error).__name__})
 
 
 @dataclass(frozen=True)
@@ -85,9 +94,10 @@ def _read_int(name: str, default: int, limit: int) -> int:
 def _read_settings() -> Optional[_Settings]:
     try:
         dsn = read_dsn()
-    except ValueError:
-        # 예외 메시지에 접속 정보가 실릴 수 있음
-        logger.error("[CRAWL_CONFIG_ERROR] DB_URL, DB_USERNAME or DB_PASSWORD is invalid")
+    except ValueError as exc:
+        _log_error_type(
+            "[CRAWL_CONFIG_ERROR] DB_URL, DB_USERNAME or DB_PASSWORD is invalid", exc
+        )
         return None
     if not dsn:
         logger.error("[CRAWL_CONFIG_ERROR] CRAWL_DB_DSN or DB_URL is required")
@@ -242,9 +252,18 @@ def _collect_companies(settings: _Settings, report: RunReport) -> None:
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록. 관리자에게는 COMPANY_FAILED 로 알림
         report.companies.error_type = type(exc).__name__
-        logger.error(
-            "[CRAWL_COMPANIES_FAILED]", extra={"error_type": report.companies.error_type}
-        )
+        _log_error_type("[CRAWL_COMPANIES_FAILED]", exc)
+
+
+def _collect_rechecks(settings: _Settings, report: RunReport) -> None:
+    """재확인이 DB·브라우저 오류로 멈춰도 새 공고 회차는 성공. 차단은 회차 전체를 멈춘다."""
+    try:
+        other_read = report.details.parsed > 0
+        run_rechecks(settings.dsn, MAX_RECHECKS, other_read, report.rechecks)
+    except (psycopg.Error, PlaywrightError) as exc:
+        # 관리자에게는 RECHECK_FAILED 로 알림
+        report.rechecks.error_type = type(exc).__name__
+        _log_error_type("[CRAWL_RECHECKS_FAILED]", exc)
 
 
 def _collect(
@@ -260,6 +279,7 @@ def _collect(
             report.details,
         )
         _collect_companies(settings, report)
+        _collect_rechecks(settings, report)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)
@@ -269,7 +289,7 @@ def _collect(
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록
         report.error_type = type(exc).__name__
-        logger.error("[CRAWL_FAILED]", extra={"error_type": report.error_type})
+        _log_error_type("[CRAWL_FAILED]", exc)
         return EXIT_FAILED
     if report.empty_lists or report.incomplete_lists or report.details.all_failed:
         return EXIT_FAILED
@@ -298,9 +318,7 @@ def run(read_lists: bool = True) -> int:
         )
     except Exception as exc:
         # DB 에 못 남긴 실패는 Spring 의 «14시간 넘게 수집 없음» 이 알림
-        logger.error(
-            "[CRAWL_RECORD_FAILED]", extra={"error_type": type(exc).__name__}
-        )
+        _log_error_type("[CRAWL_RECORD_FAILED]", exc)
         return EXIT_FAILED
     return exit_code
 

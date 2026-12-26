@@ -1,7 +1,7 @@
 # src/crawl/scheduler.py
 #
 # 원티드 수집을 매시간(KST) 실행하는 상주 스케줄러.
-# 목록은 4시간마다 읽고 나머지 시각에는 남은 본문과 회사만 읽는다.
+# 목록은 4시간마다 읽고 나머지 시각에는 남은 본문, 회사, 다시 확인할 공고만 읽는다.
 # 집 중계기가 모두 꺼져 있거나 읽을 것이 없는 시각은 실행 기록 없이 건너뛴다.
 # preprocess 컨테이너의 별도 프로세스로 돈다 (main_kafka.py 가 CRAWL_SCHEDULE_ENABLED=true 일 때 띄움).
 #
@@ -21,6 +21,7 @@ from crawl.candidate_repository import fetch_detail_targets
 from crawl.company_repository import fetch_company_targets
 from crawl.database import read_dsn
 from crawl.main import EXIT_OK, run
+from crawl.recheck_repository import fetch_recheck_targets
 from crawl.relay_client import RelayUnavailableError, pick_relay
 
 logger = logging.getLogger(__name__)
@@ -46,9 +47,7 @@ def next_run_after(now: datetime) -> datetime:
             return candidate
 
     tomorrow = now + timedelta(days=1)
-    return tomorrow.replace(
-        hour=SCHEDULE_HOURS[0], minute=0, second=0, microsecond=0
-    )
+    return tomorrow.replace(hour=SCHEDULE_HOURS[0], minute=0, second=0, microsecond=0)
 
 
 def run_scheduled(read_lists: bool) -> int:
@@ -69,7 +68,11 @@ def run_scheduled(read_lists: bool) -> int:
 
 
 def _has_pages_to_read(dsn: str) -> bool:
-    return bool(fetch_detail_targets(dsn, 1) or fetch_company_targets(dsn, 1))
+    return bool(
+        fetch_detail_targets(dsn, 1)
+        or fetch_company_targets(dsn, 1)
+        or fetch_recheck_targets(dsn, 1)
+    )
 
 
 def run_forever(

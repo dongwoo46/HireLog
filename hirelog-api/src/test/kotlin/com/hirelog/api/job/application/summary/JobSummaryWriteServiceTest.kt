@@ -7,14 +7,20 @@ import com.hirelog.api.job.application.jdsummaryprocessing.port.JdSummaryProcess
 import com.hirelog.api.job.application.jdsummaryprocessing.port.JdSummaryProcessingQuery
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
 import com.hirelog.api.job.domain.model.JobSummary
-import io.mockk.*
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.jupiter.api.*
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
 
 @DisplayName("JobSummaryWriteService 테스트")
 class JobSummaryWriteServiceTest {
-
     private lateinit var service: JobSummaryWriteService
     private lateinit var objectMapper: ObjectMapper
     private lateinit var summaryCommand: JobSummaryCommand
@@ -36,16 +42,20 @@ class JobSummaryWriteServiceTest {
 
         every { objectMapper.writeValueAsString(any()) } returns "{}"
 
-        service = JobSummaryWriteService(
-            objectMapper, summaryCommand, outboxEventWriteService,
-            processingCommand, processingQuery, llmProperties, eventPublisher
-        )
+        service =
+            JobSummaryWriteService(
+                summaryCommand,
+                JobSummaryFactory(llmProperties, mockk()),
+                JobSummaryOutboxPublisher(objectMapper, outboxEventWriteService),
+                processingCommand,
+                processingQuery,
+                eventPublisher,
+            )
     }
 
     @Nested
     @DisplayName("deactivate 메서드는")
     inner class DeactivateTest {
-
         @Test
         @DisplayName("JobSummary를 비활성화하고 Outbox 이벤트를 발행한다")
         fun shouldDeactivateSummaryAndAppendOutbox() {
@@ -77,7 +87,6 @@ class JobSummaryWriteServiceTest {
     @Nested
     @DisplayName("activate 메서드는")
     inner class ActivateTest {
-
         @Test
         @DisplayName("JobSummary를 활성화하고 Outbox 이벤트를 발행한다")
         fun shouldActivateSummaryAndAppendOutbox() {
