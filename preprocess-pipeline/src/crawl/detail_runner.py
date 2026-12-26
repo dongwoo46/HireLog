@@ -88,14 +88,15 @@ def run_details(
     gone_urls: List[str] = []
 
     def on_failure(url: str, exc: Exception) -> None:
-        if _is_gone(exc):
+        gone = _is_gone(exc)
+        if gone:
             gone_urls.append(url)
             result.gone += 1
             result.gone_listed += url in listed_urls
         else:
             _count_failure(result, exc)
         logger.warning("[CRAWL_DETAIL_FAILED]", exc_info=exc, extra={"url": url})
-        record_detail_failure(dsn, url, f"{type(exc).__name__}: {exc}")
+        record_detail_failure(dsn, url, f"{type(exc).__name__}: {exc}", gone=gone)
 
     def on_html(url: str, html: str) -> None:
         try:

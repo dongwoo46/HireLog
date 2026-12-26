@@ -3,7 +3,11 @@
 # 브라우저를 띄우지 않는 판정 함수만 시험한다.
 
 import unittest
+from unittest import mock
 
+from playwright.sync_api import Error as PlaywrightError
+
+from crawl import wanted_collector
 from crawl.list_pages import ListEnd, ListPages
 from crawl.wanted_collector import (
     LIST_URLS,
@@ -11,6 +15,7 @@ from crawl.wanted_collector import (
     DetailUnavailableError,
     _scroll_until_done,
     _visit_details,
+    collect_wanted_list_html,
     is_block_response,
     is_wanted_host,
 )
@@ -42,6 +47,22 @@ class _FakePage:
 
     def wait_for_timeout(self, *_args):
         pass
+
+
+class _ApiResponse:
+    """목록 추가 로딩 응답. next_link 가 _UNREADABLE 이면 본문을 읽을 수 없음."""
+
+    def __init__(self, next_link, ok=True):
+        self.ok = ok
+        self._next = next_link
+
+    def json(self):
+        if self._next is _UNREADABLE:
+            raise ValueError("not json")
+        return {"data": [], "links": {"next": self._next}}
+
+
+_UNREADABLE = object()
 
 
 def _scroll(page, max_scrolls, known_urls, list_pages=None):
@@ -91,25 +112,33 @@ class ScrollUntilDoneTest(unittest.TestCase):
 
     def test_카드가_안_늘면_추가_로딩_결과로_끝인지_가른다(self):
         api = "https://www.wanted.co.kr/api/chaos/navigation/v1/results?limit=20&offset="
+        more, last = _ApiResponse("/api/x?offset=40"), _ApiResponse(None)
         cases = (
             (17, {}, ListEnd.LAST_PAGE),
             (20, {}, ListEnd.STALLED),
-            (40, {api + "20": True, api + "40": True}, ListEnd.LAST_PAGE),
-            (40, {api + "20": True, api + "40": False}, ListEnd.STALLED),
-            (17, {"https://capi.wanted.co.kr/api/x?offset=1": False}, ListEnd.LAST_PAGE),
+            (40, {api + "20": more, api + "40": last}, ListEnd.LAST_PAGE),
+            (40, {api + "20": more, api + "40": None}, ListEnd.STALLED),
+            (40, {api + "20": more, api + "40": _ApiResponse(None, ok=False)}, ListEnd.STALLED),
+            # 다음 쪽이 있다는데 요청이 안 나감
+            (40, {api + "20": more}, ListEnd.STALLED),
+            # 정상 응답인데 본문이 비었거나 모양이 바뀜
+            (40, {api + "20": _ApiResponse(_UNREADABLE)}, ListEnd.STALLED),
+            # 쪽 번호는 글자가 아니라 수로 비교
+            (120, {api + "80": more, api + "100": last}, ListEnd.LAST_PAGE),
+            (17, {"https://capi.wanted.co.kr/api/x?offset=1": None}, ListEnd.LAST_PAGE),
         )
         for cards, responses, expected in cases:
             with self.subTest(cards=cards, responses=responses):
                 list_pages = ListPages()
-                for url, loaded in responses.items():
-                    list_pages.record(url, loaded)
+                for url, response in responses.items():
+                    list_pages.record(url, response)
                 page = _FakePage([_hrefs(1, cards)])
                 self.assertIs(_scroll(page, 5, set(), list_pages), expected)
 
     def test_실패한_쪽을_다시_받으면_끝난_것으로_본다(self):
         list_pages = ListPages()
-        for loaded in (False, True):
-            list_pages.record("https://www.wanted.co.kr/api/x?offset=20", loaded)
+        for response in (None, _ApiResponse(None)):
+            list_pages.record("https://www.wanted.co.kr/api/x?offset=20", response)
         self.assertIs(list_pages.end_without_growth(25), ListEnd.LAST_PAGE)
 
     def test_차단_응답이_있으면_스크롤_전에_중단한다(self):
@@ -120,6 +149,20 @@ class ScrollUntilDoneTest(unittest.TestCase):
                 page, ["https://www.wanted.co.kr/api/x"], 5, 0, set(), ListPages()
             )
         self.assertEqual(page.scrolls, 0)
+
+
+class ListLoadErrorTest(unittest.TestCase):
+
+    def test_차단_응답을_받고_난_오류는_차단으로_올린다(self):
+        # 목록 실패로 넘기면 차단된 뒤에도 다음 목록을 계속 열게 됨
+        def blocked_then_broken(_browser, _url, blocked_urls, _list_pages):
+            blocked_urls.append("https://www.wanted.co.kr/api/x")
+            raise PlaywrightError("page closed")
+
+        with mock.patch.object(wanted_collector, "sync_playwright"), mock.patch.object(
+            wanted_collector, "_open_list_page", side_effect=blocked_then_broken
+        ), self.assertRaises(CollectBlockedError):
+            collect_wanted_list_html(LIST_URLS["development:0-5"], 1)
 
 
 class ListUrlTest(unittest.TestCase):

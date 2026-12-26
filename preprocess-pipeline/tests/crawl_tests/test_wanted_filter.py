@@ -73,6 +73,11 @@ class FirstFilterTest(unittest.TestCase):
         for position, tags in (
             ("웹 개발자 (BE/FE)", ("프론트엔드 개발자",)),
             ("BE개발자", ("프론트엔드 개발자",)),
+            ("Be/Fe 개발자 (프론트)", ("프론트엔드 개발자",)),
+            ("백 엔드/프론트 개발자", ("프론트엔드 개발자",)),
+            ("백-엔드, iOS 개발자", ("iOS 개발자",)),
+            ("Frontend, Node.js 개발자", ("프론트엔드 개발자",)),
+            ("React, NestJS 개발자", ("프론트엔드 개발자",)),
             ("Java/Spring · React Native 개발자", ("안드로이드 개발자",)),
             ("API 개발 및 앱 개발", ("안드로이드 개발자",)),
             ("모바일 게임 Java 개발자", ()),

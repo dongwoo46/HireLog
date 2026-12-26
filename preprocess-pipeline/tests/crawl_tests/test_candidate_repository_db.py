@@ -30,7 +30,11 @@ class CandidateRepositoryDbTest(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute("DROP TABLE IF EXISTS crawl_candidate")
-            for name in ("V14__create_crawl_candidate", "V15__add_crawl_candidate_detail"):
+            for name in (
+                "V14__create_crawl_candidate",
+                "V15__add_crawl_candidate_detail",
+                "V20__add_gone_count_to_crawl_candidate",
+            ):
                 sql = (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
                 connection.execute(sql)
 
@@ -87,10 +91,19 @@ class CandidateRepositoryDbTest(unittest.TestCase):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", False)
         for _ in range(repo.MAX_GONE_ATTEMPTS):
             self.assertEqual(self.row(1)[0], "PENDING")
-            repo.record_detail_failure(DSN, _candidate(1).url, "x" * 900)
+            repo.record_detail_failure(DSN, _candidate(1).url, "x" * 900, gone=True)
             repo.give_up_gone(DSN, [_candidate(1).url])
 
         self.assertEqual(self.row(1)[0], "FAILED")
+
+    def test_다른_실패는_내려간_횟수에_넣지_않는다(self):
+        repo.insert_candidates(DSN, [_candidate(1)], "dev", False)
+        for _ in range(repo.MAX_GONE_ATTEMPTS):
+            repo.record_detail_failure(DSN, _candidate(1).url, "timeout")
+        repo.record_detail_failure(DSN, _candidate(1).url, "404", gone=True)
+        repo.give_up_gone(DSN, [_candidate(1).url])
+
+        self.assertEqual(self.row(1)[0], "PENDING")
 
     def test_읽기_실패는_포기하지_않고_새_공고_뒤로_미룬다(self):
         repo.insert_candidates(DSN, [_candidate(1), _candidate(2)], "dev", False)

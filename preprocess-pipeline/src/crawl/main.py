@@ -20,6 +20,8 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from playwright.sync_api import Error as PlaywrightError
+
 from crawl.candidate_repository import (
     fetch_initialized_lists,
     fetch_known_urls,
@@ -28,7 +30,7 @@ from crawl.candidate_repository import (
 )
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
-from crawl.run_report import RunReport, RunStatus, judge
+from crawl.run_report import LOAD_FAILED, RunReport, RunStatus, judge
 from crawl.run_repository import (
     StartedRun,
     fetch_history,
@@ -165,15 +167,29 @@ def _collect_list(
         report.add_list(name, len(candidates), skipped)
         return
 
-    report.add_incomplete_list(name, end)
+    report.add_incomplete_list(name, end.value)
     if plan.baseline:
         # 일부만 저장하면 나머지 옛 공고가 다음 회차에 새 공고로 보임
         report.add_list(name, len(candidates), skipped)
         return
     insert_candidates(settings.dsn, candidates, name, baseline=False)
     # 저장 전에 적으면 저장이 실패한 회차가 빈 구간을 채운 것으로 남음
-    first_unread = last_candidate_id if plan.unread_after is None else plan.unread_after
+    first_unread = _first_unread(plan, last_candidate_id)
     report.add_list(name, len(candidates), skipped, first_unread)
+
+
+def _first_unread(plan: _ListPlan, last_candidate_id: int) -> int:
+    return last_candidate_id if plan.unread_after is None else plan.unread_after
+
+
+def _record_load_failure(
+    plan: _ListPlan, last_candidate_id: int, report: RunReport
+) -> None:
+    name = plan.source_list
+    report.add_incomplete_list(name, LOAD_FAILED)
+    # 기록이 없으면 같은 회차에 다른 목록이 저장한 공고에서 다음 회차가 일찍 멈춤
+    if not plan.baseline:
+        report.add_list(name, 0, 0, _first_unread(plan, last_candidate_id))
 
 
 def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> None:
@@ -194,6 +210,13 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
                 extra={"source_list": source_list},
             )
             report.add_empty_list(source_list)
+        except PlaywrightError:
+            logger.error(
+                "[CRAWL_WANTED_LIST_LOAD_FAILED]",
+                exc_info=True,
+                extra={"source_list": source_list},
+            )
+            _record_load_failure(plan, run.last_candidate_id, report)
     report.lists_done = True
 
 

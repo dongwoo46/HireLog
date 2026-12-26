@@ -24,6 +24,7 @@ _TABLES = (
     "V14__create_crawl_candidate",
     "V15__add_crawl_candidate_detail",
     "V17__create_pipeline_run_and_system_incident",
+    "V20__add_gone_count_to_crawl_candidate",
 )
 _PAGE_SIZE = 20
 _LIST = "development:0-5"
@@ -36,9 +37,9 @@ addEventListener('scroll', async () => {
   try {
     const r = await fetch('/api/chaos/navigation/v1/results?limit=20&offset=' + offset);
     if (!r.ok) return;
-    const cards = (await r.json()).cards;
-    document.getElementById('list').insertAdjacentHTML('beforeend', cards.join(''));
-    offset = cards.length === 20 ? offset + 20 : 0;
+    const body = await r.json();
+    document.getElementById('list').insertAdjacentHTML('beforeend', body.data.join(''));
+    offset = body.links.next && !body.stop ? offset + 20 : 0;
   } finally { busy = false; }
 });
 </script></body></html>
@@ -59,8 +60,10 @@ class _FakeWanted:
 
     def __init__(self, job_ids):
         self.job_ids = list(job_ids)
-        # 이 순번부터 추가 로딩이 500
+        # 이 순번부터 추가 로딩이 고장
         self.broken_from: Optional[int] = None
+        # error: 500, empty: 200 인데 빈 본문, silent: 다음 쪽이 있어도 화면이 요청하지 않음
+        self.broken_as = "error"
 
     def publish(self, job_ids):
         self.job_ids = [*job_ids, *self.job_ids]
@@ -80,13 +83,17 @@ class _FakeWanted:
             route.fulfill(status=404, body="")
 
     def _answer_next_page(self, route, offset):
-        if self.broken_from is not None and offset >= self.broken_from:
-            route.fulfill(status=500, body="")
+        broken = self.broken_from is not None and offset >= self.broken_from
+        if broken and self.broken_as != "silent":
+            route.fulfill(status=500 if self.broken_as == "error" else 200, body="")
             return
-        cards = [_card(i) for i in self.job_ids[offset:offset + _PAGE_SIZE]]
-        route.fulfill(
-            status=200, content_type="application/json", body=json.dumps({"cards": cards})
-        )
+        end = offset + _PAGE_SIZE
+        body = {
+            "data": [_card(i) for i in self.job_ids[offset:end]],
+            "links": {"next": f"/api/x?offset={end}" if end < len(self.job_ids) else None},
+            "stop": broken,
+        }
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
@@ -155,6 +162,21 @@ class MissedPostingsE2eTest(unittest.TestCase):
         self.assertEqual(self.crawl(), main.EXIT_OK)
         self.assertEqual(self.new_ids(), set(range(101, 202)))
         self.assertEqual(self.open_incidents(), set())
+
+    def test_정상_응답인데_덜_읽혀도_알리고_다음_회차에_빈_구간을_채운다(self):
+        for broken_as in ("empty", "silent"):
+            with self.subTest(broken_as):
+                self.setUp()
+                self.crawl()
+                self.publish_and_break()
+                self.site.broken_as = broken_as
+
+                self.assertEqual(self.crawl(), main.EXIT_FAILED)
+                self.assertEqual(self.open_incidents(), {"LIST_INCOMPLETE"})
+
+                self.site.broken_from = None
+                self.assertEqual(self.crawl(), main.EXIT_OK)
+                self.assertEqual(self.new_ids(), set(range(101, 201)))
 
     def test_스크롤_상한에_닿으면_알리고_다음_회차에_더_깊이_읽는다(self):
         self.crawl()

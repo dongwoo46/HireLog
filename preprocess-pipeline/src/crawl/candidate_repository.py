@@ -60,13 +60,14 @@ UPDATE crawl_candidate
 """
 _DETAIL_FAILURE_SQL = """
 UPDATE crawl_candidate
-   SET attempt_count = attempt_count + 1, last_error = %s, updated_at = CURRENT_TIMESTAMP
+   SET attempt_count = attempt_count + 1, gone_count = gone_count + %s,
+       last_error = %s, updated_at = CURRENT_TIMESTAMP
  WHERE url = %s AND status = 'PENDING' AND detail IS NULL
 """
 _GIVE_UP_GONE_SQL = """
 UPDATE crawl_candidate
    SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
- WHERE url = ANY(%s) AND status = 'PENDING' AND detail IS NULL AND attempt_count >= %s
+ WHERE url = ANY(%s) AND status = 'PENDING' AND detail IS NULL AND gone_count >= %s
 """
 _MAX_ERROR_LENGTH = 500
 
@@ -121,8 +122,8 @@ def exclude_candidate(dsn: str, url: str, reason: str) -> None:
     _execute(dsn, _EXCLUDE_SQL, (reason, url))
 
 
-def record_detail_failure(dsn: str, url: str, message: str) -> None:
-    _execute(dsn, _DETAIL_FAILURE_SQL, (message[:_MAX_ERROR_LENGTH], url))
+def record_detail_failure(dsn: str, url: str, message: str, gone: bool = False) -> None:
+    _execute(dsn, _DETAIL_FAILURE_SQL, (int(gone), message[:_MAX_ERROR_LENGTH], url))
 
 
 def give_up_gone(dsn: str, urls: List[str]) -> None:

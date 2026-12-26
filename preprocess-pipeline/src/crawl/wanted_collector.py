@@ -130,6 +130,10 @@ def collect_wanted_list_html(
             )
             _raise_if_blocked(blocked_urls)
             return ListPage(page.content(), end)
+        except PlaywrightError as exc:
+            # 호출한 쪽은 이 오류를 목록 하나의 실패로 넘김. 차단이면 전체를 멈춰야 함
+            _raise_if_blocked(blocked_urls, cause=exc)
+            raise
         finally:
             _close_quietly(browser)
 

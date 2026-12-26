@@ -60,7 +60,9 @@ class DetailRunnerTest(unittest.TestCase):
                 with self.assertLogs("crawl.detail_runner", level="WARNING"):
                     result = self.run_details()
                 self.assertEqual((result.gone, result.failed), expected)
-                self.repo["record_detail_failure"].assert_called_with("dsn", URL, mock.ANY)
+                self.repo["record_detail_failure"].assert_called_with(
+                    "dsn", URL, mock.ANY, gone=status == 404
+                )
                 # 다른 공고가 읽히지 않은 회차의 404 로는 포기하지 않음
                 self.repo["give_up_gone"].assert_not_called()
 
@@ -120,7 +122,7 @@ class DetailRunnerTest(unittest.TestCase):
             result = self.run_details()
 
         self.repo["record_detail_failure"].assert_called_once_with(
-            "dsn", URL, "DetailParseError: broken"
+            "dsn", URL, "DetailParseError: broken", gone=False
         )
         self.assertTrue(result.all_failed)
 

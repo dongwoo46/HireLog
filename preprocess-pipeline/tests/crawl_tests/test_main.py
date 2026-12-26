@@ -3,6 +3,8 @@
 import unittest
 from unittest import mock
 
+from playwright.sync_api import Error as PlaywrightError
+
 from crawl import main
 from crawl.list_pages import ListEnd
 from crawl.run_report import RunStatus
@@ -191,6 +193,24 @@ class MainExitCodeTest(unittest.TestCase):
 
         self.assertEqual(insert.call_count, len(rest))
         self.details.assert_called_once()
+
+    def test_한_목록을_못_열어도_나머지와_상세는_수집하고_빈_구간을_남긴다(self):
+        rest = [_PAGE] * (len(main.LIST_URLS) - 1)
+        with _env(), mock.patch.object(
+            main,
+            "collect_wanted_list_html",
+            side_effect=[PlaywrightError("net::ERR_ABORTED"), *rest],
+        ), mock.patch.object(main, "insert_candidates") as insert:
+            self.assertEqual(main.run(), main.EXIT_FAILED)
+
+        self.assertEqual(insert.call_count, len(rest))
+        self.details.assert_called_once()
+        self.assertEqual(self._recorded(), (RunStatus.FAILED, ["LIST_INCOMPLETE"]))
+        self.assertEqual(self.recorded_lists()["development:0-5"]["unread_after"], 50)
+        # 못 연 목록이 있으면 «빈 목록 없음» 으로 판정하지 않음
+        healthy = self.finish.call_args.args[4].healthy
+        self.assertNotIn("LIST_EMPTY", healthy)
+        self.assertNotIn("CARD_UNREADABLE", healthy)
 
     def test_상세가_모두_실패하면_1로_차단되면_3으로_끝난다(self):
         with _env(), mock.patch.object(

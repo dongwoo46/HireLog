@@ -12,9 +12,10 @@ _FRONTEND_MOBILE = re.compile(
     re.IGNORECASE,
 )
 _BACKEND = re.compile(
-    r"백엔드|백앤드|back[\s-]?end|서버|\bserver\b|풀\s*스[택텍]|full[\s-]?stack"
+    r"백[\s-]?[엔앤]드|back[\s-]?end|서버|\bserver\b|풀\s*스[택텍]|full[\s-]?stack"
     # 영어 문장의 be 와 JavaScript 는 제외
-    r"|(?<![a-z])(?-i:BE)(?![a-z])|(?<![a-z])(java|spring)(?![a-z])|\bapi\s*(서버|개발)"
+    r"|(?<![a-z])(?-i:BE)(?![a-z])|(?<![a-z])(be\s*/\s*fe|fe\s*/\s*be)(?![a-z])"
+    r"|(?<![a-z])(java|spring|node(\.?js)?|nest(\.?js)?)(?![a-z])|\bapi\s*(서버|개발)"
     r"|데이터\s*(엔지니어|분석|사이언)|data\s*(engineer|analyst|scientist)",
     re.IGNORECASE,
 )

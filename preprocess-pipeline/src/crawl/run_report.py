@@ -7,10 +7,11 @@ from enum import Enum
 from typing import Any, Dict, List, NamedTuple, Optional, Set
 
 from crawl.detail_runner import DetailResult
-from crawl.list_pages import ListEnd
 
 # 이보다 적으면 우연히 전부 빌 수 있음
 MIN_DETAILS_TO_JUDGE_FIELDS = 5
+# 목록 화면을 열거나 읽다가 실패. 나머지 값은 ListEnd
+LOAD_FAILED = "LOAD_FAILED"
 
 
 class RunStatus(str, Enum):
@@ -46,8 +47,8 @@ class RunReport:
         if unread_after is not None:
             self.lists[source_list]["unread_after"] = unread_after
 
-    def add_incomplete_list(self, source_list: str, end: ListEnd) -> None:
-        self.incomplete_lists[source_list] = end.value
+    def add_incomplete_list(self, source_list: str, reason: str) -> None:
+        self.incomplete_lists[source_list] = reason
 
     def add_empty_list(self, source_list: str) -> None:
         self.empty_lists.append(source_list)
@@ -128,9 +129,11 @@ def _list_checks(report: RunReport) -> List[_Check]:
         for name, counts in report.lists.items()
         if counts["skipped"]
     }
+    # 못 연 목록이 있으면 «빈 목록·못 읽은 카드 없음» 을 말할 수 없음
+    all_loaded = report.lists_done and LOAD_FAILED not in report.incomplete_lists.values()
     return [
         _Check(
-            judged=report.lists_done,
+            judged=all_loaded,
             broken=bool(report.empty_lists),
             incident=Incident(
                 "LIST_EMPTY",
@@ -149,7 +152,7 @@ def _list_checks(report: RunReport) -> List[_Check]:
             ),
         ),
         _Check(
-            judged=report.lists_done,
+            judged=all_loaded,
             broken=bool(unreadable),
             incident=Incident(
                 "CARD_UNREADABLE",
