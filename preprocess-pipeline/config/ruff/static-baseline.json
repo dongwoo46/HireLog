@@ -1,0 +1,438 @@
+{
+  "version": 1,
+  "tool": "ruff-static",
+  "items": [
+    {
+      "path": "scripts/debug_url_summary.py",
+      "rule": "C901",
+      "key": "`test_url_pipeline_verbose` is too complex (# > #)",
+      "value": 22
+    },
+    {
+      "path": "scripts/debug_url_summary.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 23
+    },
+    {
+      "path": "scripts/debug_url_summary.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 132
+    },
+    {
+      "path": "src/crawl/wanted_collector.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 7
+    },
+    {
+      "path": "src/crawl/wanted_collector.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 6
+    },
+    {
+      "path": "src/infra/redis/stream_consumer.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 6
+    },
+    {
+      "path": "src/inputs/parse_jd_preprocess_message.py",
+      "rule": "C901",
+      "key": "`parse_jd_preprocess_message` is too complex (# > #)",
+      "value": 17
+    },
+    {
+      "path": "src/inputs/parse_jd_preprocess_message.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/inputs/parse_kafka_jd_preprocess.py",
+      "rule": "C901",
+      "key": "`parse_kafka_jd_preprocess_message` is too complex (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/inputs/parse_kafka_jd_preprocess.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/main_kafka.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/main_kafka.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 10
+    },
+    {
+      "path": "src/main_kafka.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 10
+    },
+    {
+      "path": "src/main.py",
+      "rule": "C901",
+      "key": "`main` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/main.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 54
+    },
+    {
+      "path": "src/normalize/broken.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 8
+    },
+    {
+      "path": "src/normalize/garbage.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 9
+    },
+    {
+      "path": "src/ocr/garbled_korean.py",
+      "rule": "C901",
+      "key": "`is_garbled_korean` is too complex (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/ocr/garbled_korean.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/ocr/garbled_korean.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 10
+    },
+    {
+      "path": "src/ocr/pipeline.py",
+      "rule": "C901",
+      "key": "`_process_single_image` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/ocr/pipeline.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 8
+    },
+    {
+      "path": "src/ocr/structure/is_header.py",
+      "rule": "C901",
+      "key": "`is_ocr_header_line` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/ocr/structure/is_header.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/outputs/kafka_fail_output.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 7
+    },
+    {
+      "path": "src/outputs/kafka_jd_preprocess_output.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 10
+    },
+    {
+      "path": "src/preprocess/metadata_preprocess/skill_meta.py",
+      "rule": "C901",
+      "key": "`extract_skill_metas` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/preprocess/semantic/semantic_zone.py",
+      "rule": "C901",
+      "key": "`detect_semantic_zone` is too complex (# > #)",
+      "value": 19
+    },
+    {
+      "path": "src/preprocess/semantic/semantic_zone.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 19
+    },
+    {
+      "path": "src/preprocess/semantic/semantic_zone.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 18
+    },
+    {
+      "path": "src/preprocess/structural_preprocess/header_detector.py",
+      "rule": "C901",
+      "key": "`is_text_header_candidate` is too complex (# > #)",
+      "value": 20
+    },
+    {
+      "path": "src/preprocess/structural_preprocess/header_detector.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 13
+    },
+    {
+      "path": "src/preprocess/structural_preprocess/header_detector.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 19
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/canonical_section_pipeline.py",
+      "rule": "C901",
+      "key": "`_recover_required_sections` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/canonical_section_pipeline.py",
+      "rule": "C901",
+      "key": "`to_jobsummary_canonical_map` is too complex (# > #)",
+      "value": 22
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/canonical_section_pipeline.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 58
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/jobkorea_url_support.py",
+      "rule": "C901",
+      "key": "`ocr_fallback_merge` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "C901",
+      "key": "`_normalize_intake_required_canonical` is too complex (# > #)",
+      "value": 46
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "C901",
+      "key": "`process` is too complex (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 24
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 17
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 107
+    },
+    {
+      "path": "src/preprocess/worker/pipeline/url_pipeline.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 57
+    },
+    {
+      "path": "src/url/fetchers/saramin_playwright_fetcher.py",
+      "rule": "C901",
+      "key": "`_wait_for_saramin_content` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/url/fetchers/saramin_playwright_fetcher.py",
+      "rule": "C901",
+      "key": "`fetch` is too complex (# > #)",
+      "value": 15
+    },
+    {
+      "path": "src/url/fetchers/saramin_playwright_fetcher.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 7
+    },
+    {
+      "path": "src/url/fetchers/saramin_playwright_fetcher.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 15
+    },
+    {
+      "path": "src/url/fetchers/saramin_playwright_fetcher.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 63
+    },
+    {
+      "path": "src/url/parsers/jobkorea_parser.py",
+      "rule": "C901",
+      "key": "`_extract_structured_lines` is too complex (# > #)",
+      "value": 13
+    },
+    {
+      "path": "src/url/parsers/parser.py",
+      "rule": "C901",
+      "key": "`parse` is too complex (# > #)",
+      "value": 15
+    },
+    {
+      "path": "src/url/parsers/parser.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 15
+    },
+    {
+      "path": "src/url/parsers/saramin_parser.py",
+      "rule": "C901",
+      "key": "`_extract_structured_lines` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/url/playwright_fetcher.py",
+      "rule": "C901",
+      "key": "`_click_expand_buttons` is too complex (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/url/playwright_fetcher.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 16
+    },
+    {
+      "path": "src/url/playwright_fetcher.py",
+      "rule": "PLR0915",
+      "key": "Too many statements (# > #)",
+      "value": 53
+    },
+    {
+      "path": "src/url/preprocessor.py",
+      "rule": "C901",
+      "key": "`preprocess_url_text` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/url/section_extractor.py",
+      "rule": "C901",
+      "key": "`_get_matched_header_keyword` is too complex (# > #)",
+      "value": 12
+    },
+    {
+      "path": "src/url/section_extractor.py",
+      "rule": "PLR0911",
+      "key": "Too many return statements (# > #)",
+      "value": 7
+    },
+    {
+      "path": "src/url/section_strategies/generic.py",
+      "rule": "C901",
+      "key": "`remove_menu_fragments` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/url/section_strategies/generic.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 13
+    },
+    {
+      "path": "src/url/section_strategies/jobkorea.py",
+      "rule": "C901",
+      "key": "`extract_sections` is too complex (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/url/section_strategies/jobkorea.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/url/section_strategies/remember.py",
+      "rule": "C901",
+      "key": "`remove_menu_fragments` is too complex (# > #)",
+      "value": 13
+    },
+    {
+      "path": "src/url/section_strategies/remember.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 17
+    },
+    {
+      "path": "src/url/section_strategies/saramin.py",
+      "rule": "C901",
+      "key": "`extract_sections` is too complex (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/url/section_strategies/saramin.py",
+      "rule": "PLR0912",
+      "key": "Too many branches (# > #)",
+      "value": 14
+    },
+    {
+      "path": "src/url/section_strategies/wanted.py",
+      "rule": "C901",
+      "key": "`remove_menu_fragments` is too complex (# > #)",
+      "value": 11
+    },
+    {
+      "path": "src/worker/base_kafka_worker.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 7
+    },
+    {
+      "path": "src/worker/ocr_kafka_worker.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 6
+    },
+    {
+      "path": "src/worker/text_kafka_worker.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 6
+    },
+    {
+      "path": "src/worker/url_kafka_worker.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 6
+    }
+  ]
+}

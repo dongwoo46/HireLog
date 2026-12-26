@@ -1,0 +1,37 @@
+rules:
+  - id: forbidden-status-code
+    languages: [python]
+    severity: WARNING
+    message: >-
+      AE14 — 500·422·502·504·423 은 코드에 쓰지 않습니다. 업무 예외를 던지고 상태코드는 전역 핸들러가 정합니다
+      (rules/dev-team/backend-api.md).
+    metadata:
+      devkit-clauses: [AE14]
+      limits: >-
+        For repos without devkit; mirrors tools/check-api-errors.js forbidden-status — the same calls
+        (PY_RESPONSE_CALLS: HTTPException status slot 0 · response classes' status slot 1 · status_code=) and the same
+        three spellings (statusOf: integer, status.HTTP_<code>_…, HTTPStatus.<name> / HTTPStatus(<code>)).
+        A code held in a variable is not seen. The global handler file is excluded.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: HTTPException($C, ...)
+              - pattern: HTTPException(..., status_code=$C, ...)
+              - pattern: $M.HTTPException($C, ...)
+              - pattern: $M.HTTPException(..., status_code=$C, ...)
+          - metavariable-regex: &status
+              metavariable: $C
+              regex: >-
+                ^(?:(?:[\w.]*\.)?(?:HTTP_)?(?:500|422|502|504|423)(?:_\w+)?|(?:[\w.]*\.)?(?:HTTPStatus|HttpStatus)\.(?:INTERNAL_SERVER_ERROR|UNPROCESSABLE_ENTITY|UNPROCESSABLE_CONTENT|BAD_GATEWAY|GATEWAY_TIMEOUT|LOCKED)|(?:[\w.]*\.)?HTTPStatus\(\s*(?:500|422|502|504|423)\s*\))$
+      - patterns:
+          - pattern-either:
+              - pattern: $R($B, $C, ...)
+              - pattern: $R(..., status_code=$C, ...)
+          - metavariable-regex:
+              metavariable: $R
+              regex: ^(?:[\w.]*\.)?(?:JSONResponse|ORJSONResponse|UJSONResponse|PlainTextResponse|HTMLResponse|Response)$
+          - metavariable-regex: *status
+    paths:
+      exclude:
+        - "**/exception_handlers.py"
+        - "tests/**"

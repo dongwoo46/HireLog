@@ -1,0 +1,26 @@
+rules:
+  - id: cors-wildcard-origin
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SC17 — 자격 증명(allow_credentials=True)을 켠 CORS 에 와일드카드 origin(`*`·`.*`)을 씁니다. 설정에서 읽은 명시적
+      origin 목록으로 바꾸세요(rules/dev-team/security-privacy-config.md).
+    metadata:
+      devkit-clauses: [SC17]
+      limits: >-
+        Starlette/FastAPI CORS middleware given through add_middleware(...) or Middleware(...) with a literal list or tuple
+        that holds "*" anywhere, or a literal catch-all regex — an origin list held in a variable or read from settings is
+        not judged, and other frameworks (Express cors, Django corsheaders) are not seen.
+    patterns:
+      - pattern-either:
+          - pattern: $CALL($MW, ..., allow_origins=[..., "*", ...], ...)
+          - pattern: $CALL($MW, ..., allow_origins=(..., "*", ...), ...)
+          - pattern: $CALL($MW, ..., allow_origin_regex=".*", ...)
+          - pattern: $CALL($MW, ..., allow_origin_regex="^.*$", ...)
+      - pattern: $CALL($MW, ..., allow_credentials=True, ...)
+      - metavariable-regex:
+          metavariable: $CALL
+          regex: ^(?:[\w.]*\.)?(?:add_middleware|Middleware)$
+      - metavariable-regex:
+          metavariable: $MW
+          regex: ^(?:[\w.]*\.)?\w*CORS\w*$

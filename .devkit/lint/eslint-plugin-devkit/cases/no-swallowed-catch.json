@@ -1,0 +1,136 @@
+{
+  "valid": [
+    {
+      "code": "function f() { try { run(); } catch (e) { throw new AppError('x', { cause: e }); } }"
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { logError('run_failed', e); } }"
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { logger.error('run_failed', e); } }"
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { console.warn(e); return null; } }"
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) {} }"
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { logger.info('expected_offline', e); } }"
+    },
+    {
+      "code": "const t = createAsyncThunk('x', async (a, { rejectWithValue }) => { try { return await api(a); } catch (err) { return rejectWithValue(err.response.data); } });"
+    },
+    {
+      "code": "const t = createAsyncThunk('x', async (a, thunkAPI) => { try { return await api(a); } catch (err) { return thunkAPI.rejectWithValue(err); } });"
+    },
+    {
+      "code": "new Promise((resolve, reject) => { try { resolve(run()); } catch (e) { reject(e); } });"
+    },
+    {
+      "code": "app.use(async (req, res, next) => { try { await run(); } catch (e) { next(e); } });"
+    },
+    {
+      "code": "load().catch((e) => logError('load_failed', e));"
+    },
+    {
+      "code": "load().catch(handleError);"
+    },
+    {
+      "code": "load().catch(() => {});"
+    },
+    {
+      "code": "load().catch((e) => Promise.reject(new AppError('x', { cause: e })));"
+    },
+    {
+      "code": "async function f() { try { await run(); } catch (e) { return Promise.reject(e); } }"
+    },
+    {
+      "code": "p.catch(() => null);"
+    },
+    {
+      "code": "p.catch(() => void 0);"
+    },
+    {
+      "code": "p.catch(() => undefined);"
+    }
+  ],
+  "invalid": [
+    {
+      "code": "function f() { try { run(); } catch (e) { return null; } }",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { state.failed = true; } }",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { later(() => { throw e; }); } }",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "function f() { try { run(); } catch (e) { /* ignore */ } }",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "load().catch(() => { /* 무시 */ });",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "load().catch((e) => { setFailed(true); });",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "app.use((req, res, next) => { try { run(); } catch (e) { next(); } });",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "function f(it) { try { run(); } catch (e) { it.next(); } }",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "load().catch(function () {});",
+      "errors": [
+        {
+          "messageId": "swallowed"
+        }
+      ]
+    },
+    {
+      "code": "p.catch(() => void setFailed(true));",
+      "errors": 1
+    }
+  ]
+}

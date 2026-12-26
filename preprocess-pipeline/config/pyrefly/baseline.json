@@ -1,0 +1,403 @@
+{
+  "errors": [
+    {
+      "column": 26,
+      "path": "scripts/debug_ocr_summary.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `Any | None` is not assignable to parameter `message_id` with type `str` in function `infra.redis.stream_consumer.RedisStreamConsumer.ack`",
+      "severity": "error"
+    },
+    {
+      "column": 26,
+      "path": "scripts/debug_text_summary.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `Any | None` is not assignable to parameter `message_id` with type `str` in function `infra.redis.stream_consumer.RedisStreamConsumer.ack`",
+      "severity": "error"
+    },
+    {
+      "column": 1,
+      "path": "scripts/debug_url_summary.py",
+      "name": "missing-import",
+      "concise_description": "Cannot find module `url.parser`",
+      "severity": "error"
+    },
+    {
+      "column": 26,
+      "path": "scripts/debug_url_summary.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `Any | None` is not assignable to parameter `message_id` with type `str` in function `infra.redis.stream_consumer.RedisStreamConsumer.ack`",
+      "severity": "error"
+    },
+    {
+      "column": 1,
+      "path": "scripts/test_parser_logic.py",
+      "name": "missing-import",
+      "concise_description": "Cannot find module `url.parser`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "src/infra/config/redis_config.py",
+      "name": "unexpected-keyword",
+      "concise_description": "Unexpected keyword argument `jd_preprocess_request` in function `StreamConfig.__init__`",
+      "severity": "error"
+    },
+    {
+      "column": 19,
+      "path": "src/infra/kafka/kafka_producer.py",
+      "name": "bad-assignment",
+      "concise_description": "`bytes` is not assignable to variable `key` with type `str | None`",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "src/main_kafka.py",
+      "name": "not-a-type",
+      "concise_description": "Expected a type form, got instance of `() -> Event`",
+      "severity": "error"
+    },
+    {
+      "column": 13,
+      "path": "src/main_kafka.py",
+      "name": "unbound-name",
+      "concise_description": "`producer` may be uninitialized",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "src/main_kafka.py",
+      "name": "not-a-type",
+      "concise_description": "Expected a type form, got instance of `() -> Event`",
+      "severity": "error"
+    },
+    {
+      "column": 19,
+      "path": "src/main_kafka.py",
+      "name": "unbound-name",
+      "concise_description": "`text_producer` may be uninitialized",
+      "severity": "error"
+    },
+    {
+      "column": 34,
+      "path": "src/main_kafka.py",
+      "name": "unbound-name",
+      "concise_description": "`url_producer` may be uninitialized",
+      "severity": "error"
+    },
+    {
+      "column": 50,
+      "path": "src/main_kafka.py",
+      "name": "not-a-type",
+      "concise_description": "Expected a type form, got instance of `() -> Event`",
+      "severity": "error"
+    },
+    {
+      "column": 19,
+      "path": "src/ocr/grpc/ocr_client.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrRequest` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "src/ocr/grpc/ocr_server.py",
+      "name": "bad-override-param-name",
+      "concise_description": "Class member `_NumpyEncoder.default` overrides parent class `JSONEncoder` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 24,
+      "path": "src/ocr/grpc/ocr_server.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrResponse` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 16,
+      "path": "src/ocr/grpc/ocr_server.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrResponse` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 36,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrRequest` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 39,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrResponse` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 42,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrRequest` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 41,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrResponse` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 13,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrRequest` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 13,
+      "path": "src/ocr/grpc/ocr_service_pb2_grpc.py",
+      "name": "missing-attribute",
+      "concise_description": "No attribute `OcrResponse` in module `ocr.grpc.ocr_service_pb2`",
+      "severity": "error"
+    },
+    {
+      "column": 18,
+      "path": "src/ocr/preprocess.py",
+      "name": "bad-assignment",
+      "concise_description": "`Path` is not assignable to variable `image_path` with type `str`",
+      "severity": "error"
+    },
+    {
+      "column": 12,
+      "path": "src/ocr/preprocess.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `str` has no attribute `exists`",
+      "severity": "error"
+    },
+    {
+      "column": 34,
+      "path": "src/ocr/quality.py",
+      "name": "bad-assignment",
+      "concise_description": "`float` is not assignable to dict value type `dict[Unknown, Unknown] | str`",
+      "severity": "error"
+    },
+    {
+      "column": 43,
+      "path": "src/outputs/kafka_jd_preprocess_output.py",
+      "name": "bad-assignment",
+      "concise_description": "`None` is not assignable to `dict[str, list[str]]`",
+      "severity": "error"
+    },
+    {
+      "column": 36,
+      "path": "src/outputs/kafka_jd_preprocess_output.py",
+      "name": "bad-assignment",
+      "concise_description": "`None` is not assignable to `str`",
+      "severity": "error"
+    },
+    {
+      "column": 25,
+      "path": "src/outputs/kafka_jd_preprocess_output.py",
+      "name": "bad-assignment",
+      "concise_description": "`None` is not assignable to `list[str]`",
+      "severity": "error"
+    },
+    {
+      "column": 37,
+      "path": "src/outputs/kafka_jd_preprocess_output.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `str | None` is not assignable to parameter `recruitment_period_type` with type `str` in function `KafkaJdPreprocessOutput.__init__`",
+      "severity": "error"
+    },
+    {
+      "column": 44,
+      "path": "src/preprocess/worker/kafka/kafka_jd_preprocess_ocr_worker.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `KafkaJdPreprocessInput` is not assignable to parameter `input` with type `JdPreprocessInput` in function `preprocess.worker.pipeline.ocr_pipeline.OcrPipeline.process`",
+      "severity": "error"
+    },
+    {
+      "column": 44,
+      "path": "src/preprocess/worker/kafka/kafka_jd_preprocess_text_worker.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `KafkaJdPreprocessInput` is not assignable to parameter `input` with type `JdPreprocessInput` in function `preprocess.worker.pipeline.text_preprocess_pipeline.TextPreprocessPipeline.process`",
+      "severity": "error"
+    },
+    {
+      "column": 44,
+      "path": "src/preprocess/worker/kafka/kafka_jd_preprocess_url_worker.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `KafkaJdPreprocessInput` is not assignable to parameter `input` with type `JdPreprocessInput` in function `preprocess.worker.pipeline.url_pipeline.UrlPipeline.process`",
+      "severity": "error"
+    },
+    {
+      "column": 40,
+      "path": "src/preprocess/worker/pipeline/text_preprocess_pipeline.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `str | None` is not assignable to parameter `raw_text` with type `str` in function `preprocess.core_preprocess.core_preprocessor.CorePreprocessor.process`",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "src/relay/home_relay.py",
+      "name": "bad-override-mutable-attribute",
+      "concise_description": "Class member `_RelayHandler.server` overrides parent class `_ProxyHandler` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "tests/crawl_tests/test_admin_crawl_router.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `AdminCrawlRunner` has no attribute `_clock`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_admin_crawl_router.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `AdminCrawlRunner` has no attribute `_clock`",
+      "severity": "error"
+    },
+    {
+      "column": 32,
+      "path": "tests/crawl_tests/test_home_relay.py",
+      "name": "bad-assignment",
+      "concise_description": "`Literal['aa:aa:aa:aa:aa:aa'] | None` is not assignable to attribute `gateway` with type `str`",
+      "severity": "error"
+    },
+    {
+      "column": 24,
+      "path": "tests/crawl_tests/test_home_relay.py",
+      "name": "bad-assignment",
+      "concise_description": "`None` is not assignable to attribute `gateway` with type `str`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_scheduler.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `FunctionType` has no attribute `assert_called_once_with`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_scheduler.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `FunctionType` has no attribute `assert_not_called`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_scheduler.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `FunctionType` has no attribute `assert_not_called`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_scheduler.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `FunctionType` has no attribute `assert_called_once_with`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/crawl_tests/test_scheduler.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `FunctionType` has no attribute `assert_called_once_with`",
+      "severity": "error"
+    },
+    {
+      "column": 26,
+      "path": "tests/crawl_tests/test_wanted_collector.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `LogRecord` has no attribute `cards`",
+      "severity": "error"
+    },
+    {
+      "column": 33,
+      "path": "tests/crawl_tests/test_wanted_collector.py",
+      "name": "bad-assignment",
+      "concise_description": "`(_: Unknown) -> None` is not assignable to attribute `wait_for_timeout` with type `(ms: Unknown) -> None`",
+      "severity": "error"
+    },
+    {
+      "column": 22,
+      "path": "tests/crawl_tests/test_wanted_company_parser.py",
+      "name": "bad-argument-type",
+      "concise_description": "Keyword argument `name` with type `Literal['예시회사']` is not assignable to parameter `**kwargs` with type `None` in function `typing.MutableMapping.update`",
+      "severity": "error"
+    },
+    {
+      "column": 46,
+      "path": "tests/crawl_tests/test_wanted_company_parser.py",
+      "name": "bad-argument-type",
+      "concise_description": "Keyword argument `wantedCompanyId` with type `Literal[28603]` is not assignable to parameter `**kwargs` with type `None` in function `typing.MutableMapping.update`",
+      "severity": "error"
+    },
+    {
+      "column": 70,
+      "path": "tests/crawl_tests/test_wanted_company_parser.py",
+      "name": "bad-argument-type",
+      "concise_description": "Keyword argument `description` with type `Literal['소개']` is not assignable to parameter `**kwargs` with type `None` in function `typing.MutableMapping.update`",
+      "severity": "error"
+    },
+    {
+      "column": 86,
+      "path": "tests/crawl_tests/test_wanted_company_parser.py",
+      "name": "bad-argument-type",
+      "concise_description": "Keyword argument `regNoHash` with type `Literal['hash']` is not assignable to parameter `**kwargs` with type `None` in function `typing.MutableMapping.update`",
+      "severity": "error"
+    },
+    {
+      "column": 22,
+      "path": "tests/preprocess_tests/test_url_worker_message_size.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `list[LiteralString]` is not assignable to parameter `lines` with type `list[str]` in function `_execute`",
+      "severity": "error"
+    },
+    {
+      "column": 27,
+      "path": "tests/preprocess_tests/test_url_worker_message_size.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `list[LiteralString]` is not assignable to parameter `lines` with type `list[str]` in function `_execute`",
+      "severity": "error"
+    },
+    {
+      "column": 62,
+      "path": "tests/url_tests/test_public_proxy.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `BaseServer` has no attribute `server_port`",
+      "severity": "error"
+    },
+    {
+      "column": 50,
+      "path": "tests/url_tests/test_public_proxy.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `BaseServer` has no attribute `server_port`",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "tests/url_tests/test_public_proxy.py",
+      "name": "bad-override",
+      "concise_description": "Class member `InternalServer.log_message` overrides parent class `BaseHTTPRequestHandler` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 33,
+      "path": "tests/url_tests/test_public_proxy.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of class `NoneType` has no attribute `request_queue_size`",
+      "severity": "error"
+    },
+    {
+      "column": 1,
+      "path": "tests/url_tests/test_saramin_playwright_fetcher.py",
+      "name": "missing-import",
+      "concise_description": "Cannot find module `tests.url_tests.test_public_proxy`",
+      "severity": "error"
+    }
+  ]
+}

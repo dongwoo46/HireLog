@@ -1,0 +1,80 @@
+{
+  "valid": [
+    {
+      "code": "if (order.status === OrderStatus.PAID) run();"
+    },
+    {
+      "code": "if (res.status === 200) run();"
+    },
+    {
+      "code": "if (order.statusMessage === 'ok') run();"
+    },
+    {
+      "code": "res.status = 404;"
+    },
+    {
+      "code": "const label = order.status + 'x';"
+    },
+    {
+      "code": "if (order.status === 'PAID') run();",
+      "filename": "src/order.test.ts"
+    },
+    {
+      "code": "if (order.status === 'PAID') run();",
+      "filename": "db/migrations/001-add.ts"
+    },
+    {
+      "code": "o.status = 'PAID';",
+      "filename": "db/seeds/orders.ts"
+    },
+    {
+      "code": "o.status = 'PAID';",
+      "filename": "src/constants/status.ts"
+    },
+    {
+      "code": "const s = 'PAID'; run(s);"
+    }
+  ],
+  "invalid": [
+    {
+      "code": "if (order.status === 'PAID') run();",
+      "errors": [
+        {
+          "messageId": "literal"
+        }
+      ]
+    },
+    {
+      "code": "if ('PAID' == order.status) run();",
+      "errors": [
+        {
+          "messageId": "literal"
+        }
+      ]
+    },
+    {
+      "code": "if (status !== \"X\") run();",
+      "errors": [
+        {
+          "messageId": "literal"
+        }
+      ]
+    },
+    {
+      "code": "payment.status = 'FAILED';",
+      "errors": [
+        {
+          "messageId": "literal"
+        }
+      ]
+    },
+    {
+      "code": "if (order.status === `PAID`) run();",
+      "errors": [
+        {
+          "messageId": "literal"
+        }
+      ]
+    }
+  ]
+}

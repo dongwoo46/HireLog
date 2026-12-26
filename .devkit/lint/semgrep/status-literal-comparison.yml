@@ -1,0 +1,49 @@
+rules:
+  - id: status-literal-comparison
+    languages: [python]
+    severity: WARNING
+    message: >-
+      CS24 — 상태값을 문자열로 비교·대입하지 마세요. 열거형·상수를 쓰고 없는 값은 거기에 더합니다
+      (rules/dev-team/common.md).
+    metadata:
+      devkit-clauses: [CS24]
+      devkit-scope: changed-lines
+      limits: >-
+        Changed lines only: the runner (lint/runner/run.cjs) keeps a result only when it overlaps a line of this change
+        (commit = staged diff, edit = against HEAD), so existing literals block nobody until their line is edited. Seen:
+        comparison and assignment on a name or attribute called status, SQLAlchemy in_ / filter_by / values / update with a
+        string literal. Not seen: a status held in another variable name, match/case, dict literals. Tests, migrations,
+        seeds and fixtures are excluded.
+    options:
+      # 상수 전파를 끔 — 모듈 상수(POINT_STATUS_CONFIRMED = "confirmed")를 문자열로 보고 조항을 지킨 줄을 막음(bico-backend 실측 2026-11-03, 2개 파일 8줄)
+      constant_propagation: false
+    pattern-either:
+      - pattern: $X.status == "..."
+      - pattern: $X.status != "..."
+      - pattern: '"..." == $X.status'
+      - pattern: '"..." != $X.status'
+      - pattern: status == "..."
+      - pattern: status != "..."
+      - pattern: '"..." == status'
+      - pattern: '"..." != status'
+      - pattern: status = "..."
+      - pattern: $X.status = "..."
+      - pattern: $X.status.in_(("...", ...))
+      - pattern: $X.status.in_(["...", ...])
+      - pattern: $X.status.not_in(("...", ...))
+      - pattern: $X.status.not_in(["...", ...])
+      - pattern: $X.values(..., status="...", ...)
+      - pattern: $X.update(..., status="...", ...)
+      - pattern: $X.filter_by(..., status="...", ...)
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/tests/**"
+        - "**/test_*.py"
+        - "**/*_test.py"
+        - "**/conftest.py"
+        - "**/migrations/**"
+        - "**/alembic/**"
+        - "**/seeds/**"
+        - "**/seed_*.py"
+        - "**/fixtures/**"

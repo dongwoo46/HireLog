@@ -1,0 +1,24 @@
+{
+  "_source": "Ruff list options per clause — the clause's enforce: line names the code and level, this file holds its list (same split as lint/eslint/options.json). TID251 (banned-api) blocks nothing without a list; tools/lint-config.js fails when a TID251 item has no list or a list has no matching enforce item. Names = the ones the clause forbids by name (user decision 2026-10-19: the HTTPException class under its two fastapi paths plus starlette's) · DT1 = 시간대를 붙이는 세 이름(제안 2026-12-17-ruff-time-banned-api). Messages are shown to developers, so they are Korean.",
+  "AE5": {
+    "TID251": {
+      "fastapi.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)",
+      "fastapi.exceptions.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)",
+      "starlette.exceptions.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)"
+    }
+  },
+  "FA7": {
+    "TID251": {
+      "fastapi.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)",
+      "fastapi.exceptions.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)",
+      "starlette.exceptions.HTTPException": "전역 예외 핸들러 밖에서 상태코드를 직접 쓰지 말 것 — 분류 예외를 던지고 핸들러가 상태코드로 바꿈 (AE5 · FA7)"
+    }
+  },
+  "DT1": {
+    "TID251": {
+      "datetime.timezone.utc": "시간은 naive KST — 코드에서 시간대를 붙이지 말 것 · 외부 시스템 호출 자리의 UTC 변환 한 번만 그 줄에 「# noqa: TID251 — <사유>」 (DT1 · DT8)",
+      "datetime.UTC": "시간은 naive KST — 코드에서 시간대를 붙이지 말 것 · 외부 시스템 호출 자리의 UTC 변환 한 번만 모듈 경로(datetime.UTC)로 쓰고 그 줄에 「# noqa: TID251 — <사유>」(from-import 는 import 줄에서 걸려 모듈 전체가 열림) (DT1 · DT8)",
+      "zoneinfo.ZoneInfo": "시간은 naive KST — 코드에서 시간대를 붙이지 말 것 · 외부 시스템 호출 자리의 UTC 변환 한 번만 모듈 경로(zoneinfo.ZoneInfo)로 쓰고 그 줄에 「# noqa: TID251 — <사유>」(from-import 는 import 줄에서 걸려 모듈 전체가 열림) (DT1 · DT8)"
+    }
+  }
+}

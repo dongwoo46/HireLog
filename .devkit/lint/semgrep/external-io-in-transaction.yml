@@ -1,0 +1,39 @@
+rules:
+  - id: external-io-in-transaction
+    languages: [python]
+    severity: WARNING
+    message: >-
+      DA1·DA7 — 세션 문장과 commit 사이(또는 session.begin() 블록 안)에서 외부 I/O 를 호출합니다. 외부 호출은 열린 트랜잭션 밖으로,
+      되돌릴 수 없는 부수효과는 커밋 뒤로 옮기세요(rules/dev-team/data-access.md).
+    metadata:
+      devkit-clauses: [DA1, DA7]
+      limits: >-
+        Same-function view only — a transaction opened by a dependency (DA2) or a call through another service layer is
+        not seen. The client may be an attribute (self.client · self._http). Repos widen the client-name list for their own clients.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $S.execute(...)
+              ...
+              $CLIENT.$M(...)
+              ...
+              $S.commit()
+          - pattern: |
+              await $S.execute(...)
+              ...
+              await $CLIENT.$M(...)
+              ...
+              await $S.commit()
+          - pattern: |
+              async with $S.begin():
+                ...
+                await $CLIENT.$M(...)
+          - pattern: |
+              with $S.begin():
+                ...
+                $CLIENT.$M(...)
+      - metavariable-regex:
+          metavariable: $CLIENT
+          regex: ^(?:.*\.)?_?(?:httpx|requests|aiohttp|client|http_client|http|push|payment|pg|sms|mailer|slack)$
+      # 보고 자리 = 외부 호출 줄 — 여러 줄 패턴은 기본으로 첫 줄(세션 실행)에 보고됨
+      - focus-metavariable: $CLIENT

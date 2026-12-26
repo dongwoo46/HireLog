@@ -1,0 +1,149 @@
+{
+  "valid": [
+    {
+      "code": "useEffect(() => { const t = setInterval(tick, 1000); return () => clearInterval(t); }, []);"
+    },
+    {
+      "code": "useEffect(() => { const sub = store.subscribe(fn); return sub; }, []);"
+    },
+    {
+      "code": "useFocusEffect(useCallback(() => { const s = AppState.addEventListener('change', f); return () => s.remove(); }, []));"
+    },
+    {
+      "code": "useEffect(() => { load(); }, []);"
+    },
+    {
+      "code": "useEffect(() => { if (visible) { const timer = setTimeout(hide, 2000); return () => clearTimeout(timer); } }, [visible]);"
+    },
+    {
+      "code": "useEffect(() => navigation.addListener('beforeRemove', onLeave), [navigation]);"
+    },
+    {
+      "code": "useEffect(() => { return store.subscribe(fn); }, []);"
+    },
+    {
+      "code": "useEffect(() => useAuthStore.subscribe((s) => s.user, onUser), []);"
+    },
+    {
+      "code": "useEffect(() => { const sub = data$.subscribe(setData); return () => sub.unsubscribe(); }, []);"
+    },
+    {
+      "code": "useEffect(() => { const sub = source.pipe(map(f)).subscribe(setData); return () => sub.unsubscribe(); }, []);"
+    },
+    {
+      "code": "useEffect(() => { const sub = data$.subscribe(setData); return sub.unsubscribe.bind(sub); }, []);"
+    },
+    {
+      "code": "useEffect(() => { return client.subscribe({ query: Q }, { next: setData, error: onErr, complete() {} }); }, []);"
+    },
+    {
+      "code": "useEffect(() => { const sub = store.subscribe(fn); const h = () => { const sub = data$.subscribe(x); }; h(); return sub; }, []);"
+    }
+  ],
+  "invalid": [
+    {
+      "code": "useEffect(() => { function load() { return r.data; } setInterval(load, 1000); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { return data$.subscribe(setData); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => source.pipe(map(f)).subscribe(setData), []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { return client.watchQuery(q).subscribe({ next: setData }); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { const sub = data$.subscribe(setData); return sub; }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { setInterval(tick, 1000); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { window.addEventListener('resize', onResize); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useFocusEffect(useCallback(() => { emitter.addListener('x', f); }, []));",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "React.useLayoutEffect(() => { const s = store.subscribe(fn); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { const t = setTimeout(f, 1); items.forEach((x) => { return () => x; }); }, []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => window.addEventListener('resize', onResize), []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => { if (!on) return undefined; const t = setInterval(f, 1000); }, [on]);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    },
+    {
+      "code": "useEffect(() => Keyboard.addListener('keyboardDidShow', f), []);",
+      "errors": [
+        {
+          "messageId": "noCleanup"
+        }
+      ]
+    }
+  ]
+}

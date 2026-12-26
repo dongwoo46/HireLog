@@ -1,0 +1,498 @@
+{
+  "version": 1,
+  "note": "arch-check 기준선 — 기존 위반 목록. 줄이기만 함(scan --update-baseline) · 손으로 늘리지 않음(CI 가 base 와 대조해 거부)",
+  "violations": [
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/application/TokenRefreshService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/jwt/JwtUtils.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/application/TokenRefreshService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/redis/RedisService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/application/TokenService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/jwt/JwtUtils.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/application/TokenService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/handler/dto/OAuthUserRedisMapper.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/application/TokenService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/redis/RedisService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/board/domain/Board.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/application/BrandReadService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/presentation/controller/dto/BrandSearchReq.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/application/port/BrandQuery.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/presentation/controller/dto/BrandSearchReq.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/domain/Brand.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/infra/persistence/jpa/adapter/BrandJpaQuery.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/presentation/controller/dto/BrandSearchReq.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/infra/persistence/jpa/repository/BrandJpaQueryDsl.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/brand/presentation/controller/dto/BrandSearchReq.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/comment/domain/Comment.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/application/kafka/FailedKafkaEventReprocessor.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/persistence/jpa/repository/FailedKafkaEventJpaRepository.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/application/kafka/FailedKafkaEventReprocessor.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/kafka/topic/JdKafkaTopics.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/application/kafka/FailedKafkaEventReprocessor.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryOpenSearchAdapter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/application/kafka/FailedKafkaEventService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/persistence/jpa/repository/FailedKafkaEventJpaRepository.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/properties/LlmProperties.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/domain/LlmProvider.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/AuthenticatedMember.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/member/domain/MemberRole.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/SecurityConfig.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/jwt/JwtAuthenticationFilter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/SecurityConfig.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/mcp/McpClientFilter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/SecurityConfig.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/handler/OAuth2LoginSuccessHandler.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/SecurityConfig.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/repository/CookieOAuth2AuthorizationRequestRepository.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/security/SecurityConfig.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/user/CustomOAuth2UserService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/domain/kafka/FailedKafkaEvent.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyCandidateReadService.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyReadService.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanySearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/application/port/CompanyCandidateQuery.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/application/port/CompanyQuery.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanySearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/domain/Company.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/domain/CompanyCandidate.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/domain/CompanyCandidate.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/VersionedEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jpa/adapter/CompanyCandidateJpaQuery.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jpa/adapter/CompanyJpaQuery.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanySearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jpa/repository/CompanyCandidateJpaQueryDslImpl.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jpa/repository/CompanyJpaQueryDsl.kt",
+      "target": "jvm:com.hirelog.api.company.presentation.controller.dto.CompanySearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/incident/application/IncidentScheduler.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/mail/EmailSender.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/intake/JdIntakeService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/storage/FileStorageService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/rag/executor/RagQueryExecutor.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryOpenSearchAdapter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryAdminService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryIndexManager.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryAdminService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryOpenSearchAdapter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryOpenSearchQuery.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryRequestWriteService.kt",
+      "target": "jvm:com.hirelog.api.relation.application.view.CreateMemberJobSummaryCommand"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryReviewReadService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/presentation/controller/dto/response/JobSummaryReviewAdminRes.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryReviewReadService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/presentation/controller/dto/response/JobSummaryReviewRes.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/CrawlCandidate.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/JdSummaryProcessing.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/VersionedEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/JobSnapshot.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/JobSummary.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/VersionedEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/JobSummaryRequest.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/JobSummaryReview.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/RagQueryLog.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/domain/model/RagQueryLog.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/rag/model/RagIntent.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/EmailVerificationService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/mail/EmailSender.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/EmailVerificationService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/redis/RedisService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/RecoverySessionService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/handler/dto/RecoverySessionRedisDto.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/RecoverySessionService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/redis/RedisService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/SignupFacadeService.kt",
+      "target": "jvm:com.hirelog.api.member.presentation.dto.*"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/SignupSessionService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/handler/dto/OAuthUserRedisDto.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/SignupSessionService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/auth/infra/oauth/handler/dto/OAuthUserRedisMapper.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/application/SignupSessionService.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/redis/RedisService.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/domain/Member.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/VersionedEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/member/domain/MemberOAuthAccount.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/notification/domain/model/Notification.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/notification/domain/model/Notification.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/notification/infra/jpa/MapJsonConverter.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/position/domain/Position.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/position/domain/PositionCategory.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/application/brandposition/BrandPositionReadService.kt",
+      "target": "jvm:com.hirelog.api.relation.presentation.controller.dto.BrandPositionSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/application/brandposition/port/BrandPositionQuery.kt",
+      "target": "jvm:com.hirelog.api.relation.presentation.controller.dto.BrandPositionSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/MemberJobSummaryWriteService.kt",
+      "target": "jvm:com.hirelog.api.relation.application.view.CreateMemberJobSummaryCommand"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/BoardLike.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/BrandPosition.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/CommentLike.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/MemberBrand.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/MemberCompany.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/MemberJobSummary.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/domain/model/ReviewLike.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/adapter/BrandPositionJpaQuery.kt",
+      "target": "jvm:com.hirelog.api.relation.presentation.controller.dto.BrandPositionSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/BrandPositionJpaQueryDsl.kt",
+      "target": "jvm:com.hirelog.api.relation.presentation.controller.dto.BrandPositionSearchReq"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/report/domain/model/Report.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/userrequest/domain/UserRequest.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/userrequest/domain/UserRequest.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/VersionedEntity.kt"
+    },
+    {
+      "rule": "AR3",
+      "kind": "layer",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/userrequest/domain/UserRequestComment.kt",
+      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/common/infra/jpa/entity/BaseEntity.kt"
+    }
+  ]
+}

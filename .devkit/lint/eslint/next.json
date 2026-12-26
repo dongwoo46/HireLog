@@ -1,0 +1,16 @@
+{
+  "_generated": "tools/lint-config.js build — from rules/dev-team/*.md enforce: lines. Do not edit.",
+  "scope": "next",
+  "plugins": [
+    "eslint-plugin-devkit"
+  ],
+  "settings": {},
+  "rules": {
+    "devkit/no-server-import-in-client": "warn"
+  },
+  "sources": {
+    "devkit/no-server-import-in-client": [
+      "NX6"
+    ]
+  }
+}
