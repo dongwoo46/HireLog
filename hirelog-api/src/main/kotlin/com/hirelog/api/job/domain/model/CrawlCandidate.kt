@@ -51,8 +51,11 @@ class CrawlCandidate protected constructor(
     // 수집기(Python)만 쓰는 값. 여기서는 읽기만 함
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "detail", columnDefinition = "jsonb", updatable = false)
-    val detail: Map<String, Any?>? = null
+    val detail: Map<String, Any?>? = null,
 
+    // 수집기(Python)의 FilterReason 값. 여기서는 읽기만 함
+    @Column(name = "filter_reason", length = 50, updatable = false)
+    val filterReason: String? = null
 ) : BaseEntity() {
 
     companion object {
