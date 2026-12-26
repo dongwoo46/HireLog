@@ -1,13 +1,13 @@
 # src/crawl/main.py
 #
 # 원티드 새 공고를 수집해 상세 원본을 crawl_candidate 에 넣는다.
-# 실행 주기: 매일 08:00, 20:00 (KST) 하루 두 번.
+# 실행 주기: 매일 08:00~20:00 (KST) 2시간마다. 목록은 08:00, 20:00 에만 읽음.
 # 실행: python -m crawl.main
 #
 # 환경변수:
 #   CRAWL_DB_DSN         선택. 비우면 API 가 쓰는 DB_URL, DB_USERNAME, DB_PASSWORD 를 씀
 #   CRAWL_MAX_SCROLLS    선택. 기본 10 (스크롤 1회당 약 40건)
-#   CRAWL_MAX_DETAILS    선택. 기본 100 (한 회차에 여는 상세 페이지 수)
+#   CRAWL_MAX_DETAILS    선택. 기본 25 (한 회차에 여는 상세 페이지 수)
 #
 # 종료 코드: 0 성공 · 2 설정 오류 · 3 원티드 차단 · 1 그 밖의 실패
 #
@@ -56,7 +56,7 @@ DEFAULT_MAX_SCROLLS = 10
 MAX_SCROLLS_LIMIT = 20
 # 덜 읽은 구간을 다시 읽을 때의 상한(약 4,000건). 같은 상한이면 매번 같은 자리에서 멈춤
 RECOVERY_MAX_SCROLLS = 100
-DEFAULT_MAX_DETAILS = 100
+DEFAULT_MAX_DETAILS = 25
 MAX_DETAILS_LIMIT = 300
 
 EXIT_OK = 0
@@ -230,11 +230,17 @@ def _collect_lists(settings: _Settings, run: StartedRun, report: RunReport) -> N
     report.lists_done = True
 
 
-def _collect(settings: _Settings, run: StartedRun, report: RunReport) -> int:
+def _collect(
+    settings: _Settings, run: StartedRun, report: RunReport, read_lists: bool
+) -> int:
     try:
-        _collect_lists(settings, run, report)
+        if read_lists:
+            _collect_lists(settings, run, report)
         run_details(
-            settings.dsn, settings.max_details, report.listed_urls, report.details
+            settings.dsn,
+            settings.max_details,
+            report.listed_urls if read_lists else None,
+            report.details,
         )
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
@@ -253,7 +259,8 @@ def _collect(settings: _Settings, run: StartedRun, report: RunReport) -> int:
     return EXIT_OK
 
 
-def run() -> int:
+def run(read_lists: bool = True) -> int:
+    """read_lists 가 False 면 목록을 열지 않고 남은 공고의 본문만 읽는다."""
     settings = _read_settings()
     if settings is None:
         return EXIT_CONFIG
@@ -263,7 +270,7 @@ def run() -> int:
         # 원티드를 열기 전에 기록부터. DB 가 안 되면 수집해도 저장할 수 없음
         started = start_run(settings.dsn)
         report.interrupted = started.interrupted
-        exit_code = _collect(settings, started, report)
+        exit_code = _collect(settings, started, report, read_lists)
         finish_run(
             settings.dsn,
             started.run_id,

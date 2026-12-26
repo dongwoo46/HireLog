@@ -99,9 +99,11 @@ def judge(report: RunReport) -> Judgement:
 def _run_checks(report: RunReport) -> List[_Check]:
     blocked = report.status == RunStatus.BLOCKED
     errored = report.error_type is not None
+    # 본문만 읽는 회차는 읽을 공고가 없으면 원티드를 열지 않음
+    reached_wanted = report.lists_done or report.details.parsed > 0
     return [
         _Check(
-            judged=not errored,
+            judged=reached_wanted and not errored,
             broken=blocked,
             incident=Incident(
                 "BLOCKED",
@@ -110,7 +112,7 @@ def _run_checks(report: RunReport) -> List[_Check]:
             ),
         ),
         _Check(
-            judged=not blocked,
+            judged=report.lists_done and not blocked,
             broken=errored,
             incident=Incident(
                 "RUN_ERROR",
@@ -191,7 +193,7 @@ def _detail_checks(report: RunReport) -> List[_Check]:
             ),
         ),
         _Check(
-            judged=parsed > 0,
+            judged=report.lists_done and parsed > 0,
             broken=details.gone_suspicious,
             incident=Incident(
                 "DETAIL_GONE",

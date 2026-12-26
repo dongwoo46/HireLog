@@ -3,7 +3,7 @@
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import AbstractSet, Any, Dict, List, Set
+from typing import AbstractSet, Any, Dict, List, Optional, Set
 
 import psycopg
 
@@ -76,12 +76,16 @@ class DetailResult:
 
 
 def run_details(
-    dsn: str, limit: int, listed_urls: AbstractSet[str], result: DetailResult
+    dsn: str,
+    limit: int,
+    listed_urls: Optional[AbstractSet[str]],
+    result: DetailResult,
 ) -> None:
     """
     상세가 없는 새 공고를 열어 원본을 저장하거나 1차 필터로 제외한다.
 
-    listed_urls 는 이번 회차 목록에 있던 공고다.
+    listed_urls 는 이번 회차 목록에 있던 공고다. 목록을 안 읽은 회차는 None 이고,
+    404 가 내려간 것인지 주소가 바뀐 것인지 몰라 포기하지 않는다.
 
     도중에 차단돼 예외로 끝나도 그때까지의 결과가 result 에 남는다.
     """
@@ -92,7 +96,7 @@ def run_details(
         if gone:
             gone_urls.append(url)
             result.gone += 1
-            result.gone_listed += url in listed_urls
+            result.gone_listed += url in (listed_urls or ())
         else:
             _count_failure(result, exc)
         logger.warning("[CRAWL_DETAIL_FAILED]", exc_info=exc, extra={"url": url})
@@ -106,7 +110,8 @@ def run_details(
 
     collect_details(fetch_detail_targets(dsn, limit), on_html, on_failure)
     # 다른 공고가 읽혀야 404 를 믿을 수 있음. 주소가 바뀐 회차에 포기하면 새 공고를 모두 잃음
-    if gone_urls and result.parsed and not result.gone_suspicious:
+    can_judge_gone = listed_urls is not None and result.parsed > 0
+    if gone_urls and can_judge_gone and not result.gone_suspicious:
         give_up_gone(dsn, gone_urls)
     logger.info("[CRAWL_DETAIL_DONE]", extra=result.metrics())
 
