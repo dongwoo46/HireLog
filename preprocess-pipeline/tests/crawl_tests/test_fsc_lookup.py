@@ -184,21 +184,22 @@ class LookupCorporationTest(unittest.TestCase):
             ("새이름", "대표", "20261225"),
         )
 
-    def test_통화가_다르면_앞서_모은_금액으로_채우지_않는다(self):
+    def test_통화가_다르면_금액을_섞지_않고_따로_남긴다(self):
         dollar = {**finance(sales="7"), "curCd": "USD"}
+        won = finance(sales="")
         stored = {"corporation": corporation(), "finances": [dollar]}
-        for currency, expected in (
-            ("KRW", {**finance(sales=""), "curCd": "KRW"}),
-            ("USD", dollar),
-            # 통화를 모르는 줄은 금액의 뜻도 모름
-            ("", dollar),
+        for rows, expected in (
+            ([won], [dollar, won]),
+            ([{**won, "curCd": "USD"}], [dollar]),
+            # 통화를 모르는 줄로 앞서 모은 값을 덮지 않음
+            ([{**won, "curCd": ""}], [dollar, {**won, "curCd": ""}]),
+            # 한 응답에 통화만 다른 두 줄
+            ([finance(sales="9"), dollar], [dollar, finance(sales="9")]),
         ):
-            with self.subTest(currency):
-                self.client.read_finances.return_value = [
-                    {**finance(sales=""), "curCd": currency}
-                ]
+            with self.subTest(rows):
+                self.client.read_finances.return_value = rows
                 payload = _sure(self.lookup([], stored=stored).payload)
-                self.assertEqual(payload["finances"], [expected])
+                self.assertEqual(payload["finances"], expected)
 
     def test_다시_읽은_회사는_새로_확인한_회사로_세지_않는다(self):
         stored = {"corporation": corporation(until="20251225"), "finances": []}

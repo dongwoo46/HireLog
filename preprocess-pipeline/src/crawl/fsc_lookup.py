@@ -3,7 +3,7 @@
 # 국민연금에서 확인한 회사와 같은 법인의 기본정보와 재무
 
 from datetime import date
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from crawl.fsc_client import FscClient
 from crawl.gov_client import GovApiError, Row
@@ -83,7 +83,7 @@ def _read(client: FscClient, corporation: Row, old_finances: List[Row]) -> Looku
     finances = {_finance_key(row): row for row in old_finances}
     for row in client.read_finances(corporation["crno"]):
         key = _finance_key(row)
-        finances[key] = _merge_finance(row, finances.get(key))
+        finances[key] = _fill(row, finances.get(key, {}))
     return Lookup(
         {
             "corporation": corporation,
@@ -92,21 +92,13 @@ def _read(client: FscClient, corporation: Row, old_finances: List[Row]) -> Looku
     )
 
 
-def _merge_finance(row: Row, old: Optional[Row]) -> Row:
-    if old is None:
-        return row
-    # 통화를 모르는 줄은 금액의 뜻도 모름
-    if not row["curCd"]:
-        return old
-    # 다른 통화의 금액을 섞지 않음
-    return _fill(row, old) if row["curCd"] == old["curCd"] else row
-
-
 def _fill(row: Row, old: Row) -> Row:
     """비어서 온 값만 앞서 모은 값으로 채운다."""
     return {**row, **{key: old[key] for key in old if row.get(key) in (None, "")}}
 
 
-def _finance_key(row: Row) -> Tuple[str, str, str]:
-    """결산월을 바꾼 해는 한 해에 결산이 둘"""
-    return str(row["bizYear"]), str(row["basDt"] or ""), str(row["fnclDcd"])
+def _finance_key(row: Row) -> Tuple[str, ...]:
+    """결산월을 바꾼 해는 한 해에 결산이 둘. 통화가 다르면 금액을 섞지 않게 다른 줄로 둠"""
+    return tuple(
+        str(row[name] or "") for name in ("bizYear", "basDt", "fnclDcd", "curCd")
+    )
