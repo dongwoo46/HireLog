@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "tool": "ruff-static",
+  "items": [
+    {
+      "path": ".claude/test/seed/seed_opensearch.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 8
+    },
+    {
+      "path": ".claude/test/seed/seed_opensearch.py",
+      "rule": "PLR0913",
+      "key": "Too many parameters in function definition (# > #)",
+      "value": 7
+    }
+  ]
+}
