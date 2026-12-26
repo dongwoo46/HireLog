@@ -3,7 +3,7 @@
 # 국민연금에서 확인한 회사와 같은 법인의 기본정보와 재무
 
 from datetime import date
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from crawl.fsc_client import FscClient
 from crawl.gov_client import GovApiError, Row
@@ -73,23 +73,38 @@ def _refresh(client: FscClient, stored: Dict[str, Any], number: str) -> Lookup:
     # 사업자번호가 바뀐 법인은 옛 번호의 줄이 함께 옴
     if not any(_has_number(row, number) for row in rows):
         raise GovApiError("stored corporation has another business number")
-    found = _read(client, _latest(rows), stored["finances"])
-    return found._replace(unchanged=found.payload == stored)
+    corporation = _fill(_latest(rows), stored["corporation"])
+    # 공개일은 날마다 바뀜. 새로 확인한 회사로 세면 «확인한 곳이 없음» 장애가 가려짐
+    return _read(client, corporation, stored["finances"])._replace(unchanged=True)
 
 
 def _read(client: FscClient, corporation: Row, old_finances: List[Row]) -> Lookup:
-    # 응답에서 빠진 옛 결산과 비어서 온 값은 앞서 모은 값을 남김
+    # 응답에서 빠진 옛 결산도 남김
     finances = {_finance_key(row): row for row in old_finances}
     for row in client.read_finances(corporation["crno"]):
         key = _finance_key(row)
-        filled = {name: value for name, value in row.items() if value not in (None, "")}
-        finances[key] = {**row, **finances.get(key, {}), **filled}
+        finances[key] = _merge_finance(row, finances.get(key))
     return Lookup(
         {
             "corporation": corporation,
             "finances": [finances[key] for key in sorted(finances, reverse=True)],
         }
     )
+
+
+def _merge_finance(row: Row, old: Optional[Row]) -> Row:
+    if old is None:
+        return row
+    # 통화를 모르는 줄은 금액의 뜻도 모름
+    if not row["curCd"]:
+        return old
+    # 다른 통화의 금액을 섞지 않음
+    return _fill(row, old) if row["curCd"] == old["curCd"] else row
+
+
+def _fill(row: Row, old: Row) -> Row:
+    """비어서 온 값만 앞서 모은 값으로 채운다."""
+    return {**row, **{key: old[key] for key in old if row.get(key) in (None, "")}}
 
 
 def _finance_key(row: Row) -> Tuple[str, str, str]:

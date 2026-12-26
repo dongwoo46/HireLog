@@ -59,7 +59,7 @@ class GovSource:
 @dataclass
 class GovResult:
     saved: int = 0
-    # 다시 찾았지만 새 값이 없는 회사. 자료에서 사라져도 여기에 셈
+    # 앞서 확인한 회사를 다시 읽었고 새로 더한 것이 없음. 자료에서 사라져도 여기에 셈
     unchanged: int = 0
     no_match: Dict[str, int] = field(default_factory=dict)
     failed: int = 0

@@ -17,7 +17,13 @@ def corporation(name="(주)가나", corp_no="C1", bzno="1111112345", until="2026
 
 
 def finance(year="2024", kind="120", sales="1", base="20241231"):
-    return {"bizYear": year, "fnclDcd": kind, "enpSaleAmt": sales, "basDt": base}
+    return {
+        "bizYear": year,
+        "fnclDcd": kind,
+        "enpSaleAmt": sales,
+        "basDt": base,
+        "curCd": "KRW",
+    }
 
 
 def _sure(value):
@@ -141,7 +147,6 @@ class LookupCorporationTest(unittest.TestCase):
             ],
             [("2024", "2"), ("2015", "1")],
         )
-        self.assertFalse(found.unchanged)
 
     def test_결산월을_바꾼_해의_결산을_모두_남긴다(self):
         self.client.read_finances.return_value = [
@@ -161,6 +166,50 @@ class LookupCorporationTest(unittest.TestCase):
         found = self.lookup([], stored=stored)
 
         self.assertEqual((found.payload, found.unchanged), (stored, True))
+
+    def test_다시_읽은_기본정보가_비어서_오면_앞서_모은_값을_남긴다(self):
+        stored = {
+            "corporation": {**corporation(until="20250101"), "enpRprFnm": "대표"},
+            "finances": [],
+        }
+        self.client.find_by_number.return_value = [
+            {**corporation(name="새이름"), "enpRprFnm": ""}
+        ]
+        self.client.read_finances.return_value = []
+
+        found = _sure(self.lookup([], stored=stored).payload)["corporation"]
+
+        self.assertEqual(
+            (found["corpNm"], found["enpRprFnm"], found["lastOpegDt"]),
+            ("새이름", "대표", "20261225"),
+        )
+
+    def test_통화가_다르면_앞서_모은_금액으로_채우지_않는다(self):
+        dollar = {**finance(sales="7"), "curCd": "USD"}
+        stored = {"corporation": corporation(), "finances": [dollar]}
+        for currency, expected in (
+            ("KRW", {**finance(sales=""), "curCd": "KRW"}),
+            ("USD", dollar),
+            # 통화를 모르는 줄은 금액의 뜻도 모름
+            ("", dollar),
+        ):
+            with self.subTest(currency):
+                self.client.read_finances.return_value = [
+                    {**finance(sales=""), "curCd": currency}
+                ]
+                payload = _sure(self.lookup([], stored=stored).payload)
+                self.assertEqual(payload["finances"], [expected])
+
+    def test_다시_읽은_회사는_새로_확인한_회사로_세지_않는다(self):
+        stored = {"corporation": corporation(until="20251225"), "finances": []}
+        self.client.find_by_number.return_value = [corporation(until="20261225")]
+
+        found = self.lookup([], stored=stored)
+
+        self.assertTrue(found.unchanged)
+        self.assertEqual(
+            _sure(found.payload)["corporation"], corporation(until="20261225")
+        )
 
     def test_저장한_법인의_번호가_국민연금과_다르면_실패로_남긴다(self):
         stored = {"corporation": corporation(bzno="9999991234"), "finances": []}

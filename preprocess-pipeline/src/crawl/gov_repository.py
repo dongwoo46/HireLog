@@ -68,7 +68,7 @@ class Lookup(NamedTuple):
     payload: Optional[Dict[str, Any]] = None
     # 확인하지 못한 이유
     reason: Optional[str] = None
-    # 다시 찾았지만 새 값이 없음
+    # 앞서 확인한 회사를 다시 읽음. 새로 확인한 회사로 세지 않음
     unchanged: bool = False
     # payload 로 계산해 다른 출처 이름으로 함께 저장할 값
     derived: Dict[str, Dict[str, Any]] = {}
