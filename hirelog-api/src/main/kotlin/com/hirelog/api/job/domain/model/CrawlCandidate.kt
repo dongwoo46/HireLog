@@ -56,7 +56,8 @@ class CrawlCandidate protected constructor(
 ) : BaseEntity() {
 
     companion object {
-        const val MAX_ATTEMPTS = 3
+        // 이만큼 이어서 실패하면 장애로 알리고 재시도 간격을 늘림
+        const val ALERT_ATTEMPTS = 3
         private const val MAX_ERROR_LENGTH = 500
 
         fun create(
@@ -100,7 +101,7 @@ class CrawlCandidate protected constructor(
      *
      * 규칙:
      * - PENDING 상태에서만 가능
-     * - MAX_ATTEMPTS 도달 시 FAILED
+     * - 포기하지 않고 PENDING 유지. 공고를 잃지 않게 다음에 다시 저장
      */
     fun recordFailure(message: String?) {
         require(status == CrawlCandidateStatus.PENDING) {
@@ -108,8 +109,7 @@ class CrawlCandidate protected constructor(
         }
         attemptCount++
         lastError = message?.take(MAX_ERROR_LENGTH)
-        if (attemptCount >= MAX_ATTEMPTS) {
-            status = CrawlCandidateStatus.FAILED
-        }
     }
+
+    fun needsAlert(): Boolean = attemptCount >= ALERT_ATTEMPTS
 }

@@ -6,8 +6,8 @@ package com.hirelog.api.job.domain.type
  * PENDING   : 저장 대기
  * SUBMITTED : 공고로 저장 완료 (이후 재저장 없음)
  * DUPLICATE : 이미 저장된 공고
- * FAILED    : 저장 시도 상한 초과
- * BASELINE  : 목록 첫 수집 때 이미 있던 공고
+ * FAILED    : 내려간 공고(404, 410)라 상세를 읽지 못함
+ * BASELINE  : 목록 첫 수집 때 이미 있던 공고. 상세를 읽으면 PENDING
  * EXCLUDED  : 1차 필터 제외
  */
 enum class CrawlCandidateStatus {

@@ -154,7 +154,7 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     }
 
     @Test
-    @DisplayName("제목과 본문이 모두 같은 공고는 한 번만 저장한다")
+    @DisplayName("제목, 본문, 게시일이 모두 같은 공고는 한 번만 저장한다")
     fun skipsSamePosting() {
         submit(insert(1, "백엔드 개발자"))
         val second = insert(2, "백엔드 개발자")
@@ -162,6 +162,22 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
 
         assertThat(statusOf(second)).isEqualTo("DUPLICATE")
         assertThat(countOf("job_summary")).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("제목과 본문이 같아도 다른 날짜에 다시 올린 공고는 저장한다")
+    fun storesRepostedPosting() {
+        submit(insert(1, "백엔드 개발자"))
+        val confirmTime = Regex("\"confirm_time\": *\"[^\"]*\"")
+        assertThat(detail).containsPattern(confirmTime.pattern)
+        val reposted = insert(
+            2, "백엔드 개발자",
+            detail = detail.replace(confirmTime, "\"confirm_time\": \"2027-01-05T09:00:00\"")
+        )
+        submit(reposted)
+
+        assertThat(statusOf(reposted)).isEqualTo("SUBMITTED")
+        assertThat(countOf("job_summary")).isEqualTo(2)
     }
 
     @Test
@@ -177,14 +193,18 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     }
 
     @Test
-    @DisplayName("저장을 포기하면 후보 상태와 장애를 함께 남긴다")
+    @DisplayName("이어서 실패하면 장애를 남기고, 다른 공고부터 저장한 뒤 12시간 지나 다시 시도한다")
     fun recordsIncidentWithStatus() {
         val id = insert(1, "백엔드 개발자")
 
         repeat(3) { service.recordFailure(id, "boom") }
         entityManager.flush()
 
-        assertThat(statusOf(id)).isEqualTo("FAILED")
+        assertThat(statusOf(id)).isEqualTo("PENDING")
+        val other = insert(2, "서버 개발자")
+        assertThat(candidates.findPendingIds(100)).containsExactly(other)
+        jdbc.update("UPDATE crawl_candidate SET updated_at = updated_at - interval '13 hours' WHERE id = ?", id)
+        assertThat(candidates.findPendingIds(100)).containsExactly(other, id)
         val incident = jdbc.queryForMap("SELECT * FROM system_incident")
         assertThat(incident["type"]).isEqualTo("POSTING_STORE_FAILED")
         assertThat(incident["message"].toString()).contains("예시회사", "백엔드 개발자")

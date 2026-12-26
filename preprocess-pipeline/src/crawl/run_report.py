@@ -28,6 +28,8 @@ class RunReport:
     lists_done: bool = False
     # DSN 비밀번호가 메시지에 실릴 수 있어 예외 종류만 저장
     error_type: Optional[str] = None
+    # 응답 코드와 막힌 원티드 주소
+    block_reason: Optional[str] = None
     lists: Dict[str, Dict[str, int]] = field(default_factory=dict)
     empty_lists: List[str] = field(default_factory=list)
     # 아는 공고나 목록 끝까지 못 읽은 목록과 멈춘 이유
@@ -60,6 +62,7 @@ class RunReport:
             "incomplete_lists": self.incomplete_lists,
             "details": self.details.metrics(),
             "error_type": self.error_type,
+            "block_reason": self.block_reason,
         }
 
 
@@ -101,7 +104,9 @@ def _run_checks(report: RunReport) -> List[_Check]:
             judged=not errored,
             broken=blocked,
             incident=Incident(
-                "BLOCKED", "원티드가 접근을 막아 이번 수집을 멈췄어요.", {}
+                "BLOCKED",
+                f"원티드가 접근을 막아 이번 수집을 멈췄어요: {report.block_reason}",
+                {"reason": report.block_reason},
             ),
         ),
         _Check(

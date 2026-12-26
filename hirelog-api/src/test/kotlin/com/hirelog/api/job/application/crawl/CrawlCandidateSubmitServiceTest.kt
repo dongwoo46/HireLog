@@ -197,13 +197,13 @@ class CrawlCandidateSubmitServiceTest {
     }
 
     @Test
-    @DisplayName("마지막 시도까지 실패하면 장애로 남긴다")
-    fun raisesIncidentWhenGivingUp() {
+    @DisplayName("이어서 실패하면 장애로 남기고 포기하지 않는다")
+    fun raisesIncidentAndKeepsRetrying() {
         val c = givenPending()
 
-        repeat(CrawlCandidate.MAX_ATTEMPTS) { service.recordFailure(1L, "boom") }
+        repeat(CrawlCandidate.ALERT_ATTEMPTS) { service.recordFailure(1L, "boom") }
 
-        assertThat(c.status).isEqualTo(CrawlCandidateStatus.FAILED)
+        assertThat(c.status).isEqualTo(CrawlCandidateStatus.PENDING)
         verify(exactly = 1) { incidentService.raise(IncidentKind.POSTING_STORE_FAILED, any(), any()) }
     }
 
