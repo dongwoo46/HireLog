@@ -11,18 +11,15 @@ import java.time.LocalDateTime
 
 @Component
 class CrawlCandidateJpaCommandAdapter(
-    private val repository: CrawlCandidateJpaRepository
+    private val repository: CrawlCandidateJpaRepository,
 ) : CrawlCandidateCommand {
-
     companion object {
         private val RETRY_INTERVAL = Duration.ofHours(12)
     }
 
-    override fun save(candidate: CrawlCandidate): CrawlCandidate =
-        repository.save(candidate)
+    override fun save(candidate: CrawlCandidate): CrawlCandidate = repository.save(candidate)
 
-    override fun findById(id: Long): CrawlCandidate? =
-        repository.findById(id).orElse(null)
+    override fun findById(id: Long): CrawlCandidate? = repository.findById(id).orElse(null)
 
     override fun findPendingIds(limit: Int): List<Long> {
         require(limit in 1..100) { "limit must be in 1..100" }
@@ -30,7 +27,7 @@ class CrawlCandidateJpaCommandAdapter(
             CrawlCandidateStatus.PENDING,
             CrawlCandidate.ALERT_ATTEMPTS,
             LocalDateTime.now().minus(RETRY_INTERVAL),
-            PageRequest.of(0, limit)
+            PageRequest.of(0, limit),
         )
     }
 

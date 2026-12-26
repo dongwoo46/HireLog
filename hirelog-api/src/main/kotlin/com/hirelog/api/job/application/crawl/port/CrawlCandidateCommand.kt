@@ -6,7 +6,6 @@ import com.hirelog.api.job.domain.model.CrawlCandidate
  * CrawlCandidate Command Port
  */
 interface CrawlCandidateCommand {
-
     fun save(candidate: CrawlCandidate): CrawlCandidate
 
     fun findById(id: Long): CrawlCandidate?

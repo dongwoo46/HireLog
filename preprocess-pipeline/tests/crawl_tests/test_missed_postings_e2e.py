@@ -90,22 +90,27 @@ class _FakeWanted:
         end = offset + _PAGE_SIZE
         body = {
             "data": [_card(i) for i in self.job_ids[offset:end]],
-            "links": {"next": f"/api/x?offset={end}" if end < len(self.job_ids) else None},
+            "links": {
+                "next": f"/api/x?offset={end}" if end < len(self.job_ids) else None
+            },
             "stop": broken,
         }
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+        route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(body)
+        )
 
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class MissedPostingsE2eTest(unittest.TestCase):
-
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(
                 "DROP TABLE IF EXISTS crawl_candidate, pipeline_run, system_incident"
             )
             for name in _TABLES:
-                connection.execute((_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8"))
+                connection.execute(
+                    (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
+                )
         self.site = _FakeWanted(range(100, 0, -1))
         new_page = wanted_collector._new_page
 
@@ -131,10 +136,10 @@ class MissedPostingsE2eTest(unittest.TestCase):
             "CRAWL_MAX_DETAILS": "100",
         }
         run_details = main.run_details if details else mock.Mock()
-        with mock.patch.dict(os.environ, env), mock.patch.object(
-            main, "run_details", run_details
-        ), mock.patch.object(
-            main, "run_companies"
+        with (
+            mock.patch.dict(os.environ, env),
+            mock.patch.object(main, "run_details", run_details),
+            mock.patch.object(main, "run_companies"),
         ):
             return main.run()
 
@@ -154,7 +159,9 @@ class MissedPostingsE2eTest(unittest.TestCase):
     def open_incidents(self):
         return {
             kind
-            for (kind,) in self.query("SELECT type FROM system_incident WHERE status = 'OPEN'")
+            for (kind,) in self.query(
+                "SELECT type FROM system_incident WHERE status = 'OPEN'"
+            )
         }
 
     def test_추가_로딩이_실패하면_알리고_다음_회차에_빈_구간을_채운다(self):
@@ -244,7 +251,9 @@ class MissedPostingsE2eTest(unittest.TestCase):
 
         self.assertEqual(self.open_incidents(), {"DETAIL_GONE"})
         self.assertEqual(
-            self.query("SELECT DISTINCT status FROM crawl_candidate WHERE status <> 'BASELINE'"),
+            self.query(
+                "SELECT DISTINCT status FROM crawl_candidate WHERE status <> 'BASELINE'"
+            ),
             [("PENDING",)],
         )
 

@@ -68,6 +68,11 @@ EXIT_CONFIG = 2
 EXIT_BLOCKED = 3
 
 
+def _log_error_type(event: str, error: Exception) -> None:
+    """DSN 비밀번호가 메시지에 실릴 수 있는 예외는 종류만 기록한다."""
+    logger.error(event, extra={"error_type": type(error).__name__})
+
+
 @dataclass(frozen=True)
 class _Settings:
     dsn: str
@@ -85,9 +90,10 @@ def _read_int(name: str, default: int, limit: int) -> int:
 def _read_settings() -> Optional[_Settings]:
     try:
         dsn = read_dsn()
-    except ValueError:
-        # 예외 메시지에 접속 정보가 실릴 수 있음
-        logger.error("[CRAWL_CONFIG_ERROR] DB_URL, DB_USERNAME or DB_PASSWORD is invalid")
+    except ValueError as exc:
+        _log_error_type(
+            "[CRAWL_CONFIG_ERROR] DB_URL, DB_USERNAME or DB_PASSWORD is invalid", exc
+        )
         return None
     if not dsn:
         logger.error("[CRAWL_CONFIG_ERROR] CRAWL_DB_DSN or DB_URL is required")
@@ -242,9 +248,7 @@ def _collect_companies(settings: _Settings, report: RunReport) -> None:
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록. 관리자에게는 COMPANY_FAILED 로 알림
         report.companies.error_type = type(exc).__name__
-        logger.error(
-            "[CRAWL_COMPANIES_FAILED]", extra={"error_type": report.companies.error_type}
-        )
+        _log_error_type("[CRAWL_COMPANIES_FAILED]", exc)
 
 
 def _collect(
@@ -269,7 +273,7 @@ def _collect(
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록
         report.error_type = type(exc).__name__
-        logger.error("[CRAWL_FAILED]", extra={"error_type": report.error_type})
+        _log_error_type("[CRAWL_FAILED]", exc)
         return EXIT_FAILED
     if report.empty_lists or report.incomplete_lists or report.details.all_failed:
         return EXIT_FAILED
@@ -298,9 +302,7 @@ def run(read_lists: bool = True) -> int:
         )
     except Exception as exc:
         # DB 에 못 남긴 실패는 Spring 의 «14시간 넘게 수집 없음» 이 알림
-        logger.error(
-            "[CRAWL_RECORD_FAILED]", extra={"error_type": type(exc).__name__}
-        )
+        _log_error_type("[CRAWL_RECORD_FAILED]", exc)
         return EXIT_FAILED
     return exit_code
 

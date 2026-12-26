@@ -14,7 +14,6 @@ import org.springframework.data.jpa.repository.JpaRepository
  * - 비즈니스 의미는 Adapter / Application 계층에서 정의한다
  */
 interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
-
     /**
      * canonicalHash 기준 Snapshot 조회
      *
@@ -32,7 +31,7 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findFirstByBrandIdAndPositionIdOrderByCreatedAtDesc(
         brandId: Long,
-        positionId: Long
+        positionId: Long,
     ): JobSnapshot?
 
     /**
@@ -43,7 +42,7 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findAllByBrandIdAndPositionIdOrderByCreatedAtDesc(
         brandId: Long,
-        positionId: Long
+        positionId: Long,
     ): List<JobSnapshot>
 
     /**
@@ -53,5 +52,8 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findAllBySourceUrl(url: String): List<JobSnapshot>
 
-    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
+    fun existsByPlatformAndExternalId(
+        platform: String,
+        externalId: String,
+    ): Boolean
 }

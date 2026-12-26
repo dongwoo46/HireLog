@@ -27,7 +27,6 @@ def _env(**overrides):
 
 
 class MainExitCodeTest(unittest.TestCase):
-
     def setUp(self):
         self.fetch_known = self._patch("fetch_known_urls", return_value=set())
         self.initialized = self._patch(
@@ -47,9 +46,11 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_DB를_못_읽으면_원티드를_열지_않고_1로_끝난다(self):
         self.fetch_known.side_effect = RuntimeError("db down")
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html"
-        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html") as collect,
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
             collect.assert_not_called()
             insert.assert_not_called()
@@ -70,13 +71,16 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_저장_오류가_나도_비밀번호를_로그에_남기지_않는다(self):
         secret = "s3cr%zzet"
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(
-            main,
-            "insert_candidates",
-            side_effect=ValueError(f"bad dsn {secret}"),
-        ), self.assertLogs("crawl.main", level="ERROR") as logs:
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(
+                main,
+                "insert_candidates",
+                side_effect=ValueError(f"bad dsn {secret}"),
+            ),
+            self.assertLogs("crawl.main", level="ERROR") as logs,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
 
         output = "\n".join(logs.output) + "".join(
@@ -85,9 +89,11 @@ class MainExitCodeTest(unittest.TestCase):
         self.assertNotIn(secret, output)
 
     def test_목록과_목록_사이에_쉰다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
             main.run()
 
         self.assertEqual(
@@ -96,9 +102,11 @@ class MainExitCodeTest(unittest.TestCase):
         )
 
     def test_이미_본_URL은_원티드_후보만_조회한다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
             main.run()
 
         self.fetch_known.assert_called_once_with(
@@ -107,9 +115,13 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_이미_본_URL을_수집기에_넘긴다(self):
         self.fetch_known.return_value = {"https://www.wanted.co.kr/wd/9"}
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ) as collect, mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(
+                main, "collect_wanted_list_html", return_value=_PAGE
+            ) as collect,
+            mock.patch.object(main, "insert_candidates"),
+        ):
             main.run()
             self.assertEqual(
                 collect.call_args.kwargs["known_urls"],
@@ -117,45 +129,68 @@ class MainExitCodeTest(unittest.TestCase):
             )
 
     def test_DSN이_없으면_수집하지_않고_2로_끝난다(self):
-        with _env(CRAWL_DB_DSN=""), mock.patch.object(
-            main, "collect_wanted_list_html"
-        ) as collect:
+        with (
+            _env(CRAWL_DB_DSN=""),
+            mock.patch.object(main, "collect_wanted_list_html") as collect,
+        ):
             self.assertEqual(main.run(), main.EXIT_CONFIG)
             collect.assert_not_called()
 
     def test_스크롤_횟수가_범위를_벗어나면_2로_끝난다(self):
         for bad in ("abc", "0", "21", "-1", ""):
-            with self.subTest(value=bad), _env(CRAWL_MAX_SCROLLS=bad), mock.patch.object(
-                main, "collect_wanted_list_html"
-            ) as collect:
+            with (
+                self.subTest(value=bad),
+                _env(CRAWL_MAX_SCROLLS=bad),
+                mock.patch.object(main, "collect_wanted_list_html") as collect,
+            ):
                 self.assertEqual(main.run(), main.EXIT_CONFIG)
                 collect.assert_not_called()
 
     def test_차단되면_저장하지_않고_3으로_끝난다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", side_effect=CollectBlockedError("403")
-        ), mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main, "collect_wanted_list_html", side_effect=CollectBlockedError("403")
+            ),
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_BLOCKED)
             insert.assert_not_called()
 
     def test_카드가_안_뜨면_저장하지_않고_1로_끝난다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", side_effect=CollectNoCardsError("none")
-        ), mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main,
+                "collect_wanted_list_html",
+                side_effect=CollectNoCardsError("none"),
+            ),
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
             insert.assert_not_called()
 
     def test_파싱된_후보가_0건이면_저장하지_않고_1로_끝난다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=ListPage("<html></html>", ListEnd.LAST_PAGE)
-        ), mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main,
+                "collect_wanted_list_html",
+                return_value=ListPage("<html></html>", ListEnd.LAST_PAGE),
+            ),
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
             insert.assert_not_called()
 
     def test_성공하면_후보를_저장하고_0으로_끝난다(self):
-        with _env(CRAWL_MAX_SCROLLS="3"), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(CRAWL_MAX_SCROLLS="3"),
+            mock.patch.object(
+                main, "collect_wanted_list_html", return_value=_PAGE
+            ) as collect,
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_OK)
             self.assertEqual(
                 [call.kwargs for call in collect.call_args_list],
@@ -179,9 +214,11 @@ class MainExitCodeTest(unittest.TestCase):
             )
 
     def test_본문만_읽는_회차는_목록을_열지_않는다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html"
-        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html") as collect,
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
 
         collect.assert_not_called()
@@ -193,9 +230,13 @@ class MainExitCodeTest(unittest.TestCase):
     def test_처음_보는_목록은_기준선으로_저장하고_아는_공고에서_멈추지_않는다(self):
         self.fetch_known.return_value = {"https://www.wanted.co.kr/wd/9"}
         self.initialized.return_value = {"development:0-5"}
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main, "collect_wanted_list_html", return_value=_PAGE
+            ) as collect,
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             main.run()
 
         self.assertEqual(
@@ -209,11 +250,15 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_한_목록이_비어도_나머지와_상세는_수집하고_1로_끝난다(self):
         rest = [_PAGE] * (len(main.LIST_URLS) - 1)
-        with _env(), mock.patch.object(
-            main,
-            "collect_wanted_list_html",
-            side_effect=[CollectNoCardsError("none"), *rest],
-        ), mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main,
+                "collect_wanted_list_html",
+                side_effect=[CollectNoCardsError("none"), *rest],
+            ),
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
 
         self.assertEqual(insert.call_count, len(rest))
@@ -221,11 +266,15 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_한_목록을_못_열어도_나머지와_상세는_수집하고_빈_구간을_남긴다(self):
         rest = [_PAGE] * (len(main.LIST_URLS) - 1)
-        with _env(), mock.patch.object(
-            main,
-            "collect_wanted_list_html",
-            side_effect=[PlaywrightError("net::ERR_ABORTED"), *rest],
-        ), mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main,
+                "collect_wanted_list_html",
+                side_effect=[PlaywrightError("net::ERR_ABORTED"), *rest],
+            ),
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
 
         self.assertEqual(insert.call_count, len(rest))
@@ -238,9 +287,11 @@ class MainExitCodeTest(unittest.TestCase):
         self.assertNotIn("CARD_UNREADABLE", healthy)
 
     def test_상세가_모두_실패하면_1로_차단되면_3으로_끝난다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
             self.details.side_effect = lambda _dsn, _limit, _listed, result: setattr(
                 result, "failed", 2
             )
@@ -255,7 +306,9 @@ class MainExitCodeTest(unittest.TestCase):
         with _env():
             self.assertEqual(main.run(read_lists=False), main.EXIT_OK)
 
-        self.assertEqual([call[0] for call in order.mock_calls], ["details", "companies"])
+        self.assertEqual(
+            [call[0] for call in order.mock_calls], ["details", "companies"]
+        )
         self.assertEqual(self.companies.call_args.args[1], 10)
 
     def test_회사를_읽다_차단되면_3으로_끝난다(self):
@@ -278,9 +331,13 @@ class MainExitCodeTest(unittest.TestCase):
         return status, [incident.type for incident in judgement.found]
 
     def collect(self, end):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=ListPage(_CARD, end)
-        ) as collect, mock.patch.object(main, "insert_candidates") as insert:
+        with (
+            _env(),
+            mock.patch.object(
+                main, "collect_wanted_list_html", return_value=ListPage(_CARD, end)
+            ) as collect,
+            mock.patch.object(main, "insert_candidates") as insert,
+        ):
             exit_code = main.run()
         return exit_code, collect, insert
 
@@ -295,11 +352,17 @@ class MainExitCodeTest(unittest.TestCase):
 
                 self.assertEqual(exit_code, main.EXIT_FAILED)
                 self.assertEqual(insert.call_count, len(main.LIST_URLS))
-                self.assertEqual(self._recorded(), (RunStatus.FAILED, ["LIST_INCOMPLETE"]))
-                self.assertEqual(self.recorded_lists()["development:0-5"]["unread_after"], 50)
+                self.assertEqual(
+                    self._recorded(), (RunStatus.FAILED, ["LIST_INCOMPLETE"])
+                )
+                self.assertEqual(
+                    self.recorded_lists()["development:0-5"]["unread_after"], 50
+                )
 
     def test_덜_읽은_목록만_그_전_공고까지_깊이_읽는다(self):
-        self.history.return_value = [{"lists": {"development:0-5": {"unread_after": 9}}}]
+        self.history.return_value = [
+            {"lists": {"development:0-5": {"unread_after": 9}}}
+        ]
         until = self._patch("fetch_known_urls_until", return_value={"old"})
 
         _, collect, _ = self.collect(ListEnd.CAUGHT_UP)
@@ -307,7 +370,8 @@ class MainExitCodeTest(unittest.TestCase):
         until.assert_called_once_with(mock.ANY, "WANTED", 9)
         first, second = [call.kwargs for call in collect.call_args_list[:2]]
         self.assertEqual(
-            (first["known_urls"], first["max_scrolls"]), ({"old"}, main.RECOVERY_MAX_SCROLLS)
+            (first["known_urls"], first["max_scrolls"]),
+            ({"old"}, main.RECOVERY_MAX_SCROLLS),
         )
         self.assertEqual(second["max_scrolls"], main.DEFAULT_MAX_SCROLLS)
         self.assertNotIn("unread_after", self.recorded_lists()["development:0-5"])
@@ -317,17 +381,24 @@ class MainExitCodeTest(unittest.TestCase):
             {"lists": {name: {"unread_after": 9} for name in main.LIST_URLS}}
         ]
         self._patch("fetch_known_urls_until", return_value=set())
-        with _env(), mock.patch.object(
-            main,
-            "collect_wanted_list_html",
-            return_value=ListPage("<html></html>", ListEnd.LAST_PAGE),
+        with (
+            _env(),
+            mock.patch.object(
+                main,
+                "collect_wanted_list_html",
+                return_value=ListPage("<html></html>", ListEnd.LAST_PAGE),
+            ),
         ):
             main.run()
         self.assertEqual(self.recorded_lists()["development:0-5"]["unread_after"], 9)
 
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates", side_effect=RuntimeError("db down")):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(
+                main, "insert_candidates", side_effect=RuntimeError("db down")
+            ),
+        ):
             main.run()
         self.assertEqual(self.recorded_lists(), {})
 
@@ -335,15 +406,19 @@ class MainExitCodeTest(unittest.TestCase):
         self.initialized.return_value = set()
 
         exit_code, _, insert = self.collect(ListEnd.SCROLL_CAP)
-        self.assertEqual((exit_code, insert.call_count), (main.EXIT_OK, len(main.LIST_URLS)))
+        self.assertEqual(
+            (exit_code, insert.call_count), (main.EXIT_OK, len(main.LIST_URLS))
+        )
 
         exit_code, _, insert = self.collect(ListEnd.STALLED)
         self.assertEqual((exit_code, insert.call_count), (main.EXIT_FAILED, 0))
 
     def test_정상_수집을_기록한다(self):
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
             main.run()
 
         self.assertEqual(self._recorded(), (RunStatus.SUCCEEDED, []))
@@ -355,8 +430,10 @@ class MainExitCodeTest(unittest.TestCase):
             (RuntimeError("secret"), RunStatus.FAILED, "RUN_ERROR"),
         )
         for error, status, incident in cases:
-            with self.subTest(incident=incident), _env(), mock.patch.object(
-                main, "collect_wanted_list_html", side_effect=error
+            with (
+                self.subTest(incident=incident),
+                _env(),
+                mock.patch.object(main, "collect_wanted_list_html", side_effect=error),
             ):
                 self.finish.reset_mock()
                 main.run()
@@ -371,9 +448,11 @@ class MainExitCodeTest(unittest.TestCase):
 
     def test_결과를_기록하지_못하면_1로_끝난다(self):
         self.finish.side_effect = RuntimeError("db down")
-        with _env(), mock.patch.object(
-            main, "collect_wanted_list_html", return_value=_PAGE
-        ), mock.patch.object(main, "insert_candidates"):
+        with (
+            _env(),
+            mock.patch.object(main, "collect_wanted_list_html", return_value=_PAGE),
+            mock.patch.object(main, "insert_candidates"),
+        ):
             self.assertEqual(main.run(), main.EXIT_FAILED)
 
     def test_상세_건수가_범위를_벗어나면_2로_끝난다(self):

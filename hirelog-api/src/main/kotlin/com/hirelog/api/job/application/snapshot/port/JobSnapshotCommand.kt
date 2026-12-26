@@ -15,16 +15,13 @@ import java.time.LocalDate
  * - Query Port는 View(Read Model)만 반환
  */
 interface JobSnapshotCommand {
-
     /**
      * Snapshot 최초 기록
      *
      * 사용 시점:
      * - JD 수집 직후
      */
-    fun record(
-        snapshot: JobSnapshot
-    ): Long
+    fun record(snapshot: JobSnapshot): Long
 
     /**
      * 분석 결과 반영
@@ -32,9 +29,7 @@ interface JobSnapshotCommand {
      * 규칙:
      * - brandId / positionId는 단 한 번만 설정됨
      */
-    fun update(
-        snapshot: JobSnapshot
-    )
+    fun update(snapshot: JobSnapshot)
 
     /**
      * Entity 단건 로딩
@@ -44,7 +39,10 @@ interface JobSnapshotCommand {
     /**
      * 같은 채용 사이트의 같은 공고가 이미 있는지 확인
      */
-    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
+    fun existsByPlatformAndExternalId(
+        platform: String,
+        externalId: String,
+    ): Boolean
 
     /**
      * URL 기준 Snapshot Entity 목록 로딩
@@ -62,7 +60,7 @@ interface JobSnapshotCommand {
      */
     fun findAllByDateRange(
         openedDate: LocalDate?,
-        closedDate: LocalDate?
+        closedDate: LocalDate?,
     ): List<JobSnapshot>
 
     /**
@@ -73,6 +71,6 @@ interface JobSnapshotCommand {
      */
     fun findSimilarByCoreText(
         coreText: String,
-        threshold: Double
+        threshold: Double,
     ): List<JobSnapshot>
 }

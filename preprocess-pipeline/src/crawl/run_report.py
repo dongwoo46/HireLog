@@ -99,9 +99,7 @@ def judge(report: RunReport) -> Judgement:
     return Judgement(
         found=[check.incident for check in checks if check.broken],
         healthy=[
-            check.incident.type
-            for check in checks
-            if check.judged and not check.broken
+            check.incident.type for check in checks if check.judged and not check.broken
         ],
     )
 
@@ -149,7 +147,9 @@ def _list_checks(report: RunReport) -> List[_Check]:
         if counts["skipped"]
     }
     # 못 연 목록이 있으면 «빈 목록·못 읽은 카드 없음» 을 말할 수 없음
-    all_loaded = report.lists_done and LOAD_FAILED not in report.incomplete_lists.values()
+    all_loaded = (
+        report.lists_done and LOAD_FAILED not in report.incomplete_lists.values()
+    )
     return [
         _Check(
             judged=all_loaded,
@@ -211,7 +211,11 @@ def _detail_checks(report: RunReport) -> List[_Check]:
                 "DETAIL_GONE",
                 f"방금 목록에 있던 공고 {details.gone_listed}건의 상세 페이지가 없다고 나와요."
                 " 원티드 주소가 바뀌었을 수 있어요.",
-                {"gone": details.gone, "gone_listed": details.gone_listed, "parsed": parsed},
+                {
+                    "gone": details.gone,
+                    "gone_listed": details.gone_listed,
+                    "parsed": parsed,
+                },
             ),
         ),
         _Check(
