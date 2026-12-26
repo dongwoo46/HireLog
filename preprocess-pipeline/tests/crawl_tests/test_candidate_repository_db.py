@@ -46,12 +46,35 @@ class CandidateRepositoryDbTest(unittest.TestCase):
                 (_candidate(job_id).url,),
             ).fetchone()
 
-    def test_기준선은_상세_대상에서_빠지고_새_공고만_대상이_된다(self):
+    def test_새_공고를_먼저_읽고_남는_자리로_기존_공고를_읽는다(self):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", True)
         repo.insert_candidates(DSN, [_candidate(1), _candidate(2)], "dev", False)
 
         self.assertEqual(self.row(1)[0], "BASELINE")
-        self.assertEqual(repo.fetch_detail_targets(DSN, 10), [_candidate(2).url])
+        repo.record_detail_failure(DSN, _candidate(2).url, "timeout")
+        self.assertEqual(repo.fetch_detail_targets(DSN, 1), [_candidate(2).url])
+        self.assertEqual(
+            repo.fetch_detail_targets(DSN, 10), [_candidate(2).url, _candidate(1).url]
+        )
+
+    def test_기존_공고도_상세를_저장하면_저장_대기가_되고_다시_읽지_않는다(self):
+        repo.insert_candidates(DSN, [_candidate(1)], "dev", True)
+        repo.save_detail(DSN, _candidate(1).url, {"payload": {"id": 1}})
+        repo.insert_candidates(DSN, [_candidate(1)], "ax", True)
+
+        self.assertEqual(self.row(1)[0], "PENDING")
+        self.assertEqual(self.row(1)[2], {"payload": {"id": 1}})
+        self.assertEqual(repo.fetch_detail_targets(DSN, 10), [])
+
+    def test_기존_공고도_제외하거나_내려가면_대상에서_빠진다(self):
+        repo.insert_candidates(DSN, [_candidate(1), _candidate(2)], "dev", True)
+        repo.exclude_candidate(DSN, _candidate(1).url, "LOCATION")
+        for _ in range(repo.MAX_GONE_ATTEMPTS):
+            repo.record_detail_failure(DSN, _candidate(2).url, "404", gone=True)
+        repo.give_up_gone(DSN, [_candidate(2).url])
+
+        self.assertEqual((self.row(1)[0], self.row(2)[0]), ("EXCLUDED", "FAILED"))
+        self.assertEqual(repo.fetch_detail_targets(DSN, 10), [])
 
     def test_공고가_모두_다른_목록과_겹쳐도_기준선_기록이_남는다(self):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", True)

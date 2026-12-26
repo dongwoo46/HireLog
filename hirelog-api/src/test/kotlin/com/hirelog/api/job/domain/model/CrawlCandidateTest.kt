@@ -47,16 +47,16 @@ class CrawlCandidateTest {
     }
 
     @Test
-    @DisplayName("실패는 상한 전까지 PENDING 유지, 상한 도달 시 FAILED")
+    @DisplayName("계속 실패해도 PENDING 을 유지하고 세 번째부터 알림 대상이 된다")
     fun failureReachesLimit() {
         val c = candidate()
 
-        repeat(CrawlCandidate.MAX_ATTEMPTS - 1) { c.recordFailure("err") }
-        assertThat(c.status).isEqualTo(CrawlCandidateStatus.PENDING)
+        repeat(CrawlCandidate.ALERT_ATTEMPTS - 1) { c.recordFailure("err") }
+        assertThat(c.needsAlert()).isFalse()
 
         c.recordFailure("err")
-        assertThat(c.status).isEqualTo(CrawlCandidateStatus.FAILED)
-        assertThat(c.attemptCount).isEqualTo(CrawlCandidate.MAX_ATTEMPTS)
+        assertThat(c.needsAlert()).isTrue()
+        assertThat(c.status).isEqualTo(CrawlCandidateStatus.PENDING)
     }
 
     @Test

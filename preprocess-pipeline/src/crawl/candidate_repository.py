@@ -39,35 +39,35 @@ _SELECT_LISTS_SQL = (
     "SELECT DISTINCT unnest(source_lists) FROM crawl_candidate"
     " WHERE source_lists IS NOT NULL"
 )
-# 계속 실패하는 공고가 새 공고의 자리를 차지하지 않게 실패가 적은 순
+# 새 공고가 먼저, 남는 자리로 기준선(기존 공고)을 채움. 그 안에서는 실패가 적은 순
 _SELECT_DETAIL_TARGETS_SQL = """
 SELECT url FROM crawl_candidate
- WHERE status = 'PENDING' AND source_lists IS NOT NULL AND detail IS NULL
- ORDER BY attempt_count, id LIMIT %s
+ WHERE status IN ('PENDING', 'BASELINE') AND source_lists IS NOT NULL AND detail IS NULL
+ ORDER BY status = 'BASELINE', attempt_count, id LIMIT %s
 """
 # attempt_count 는 Spring 저장 단계와 함께 쓰므로 상세 저장에 성공하면 0 으로 초기화
 _SAVE_DETAIL_SQL = """
 UPDATE crawl_candidate
-   SET detail = %s, detail_fetched_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,
+   SET status = 'PENDING', detail = %s, detail_fetched_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,
        attempt_count = 0, last_error = NULL
- WHERE url = %s AND status = 'PENDING' AND detail IS NULL
+ WHERE url = %s AND status IN ('PENDING', 'BASELINE') AND detail IS NULL
 """
 _EXCLUDE_SQL = """
 UPDATE crawl_candidate
    SET status = 'EXCLUDED', filter_reason = %s,
        detail_fetched_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
- WHERE url = %s AND status = 'PENDING' AND detail IS NULL
+ WHERE url = %s AND status IN ('PENDING', 'BASELINE') AND detail IS NULL
 """
 _DETAIL_FAILURE_SQL = """
 UPDATE crawl_candidate
    SET attempt_count = attempt_count + 1, gone_count = gone_count + %s,
        last_error = %s, updated_at = CURRENT_TIMESTAMP
- WHERE url = %s AND status = 'PENDING' AND detail IS NULL
+ WHERE url = %s AND status IN ('PENDING', 'BASELINE') AND detail IS NULL
 """
 _GIVE_UP_GONE_SQL = """
 UPDATE crawl_candidate
    SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
- WHERE url = ANY(%s) AND status = 'PENDING' AND detail IS NULL AND gone_count >= %s
+ WHERE url = ANY(%s) AND status IN ('PENDING', 'BASELINE') AND detail IS NULL AND gone_count >= %s
 """
 _MAX_ERROR_LENGTH = 500
 
