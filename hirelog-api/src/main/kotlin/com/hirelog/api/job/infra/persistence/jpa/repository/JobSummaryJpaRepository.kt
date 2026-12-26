@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.JpaRepository
  * - JobSummary Entity CRUD
  */
 interface JobSummaryJpaRepository : JpaRepository<JobSummary, Long> {
-
     /**
      * sourceUrl 중복 체크 (활성화된 것만)
      */
@@ -36,5 +35,8 @@ interface JobSummaryJpaRepository : JpaRepository<JobSummary, Long> {
 
     fun findBySourceUrl(sourceUrl: String): JobSummary?
 
-    fun findByIdGreaterThanOrderByIdAsc(lastId: Long, pageable: org.springframework.data.domain.Pageable): List<JobSummary>
+    fun findByIdGreaterThanOrderByIdAsc(
+        lastId: Long,
+        pageable: org.springframework.data.domain.Pageable,
+    ): List<JobSummary>
 }

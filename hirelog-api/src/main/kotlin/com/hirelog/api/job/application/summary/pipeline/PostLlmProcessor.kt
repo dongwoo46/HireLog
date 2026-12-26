@@ -8,6 +8,7 @@ import com.hirelog.api.common.logging.log
 import com.hirelog.api.common.utils.Normalizer
 import com.hirelog.api.company.application.CompanyCandidateWriteService
 import com.hirelog.api.company.domain.CompanyCandidateSource
+import com.hirelog.api.job.application.summary.JobSummaryTarget
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.command.JobSummaryGenerateCommand
 import com.hirelog.api.job.application.summary.view.JobSummaryLlmResult
@@ -18,7 +19,7 @@ import com.hirelog.api.relation.application.brandposition.BrandPositionWriteServ
 import com.hirelog.api.relation.domain.model.BrandPosition
 import com.hirelog.api.relation.domain.type.BrandPositionSource
 import org.springframework.stereotype.Service
-import java.util.*
+import java.util.UUID
 
 @Service
 class PostLlmProcessor(
@@ -26,12 +27,12 @@ class PostLlmProcessor(
     private val brandPositionWriteService: BrandPositionWriteService,
     private val positionCommand: PositionCommand,
     private val companyCandidateWriteService: CompanyCandidateWriteService,
-    private val summaryWriteService: JobSummaryWriteService
+    private val summaryWriteService: JobSummaryWriteService,
 ) {
-
     companion object {
         private const val UNKNOWN_VALUE = "UNKNOWN"
         private const val LLM_COMPANY_CONFIDENCE_SCORE = 0.7
+
         // brand_position.display_name VARCHAR(200). 공고 제목은 255자까지 들어옴
         private const val MAX_DISPLAY_NAME_LENGTH = 200
     }
@@ -43,11 +44,13 @@ class PostLlmProcessor(
         val brand: Brand,
         val position: Position,
         val brandPosition: BrandPosition,
-    )
+    ) {
+        fun targetOf(title: String) = JobSummaryTarget(brand, position, brandPosition.id, title)
+    }
 
     fun resolve(
         llmResult: JobSummaryLlmResult,
-        brandPositionName: String
+        brandPositionName: String,
     ): ResolvedEntities {
         try {
             require(!isUnknownValue(llmResult.brandName)) {
@@ -58,11 +61,12 @@ class PostLlmProcessor(
                 "UNKNOWN positionName is not allowed"
             }
 
-            val brand = brandWriteService.getOrCreate(
-                name = llmResult.brandName,
-                companyId = null,
-                source = BrandSource.INFERRED
-            )
+            val brand =
+                brandWriteService.getOrCreate(
+                    name = llmResult.brandName,
+                    companyId = null,
+                    source = BrandSource.INFERRED,
+                )
 
             val normalizedPositionName =
                 Normalizer.normalizePosition(llmResult.positionName)
@@ -71,30 +75,33 @@ class PostLlmProcessor(
                 positionCommand.findByNormalizedName(normalizedPositionName)
                     ?: throw IllegalStateException("UNKNOWN position not found")
 
-
-            val brandPosition = brandPositionWriteService.getOrCreate(
-                brandId = brand.id,
-                positionId = position.id,
-                displayName = brandPositionName.take(MAX_DISPLAY_NAME_LENGTH),
-                source = BrandPositionSource.LLM
-            )
+            val brandPosition =
+                brandPositionWriteService.getOrCreate(
+                    brandId = brand.id,
+                    positionId = position.id,
+                    displayName = brandPositionName.take(MAX_DISPLAY_NAME_LENGTH),
+                    source = BrandPositionSource.LLM,
+                )
 
             return ResolvedEntities(
                 brand = brand,
                 position = position,
-                brandPosition = brandPosition
+                brandPosition = brandPosition,
             )
         } catch (e: Exception) {
             log.error(
                 "[RESOLVE_ENTITIES_FAILED] brandName='{}', positionName='{}', fallback='{}', error={}",
-                llmResult.brandName, llmResult.positionName, brandPositionName, e.message, e
+                llmResult.brandName,
+                llmResult.positionName,
+                brandPositionName,
+                e.message,
+                e,
             )
             throw e
         }
     }
 
-    private fun isUnknownValue(value: String): Boolean =
-        value.trim().equals(UNKNOWN_VALUE, ignoreCase = true)
+    private fun isUnknownValue(value: String): Boolean = value.trim().equals(UNKNOWN_VALUE, ignoreCase = true)
 
     /**
      * 파이프라인용: createWithOutbox + CompanyCandidate
@@ -103,31 +110,29 @@ class PostLlmProcessor(
         snapshotId: Long,
         llmResult: JobSummaryLlmResult,
         processingId: UUID,
-        command: JobSummaryGenerateCommand
+        command: JobSummaryGenerateCommand,
     ) {
         try {
             val resolved = resolve(llmResult, command.positionName)
 
-            val summary = summaryWriteService.createWithOutbox(
-                processingId = processingId,
-                snapshotId = snapshotId,
-                brand = resolved.brand,
-                positionId = resolved.position.id,
-                positionName = resolved.position.name,
-                brandPositionId = resolved.brandPosition.id,
-                positionCategoryId = resolved.position.category.id,
-                positionCategoryName = resolved.position.category.name,
-                llmResult = llmResult,
-                // displayName 은 (회사, 직무) 첫 공고의 제목. 같은 직무의 다른 공고에 쓰면 제목이 뒤바뀜
-                brandPositionName = command.positionName,
-                sourceUrl = command.sourceUrl
-            )
+            val summary =
+                summaryWriteService.createWithOutbox(
+                    processingId = processingId,
+                    snapshotId = snapshotId,
+                    target = resolved.targetOf(command.positionName),
+                    llmResult = llmResult,
+                    sourceUrl = command.sourceUrl,
+                )
 
             tryCreateCompanyCandidate(summary.id, resolved.brand.id, llmResult.companyCandidate)
         } catch (e: Exception) {
             log.error(
                 "[EXECUTE_FAILED] snapshotId={}, processingId={}, brandName='{}', error={}",
-                snapshotId, processingId, llmResult.brandName, e.message, e
+                snapshotId,
+                processingId,
+                llmResult.brandName,
+                e.message,
+                e,
             )
             throw e
         }
@@ -140,23 +145,18 @@ class PostLlmProcessor(
         snapshotCommand: JobSummaryWriteService.JobSnapshotCommand,
         llmResult: JobSummaryLlmResult,
         brandPositionName: String,
-        sourceUrl: String?
+        sourceUrl: String?,
     ): JobSummary {
         try {
             val resolved = resolve(llmResult, brandPositionName)
 
-            val summary = summaryWriteService.createAllForAdmin(
-                snapshotCommand = snapshotCommand,
-                llmResult = llmResult,
-                brand = resolved.brand,
-                positionId = resolved.position.id,
-                positionName = resolved.position.name,
-                brandPositionId = resolved.brandPosition.id,
-                brandPositionName = brandPositionName,
-                positionCategoryId = resolved.position.category.id,
-                positionCategoryName = resolved.position.category.name,
-                sourceUrl = sourceUrl
-            )
+            val summary =
+                summaryWriteService.createAllForAdmin(
+                    snapshotCommand = snapshotCommand,
+                    target = resolved.targetOf(brandPositionName),
+                    llmResult = llmResult,
+                    sourceUrl = sourceUrl,
+                )
 
             tryCreateCompanyCandidate(summary.id, resolved.brand.id, llmResult.companyCandidate)
 
@@ -164,7 +164,10 @@ class PostLlmProcessor(
         } catch (e: Exception) {
             log.error(
                 "[EXECUTE_FOR_ADMIN_FAILED] brandName='{}', brandPositionName='{}', error={}",
-                llmResult.brandName, brandPositionName, e.message, e
+                llmResult.brandName,
+                brandPositionName,
+                e.message,
+                e,
             )
             throw e
         }
@@ -173,7 +176,7 @@ class PostLlmProcessor(
     private fun tryCreateCompanyCandidate(
         jdSummaryId: Long,
         brandId: Long,
-        companyCandidate: String?
+        companyCandidate: String?,
     ) {
         if (companyCandidate.isNullOrBlank()) return
 
@@ -183,16 +186,22 @@ class PostLlmProcessor(
                 brandId = brandId,
                 candidateName = companyCandidate,
                 source = CompanyCandidateSource.LLM,
-                confidenceScore = LLM_COMPANY_CONFIDENCE_SCORE
+                confidenceScore = LLM_COMPANY_CONFIDENCE_SCORE,
             )
             log.info(
                 "[COMPANY_CANDIDATE_CREATED] jdSummaryId={}, brandId={}, companyCandidate={}",
-                jdSummaryId, brandId, companyCandidate
+                jdSummaryId,
+                brandId,
+                companyCandidate,
             )
         } catch (e: Exception) {
             log.error(
                 "[COMPANY_CANDIDATE_FAILED] jdSummaryId={}, brandId={}, companyCandidate={}, error={}",
-                jdSummaryId, brandId, companyCandidate, e.message, e
+                jdSummaryId,
+                brandId,
+                companyCandidate,
+                e.message,
+                e,
             )
         }
     }

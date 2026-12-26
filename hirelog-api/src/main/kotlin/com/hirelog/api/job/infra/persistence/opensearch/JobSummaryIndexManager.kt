@@ -34,17 +34,16 @@ import org.springframework.stereotype.Component
  */
 @Component
 class JobSummaryIndexManager(
-    private val openSearchClient: OpenSearchClient
+    private val openSearchClient: OpenSearchClient,
 ) {
-
     /**
      * 인덱스 존재 여부 확인
      */
-    fun existsIndex(): Boolean {
-        return openSearchClient.indices()
+    fun existsIndex(): Boolean =
+        openSearchClient
+            .indices()
             .exists { it.index(INDEX_NAME) }
             .value()
-    }
 
     /**
      * 인덱스 생성
@@ -58,15 +57,25 @@ class JobSummaryIndexManager(
             return
         }
 
-        val request = CreateIndexRequest.Builder()
-            .index(INDEX_NAME)
-            .settings(buildSettings())
-            .mappings(buildMappings())
-            .build()
+        val request =
+            CreateIndexRequest
+                .Builder()
+                .index(INDEX_NAME)
+                .settings(buildSettings())
+                .mappings(buildMappings())
+                .build()
 
         openSearchClient.indices().create(request)
         log.info("Index created: {}", INDEX_NAME)
     }
+
+    /** 이미 있는 인덱스에 마감 여부 필드를 더함. 같은 매핑이면 바뀌는 것 없음 */
+    fun addPostingFields() {
+        openSearchClient.indices().putMapping { it.index(INDEX_NAME).properties(postingFields()) }
+    }
+
+    private fun postingFields(): Map<String, Property> =
+        mapOf(Fields.POSTING_STATUS to keywordProperty(), Fields.CLOSED_DATE to dateProperty())
 
     /**
      * 인덱스 삭제 (테스트/재생성용)
@@ -84,40 +93,51 @@ class JobSummaryIndexManager(
     /**
      * 인덱스 설정 빌드
      */
-    private fun buildSettings(): IndexSettings {
-        return IndexSettings.Builder()
+    private fun buildSettings(): IndexSettings =
+        IndexSettings
+            .Builder()
             .numberOfShards("1")
             .numberOfReplicas("0")
             .knn(true)
             .analysis(buildAnalysis())
             .build()
-    }
 
     /**
      * 분석기 설정
      */
-    private fun buildAnalysis(): IndexSettingsAnalysis {
-        return IndexSettingsAnalysis.Builder()
-            .analyzer(Analyzers.NORI, Analyzer.Builder()
-                .custom(CustomAnalyzer.Builder()
-                    .tokenizer("nori_tokenizer")
-                    .filter("lowercase", "nori_readingform")
-                    .build())
-                .build())
-            .analyzer(Analyzers.ENGLISH, Analyzer.Builder()
-                .custom(CustomAnalyzer.Builder()
-                    .tokenizer("standard")
-                    .filter("lowercase", "porter_stem")
-                    .build())
-                .build())
-            .build()
-    }
+    private fun buildAnalysis(): IndexSettingsAnalysis =
+        IndexSettingsAnalysis
+            .Builder()
+            .analyzer(
+                Analyzers.NORI,
+                Analyzer
+                    .Builder()
+                    .custom(
+                        CustomAnalyzer
+                            .Builder()
+                            .tokenizer("nori_tokenizer")
+                            .filter("lowercase", "nori_readingform")
+                            .build(),
+                    ).build(),
+            ).analyzer(
+                Analyzers.ENGLISH,
+                Analyzer
+                    .Builder()
+                    .custom(
+                        CustomAnalyzer
+                            .Builder()
+                            .tokenizer("standard")
+                            .filter("lowercase", "porter_stem")
+                            .build(),
+                    ).build(),
+            ).build()
 
     /**
      * 매핑 빌드
      */
-    private fun buildMappings(): TypeMapping {
-        return TypeMapping.Builder()
+    private fun buildMappings(): TypeMapping =
+        TypeMapping
+            .Builder()
             // === ID 필드 (long) ===
             .properties(Fields.ID, longProperty())
             .properties(Fields.JOB_SNAPSHOT_ID, longProperty())
@@ -126,7 +146,6 @@ class JobSummaryIndexManager(
             .properties(Fields.POSITION_ID, longProperty())
             .properties(Fields.BRAND_POSITION_ID, longProperty())
             .properties(Fields.POSITION_CATEGORY_ID, longProperty())
-
             // === 검색 대상 텍스트 필드 (한글/영어 multi-field) ===
             .properties(Fields.BRAND_NAME, searchableTextField())
             .properties(Fields.COMPANY_NAME, searchableTextField())
@@ -139,7 +158,6 @@ class JobSummaryIndexManager(
             .properties(Fields.PREFERRED_QUALIFICATIONS, searchableTextField())
             .properties(Fields.TECH_STACK, searchableTextField())
             .properties(Fields.RECRUITMENT_PROCESS, searchableTextField())
-
             // === Insight 필드 (검색 가능) ===
             .properties(Fields.IDEAL_CANDIDATE, searchableTextField())
             .properties(Fields.MUST_HAVE_SIGNALS, searchableTextField())
@@ -151,41 +169,56 @@ class JobSummaryIndexManager(
             .properties(Fields.TECHNICAL_CONTEXT, searchableTextField())
             .properties(Fields.QUESTIONS_TO_ASK, searchableTextField())
             .properties(Fields.CONSIDERATIONS, searchableTextField())
-
             // === 기술스택 파싱 배열 (keyword) ===
             .properties(Fields.TECH_STACK_PARSED, keywordProperty())
-
             // === 필터/aggregation 필드 (keyword) ===
             .properties(Fields.CAREER_TYPE, keywordProperty())
             .properties(Fields.CAREER_YEARS, keywordProperty())
             .properties(Fields.COMPANY_DOMAIN, keywordProperty())
             .properties(Fields.COMPANY_SIZE, keywordProperty())
-
             // === 날짜 필드 ===
             .properties(Fields.CREATED_AT, dateProperty())
-
+            .properties(postingFields())
             // === k-NN 벡터 필드 ===
             .properties(Fields.EMBEDDING_VECTOR, knnVectorProperty())
-
             .build()
-    }
 
-    private fun longProperty(): Property {
-        return Property.of { p -> p.long_(LongNumberProperty.Builder().build()) }
-    }
+    private fun longProperty(): Property = Property.of { p -> p.long_(LongNumberProperty.Builder().build()) }
 
-    private fun keywordProperty(): Property {
-        return Property.of { p -> p.keyword(KeywordProperty.Builder().build()) }
-    }
+    private fun keywordProperty(): Property = Property.of { p -> p.keyword(KeywordProperty.Builder().build()) }
 
-    private fun dateProperty(): Property {
-        return Property.of { p ->
-            p.date(DateProperty.Builder()
-                .format("strict_date_optional_time||epoch_millis")
-                .build())
+    private fun dateProperty(): Property =
+        Property.of { p ->
+            p.date(
+                DateProperty
+                    .Builder()
+                    .format("strict_date_optional_time||epoch_millis")
+                    .build(),
+            )
         }
-    }
 
+    /**
+     * k-NN 벡터 필드
+     *
+     * 모델: jhgan/ko-sroberta-multitask (768차원)
+     * spaceType: cosinesimil (normalize_embeddings=True 사용)
+     */
+    private fun knnVectorProperty(): Property =
+        Property.of { p ->
+            p.knnVector(
+                KnnVectorProperty
+                    .Builder()
+                    .dimension(768)
+                    .method(
+                        KnnVectorMethod
+                            .Builder()
+                            .name("hnsw")
+                            .spaceType("cosinesimil")
+                            .engine("nmslib")
+                            .build(),
+                    ).build(),
+            )
+        }
 
     /**
      * 검색 가능한 텍스트 필드 빌드
@@ -195,44 +228,33 @@ class JobSummaryIndexManager(
      * - .english: english_analyzer (영어)
      * - .keyword: keyword (정확한 매칭/집계)
      */
-    /**
-     * k-NN 벡터 필드
-     *
-     * 모델: jhgan/ko-sroberta-multitask (768차원)
-     * spaceType: cosinesimil (normalize_embeddings=True 사용)
-     */
-    private fun knnVectorProperty(): Property {
-        return Property.of { p ->
-            p.knnVector(
-                KnnVectorProperty.Builder()
-                    .dimension(768)
-                    .method(
-                        KnnVectorMethod.Builder()
-                            .name("hnsw")
-                            .spaceType("cosinesimil")
-                            .engine("nmslib")
-                            .build()
-                    )
-                    .build()
+    private fun searchableTextField(): Property =
+        Property.of { p ->
+            p.text(
+                TextProperty
+                    .Builder()
+                    .analyzer(Analyzers.NORI)
+                    .fields(
+                        Fields.ENGLISH_SUFFIX,
+                        Property.of { sub ->
+                            sub.text(
+                                TextProperty
+                                    .Builder()
+                                    .analyzer(Analyzers.ENGLISH)
+                                    .build(),
+                            )
+                        },
+                    ).fields(
+                        Fields.KEYWORD_SUFFIX,
+                        Property.of { sub ->
+                            sub.keyword(
+                                KeywordProperty
+                                    .Builder()
+                                    .ignoreAbove(256)
+                                    .build(),
+                            )
+                        },
+                    ).build(),
             )
         }
-    }
-
-    private fun searchableTextField(): Property {
-        return Property.of { p ->
-            p.text(TextProperty.Builder()
-                .analyzer(Analyzers.NORI)
-                .fields(Fields.ENGLISH_SUFFIX, Property.of { sub ->
-                    sub.text(TextProperty.Builder()
-                        .analyzer(Analyzers.ENGLISH)
-                        .build())
-                })
-                .fields(Fields.KEYWORD_SUFFIX, Property.of { sub ->
-                    sub.keyword(KeywordProperty.Builder()
-                        .ignoreAbove(256)
-                        .build())
-                })
-                .build())
-        }
-    }
 }

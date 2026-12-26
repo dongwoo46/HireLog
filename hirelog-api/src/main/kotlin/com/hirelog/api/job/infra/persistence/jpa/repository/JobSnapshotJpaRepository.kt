@@ -1,7 +1,10 @@
 package com.hirelog.api.job.infra.persistence.jpa.repository
 
 import com.hirelog.api.job.domain.model.JobSnapshot
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 /**
  * JobSnapshot JPA Repository
@@ -14,7 +17,6 @@ import org.springframework.data.jpa.repository.JpaRepository
  * - 비즈니스 의미는 Adapter / Application 계층에서 정의한다
  */
 interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
-
     /**
      * canonicalHash 기준 Snapshot 조회
      *
@@ -32,7 +34,7 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findFirstByBrandIdAndPositionIdOrderByCreatedAtDesc(
         brandId: Long,
-        positionId: Long
+        positionId: Long,
     ): JobSnapshot?
 
     /**
@@ -43,7 +45,7 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findAllByBrandIdAndPositionIdOrderByCreatedAtDesc(
         brandId: Long,
-        positionId: Long
+        positionId: Long,
     ): List<JobSnapshot>
 
     /**
@@ -53,5 +55,19 @@ interface JobSnapshotJpaRepository : JpaRepository<JobSnapshot, Long> {
      */
     fun findAllBySourceUrl(url: String): List<JobSnapshot>
 
-    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
+    @Query("select s.id from JobSnapshot s where s.applyRequestedAt is not null order by s.applyRequestedAt, s.id")
+    fun findPendingApplyIds(pageable: Pageable): List<Long>
+
+    @Query(
+        value = "SELECT * FROM job_snapshot WHERE id = :id AND apply_requested_at IS NOT NULL FOR UPDATE SKIP LOCKED",
+        nativeQuery = true,
+    )
+    fun findPendingApplyForUpdate(
+        @Param("id") id: Long,
+    ): JobSnapshot?
+
+    fun existsByPlatformAndExternalId(
+        platform: String,
+        externalId: String,
+    ): Boolean
 }

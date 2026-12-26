@@ -17,9 +17,8 @@ import java.time.format.DateTimeParseException
  */
 @Component
 class WantedPostingMapper(
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
 ) {
-
     companion object {
         // 원티드가 «상한 없음» 을 나타내는 값
         private const val NO_YEAR_LIMIT = 100
@@ -30,28 +29,34 @@ class WantedPostingMapper(
         val command: JobSummaryGenerateCommand,
         val jobTags: List<String>,
         val careerType: CareerType,
-        val careerYears: String?
+        val careerYears: String?,
     )
 
-    fun map(detail: Map<String, Any?>, url: String, brandName: String, title: String): WantedPosting {
+    fun map(
+        detail: Map<String, Any?>,
+        url: String,
+        brandName: String,
+        title: String,
+    ): WantedPosting {
         val source = objectMapper.convertValue(detail, Detail::class.java)
         val payload = requireNotNull(source.payload) { "wanted payload is missing: $url" }
         val externalId = requireNotNull(payload.id) { "wanted posting id is missing: $url" }.toString()
         val closedDate = parseDate(payload.dueTime)
 
-        val command = JobSummaryGenerateCommand(
-            requestId = url,
-            brandName = brandName,
-            positionName = title,
-            source = JobSourceType.URL,
-            sourceUrl = url,
-            canonicalMap = toSections(payload),
-            recruitmentPeriodType = periodTypeOf(payload.dueTime, closedDate),
-            openedDate = parseDate(payload.confirmTime),
-            closedDate = closedDate,
-            skills = source.techStack.orEmpty().map { it.name },
-            occurredAt = System.currentTimeMillis()
-        )
+        val command =
+            JobSummaryGenerateCommand(
+                requestId = url,
+                brandName = brandName,
+                positionName = title,
+                source = JobSourceType.URL,
+                sourceUrl = url,
+                canonicalMap = toSections(payload),
+                recruitmentPeriodType = periodTypeOf(payload.dueTime, closedDate),
+                openedDate = parseDate(payload.confirmTime),
+                closedDate = closedDate,
+                skills = source.techStack.orEmpty().map { it.name },
+                occurredAt = System.currentTimeMillis(),
+            )
         val (careerType, careerYears) = readCareer(payload.career)
         return WantedPosting(externalId, command, jobTagsOf(payload), careerType, careerYears)
     }
@@ -63,41 +68,56 @@ class WantedPostingMapper(
             "requirements" to payload.requirements,
             "preferred" to payload.preferredPoints,
             "benefits" to payload.benefits,
-            "process" to payload.hireRounds
-        ).mapValues { (_, text) -> text.orEmpty().lines().map(String::trim).filter(String::isNotEmpty) }
-            .filterValues { it.isNotEmpty() }
+            "process" to payload.hireRounds,
+        ).mapValues { (_, text) ->
+            text
+                .orEmpty()
+                .lines()
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+        }.filterValues { it.isNotEmpty() }
 
     private fun jobTagsOf(payload: Payload): List<String> =
-        payload.categoryTag?.childTags.orEmpty().mapNotNull { it.text }
+        payload.categoryTag
+            ?.childTags
+            .orEmpty()
+            .mapNotNull { it.text }
 
     private fun readCareer(career: Career?): Pair<CareerType, String?> {
         if (career == null) return CareerType.UNKNOWN to null
-        val type = when {
-            career.isNewbie && career.isExpert -> CareerType.BOTH
-            career.isNewbie -> CareerType.NEW
-            career.isExpert -> CareerType.EXPERIENCED
-            else -> CareerType.UNKNOWN
-        }
+        val type =
+            when {
+                career.isNewbie && career.isExpert -> CareerType.BOTH
+                career.isNewbie -> CareerType.NEW
+                career.isExpert -> CareerType.EXPERIENCED
+                else -> CareerType.UNKNOWN
+            }
         return type to careerYearsOf(type, career.annualFrom, career.annualTo)
     }
 
-    private fun careerYearsOf(type: CareerType, from: Int?, to: Int?): String? {
-        if (type == CareerType.NEW) return "신입"
-        if (from == null || to == null) return null
-        val unlimited = to >= NO_YEAR_LIMIT
-        if (from == 0 && type == CareerType.BOTH) return if (unlimited) "신입 이상" else "신입~${to}년"
-        return when {
-            unlimited -> "${from}년 이상"
+    private fun careerYearsOf(
+        type: CareerType,
+        from: Int?,
+        to: Int?,
+    ): String? =
+        when {
+            type == CareerType.NEW -> "신입"
+            from == null || to == null -> null
+            from == 0 && type == CareerType.BOTH -> if (to >= NO_YEAR_LIMIT) "신입 이상" else "신입~${to}년"
+            to >= NO_YEAR_LIMIT -> "${from}년 이상"
             from == to -> "${from}년"
             else -> "$from~${to}년"
         }
-    }
 
-    private fun periodTypeOf(rawDueTime: String?, closedDate: LocalDate?): RecruitmentPeriodType = when {
-        closedDate != null -> RecruitmentPeriodType.FIXED
-        rawDueTime.isNullOrBlank() -> RecruitmentPeriodType.OPEN_ENDED
-        else -> RecruitmentPeriodType.UNKNOWN
-    }
+    private fun periodTypeOf(
+        rawDueTime: String?,
+        closedDate: LocalDate?,
+    ): RecruitmentPeriodType =
+        when {
+            closedDate != null -> RecruitmentPeriodType.FIXED
+            rawDueTime.isNullOrBlank() -> RecruitmentPeriodType.OPEN_ENDED
+            else -> RecruitmentPeriodType.UNKNOWN
+        }
 
     // 시각이 붙은 값도 오므로 날짜 10자만 사용. 날짜 하나 때문에 공고를 잃지 않게 못 읽은 값은 비움(원문은 detail 에 있음)
     private fun parseDate(raw: String?): LocalDate? {
@@ -113,11 +133,13 @@ class WantedPostingMapper(
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Detail(
         val payload: Payload? = null,
-        @JsonProperty("tech_stack") val techStack: List<Tech>? = null
+        @JsonProperty("tech_stack") val techStack: List<Tech>? = null,
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private data class Tech(val name: String)
+    private data class Tech(
+        val name: String,
+    )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Payload(
@@ -131,22 +153,24 @@ class WantedPostingMapper(
         @JsonProperty("confirm_time") val confirmTime: String? = null,
         @JsonProperty("due_time") val dueTime: String? = null,
         @JsonProperty("category_tag") val categoryTag: CategoryTag? = null,
-        val career: Career? = null
+        val career: Career? = null,
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class CategoryTag(
-        @JsonProperty("child_tags") val childTags: List<JobTag>? = null
+        @JsonProperty("child_tags") val childTags: List<JobTag>? = null,
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private data class JobTag(val text: String? = null)
+    private data class JobTag(
+        val text: String? = null,
+    )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Career(
         @JsonProperty("annual_from") val annualFrom: Int? = null,
         @JsonProperty("annual_to") val annualTo: Int? = null,
         @JsonProperty("is_newbie") val isNewbie: Boolean = false,
-        @JsonProperty("is_expert") val isExpert: Boolean = false
+        @JsonProperty("is_expert") val isExpert: Boolean = false,
     )
 }

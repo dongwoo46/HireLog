@@ -12,6 +12,8 @@ import com.hirelog.api.incident.application.IncidentWriteService
 import com.hirelog.api.job.application.crawl.port.CrawlCandidateCommand
 import com.hirelog.api.job.application.crawl.view.CrawlCandidateResult
 import com.hirelog.api.job.application.intake.JdIntakePolicy
+import com.hirelog.api.job.application.summary.JobSummaryFactory
+import com.hirelog.api.job.application.summary.JobSummaryOutboxPublisher
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.pipeline.PostLlmProcessor
 import com.hirelog.api.job.application.summary.pipeline.RuleBasedJobSummarizer
@@ -33,12 +35,12 @@ import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDate
 
 @DataJpaTest
 @Import(CrawlCandidateStoreDbTest.StoreConfig::class)
 @DisplayName("수집 공고 저장 DB 테스트")
 class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
-
     @Configuration
     @EnableConfigurationProperties(LlmProperties::class)
     @AutoConfigurationPackage(basePackages = ["com.hirelog.api"])
@@ -50,14 +52,26 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         "com.hirelog.api.relation.infra.persistence",
         "com.hirelog.api.company.infra.persistence.jpa",
         "com.hirelog.api.common.infra.jpa",
-        "com.hirelog.api.incident.infra.persistence.jpa"
+        "com.hirelog.api.incident.infra.persistence.jpa",
     )
     @Import(
-        QuerydslConfig::class, CrawlCandidateSubmitService::class, WantedPostingMapper::class,
-        RuleBasedJobSummarizer::class, JdIntakePolicy::class, PostLlmProcessor::class,
-        JobSummaryWriteService::class, BrandWriteService::class, BrandPositionWriteService::class,
-        CompanyCandidateWriteService::class, OutboxEventWriteService::class,
-        IncidentWriteService::class, CrawlCandidateReadService::class
+        QuerydslConfig::class,
+        CrawlCandidateSubmitService::class,
+        PostingRecheckApplyService::class,
+        PostingContentReader::class,
+        WantedPostingMapper::class,
+        RuleBasedJobSummarizer::class,
+        JdIntakePolicy::class,
+        PostLlmProcessor::class,
+        JobSummaryWriteService::class,
+        JobSummaryFactory::class,
+        JobSummaryOutboxPublisher::class,
+        BrandWriteService::class,
+        BrandPositionWriteService::class,
+        CompanyCandidateWriteService::class,
+        OutboxEventWriteService::class,
+        IncidentWriteService::class,
+        CrawlCandidateReadService::class,
     )
     class StoreConfig {
         @Bean
@@ -93,15 +107,18 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         title: String,
         status: String = "PENDING",
         detail: String? = this.detail,
-        postingId: Int = jobId
+        postingId: Int = jobId,
     ): Long =
         jdbc.queryForObject(
             """
             INSERT INTO crawl_candidate (url, platform, brand_name, position_name, status, detail)
             VALUES (?, 'WANTED', '예시회사', ?, ?, ?::jsonb) RETURNING id
             """,
-            Long::class.java, "https://www.wanted.co.kr/wd/$jobId", title, status,
-            detail?.replace("\"id\": 404345", "\"id\": $postingId")
+            Long::class.java,
+            "https://www.wanted.co.kr/wd/$jobId",
+            title,
+            status,
+            detail?.replace("\"id\": 404345", "\"id\": $postingId"),
         )!!
 
     private fun submit(id: Long): Boolean = service.submit(id).also { entityManager.flush() }
@@ -148,6 +165,22 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("마감일이 공고와 색인 이벤트에 들어가고, 지난 공고는 상세에서 마감으로 보인다")
+    fun storesClosedDate() {
+        submit(insert(1, "백엔드 개발자", detail = detail.replace("\"due_time\": null", "\"due_time\": \"2026-01-31\"")))
+
+        val row = jdbc.queryForMap("SELECT id, posting_status, closed_date, closed_at FROM job_summary")
+        assertThat(row["posting_status"]).isEqualTo("OPEN")
+        assertThat(row["closed_date"].toString()).isEqualTo("2026-01-31")
+        assertThat(row["closed_at"]).isNull()
+        assertThat(textsOf("SELECT payload::text FROM outbox_event").single())
+            .contains("closedDate", "2026-01-31", "postingStatus")
+        val view = summaries.findDetailById((row["id"] as Number).toLong(), null)!!
+        assertThat(view.closedDate).isEqualTo(LocalDate.of(2026, 1, 31))
+        assertThat(view.closed).isTrue()
+    }
+
+    @Test
     @DisplayName("같은 회사와 직무에서 본문이 같고 제목만 다른 공고를 각자 제목으로 모두 저장한다")
     fun storesSameBodyWithDifferentTitles() {
         submit(insert(1, "백엔드 개발자 (결제)"))
@@ -174,10 +207,12 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         submit(insert(1, "백엔드 개발자"))
         val confirmTime = Regex("\"confirm_time\": *\"[^\"]*\"")
         assertThat(detail).containsPattern(confirmTime.pattern)
-        val reposted = insert(
-            2, "백엔드 개발자",
-            detail = detail.replace(confirmTime, "\"confirm_time\": \"2027-01-05T09:00:00\"")
-        )
+        val reposted =
+            insert(
+                2,
+                "백엔드 개발자",
+                detail = detail.replace(confirmTime, "\"confirm_time\": \"2027-01-05T09:00:00\""),
+            )
         submit(reposted)
 
         assertThat(statusOf(reposted)).isEqualTo("SUBMITTED")
@@ -217,8 +252,16 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
     @Test
     @DisplayName("직무를 모르는 공고도 미분류로 저장한다")
     fun storesUnknownPosition() {
-        val id = insert(1, "신규 멤버 모집", detail = detail.replace("PM·PO", "기타").replace("서비스 기획자", "기타")
-            .replace("AX 컨설턴트", "기타"))
+        val id =
+            insert(
+                1,
+                "신규 멤버 모집",
+                detail =
+                    detail
+                        .replace("PM·PO", "기타")
+                        .replace("서비스 기획자", "기타")
+                        .replace("AX 컨설턴트", "기타"),
+            )
 
         submit(id)
 
@@ -226,8 +269,7 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         assertThat(textsOf("SELECT position_name FROM job_summary")).containsExactly("UNKNOWN")
     }
 
-    private fun titlesOf(result: CrawlCandidateResult?): List<String> =
-        logs.findPage(result, 0, 20).items.map { it.positionName }
+    private fun titlesOf(result: CrawlCandidateResult?): List<String> = logs.findPage(result, 0, 20).items.map { it.positionName }
 
     @Test
     @DisplayName("공고별 수집 결과를 걸러 보고, 다시 시도 중인 공고도 실패로 보여준다")

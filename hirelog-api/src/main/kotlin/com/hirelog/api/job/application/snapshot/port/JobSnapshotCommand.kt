@@ -15,16 +15,13 @@ import java.time.LocalDate
  * - Query Port는 View(Read Model)만 반환
  */
 interface JobSnapshotCommand {
-
     /**
      * Snapshot 최초 기록
      *
      * 사용 시점:
      * - JD 수집 직후
      */
-    fun record(
-        snapshot: JobSnapshot
-    ): Long
+    fun record(snapshot: JobSnapshot): Long
 
     /**
      * 분석 결과 반영
@@ -32,19 +29,32 @@ interface JobSnapshotCommand {
      * 규칙:
      * - brandId / positionId는 단 한 번만 설정됨
      */
-    fun update(
-        snapshot: JobSnapshot
-    )
+    fun update(snapshot: JobSnapshot)
 
     /**
      * Entity 단건 로딩
      */
     fun findById(id: Long): JobSnapshot?
 
+    /** 원문을 다시 읽어 반영할 것이 있는 Snapshot ID. 요청이 오래된 순 */
+    fun findPendingApplyIds(limit: Int): List<Long>
+
+    /**
+     * 반영 요청이 있는 Snapshot 을 행 잠금으로 조회
+     *
+     * 규칙:
+     * - 다른 인스턴스가 이미 잠근 행은 건너뛰고 null 반환 (SKIP LOCKED)
+     * - 반드시 트랜잭션 안에서 호출
+     */
+    fun findPendingApply(id: Long): JobSnapshot?
+
     /**
      * 같은 채용 사이트의 같은 공고가 이미 있는지 확인
      */
-    fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean
+    fun existsByPlatformAndExternalId(
+        platform: String,
+        externalId: String,
+    ): Boolean
 
     /**
      * URL 기준 Snapshot Entity 목록 로딩
@@ -62,7 +72,7 @@ interface JobSnapshotCommand {
      */
     fun findAllByDateRange(
         openedDate: LocalDate?,
-        closedDate: LocalDate?
+        closedDate: LocalDate?,
     ): List<JobSnapshot>
 
     /**
@@ -73,6 +83,6 @@ interface JobSnapshotCommand {
      */
     fun findSimilarByCoreText(
         coreText: String,
-        threshold: Double
+        threshold: Double,
     ): List<JobSnapshot>
 }

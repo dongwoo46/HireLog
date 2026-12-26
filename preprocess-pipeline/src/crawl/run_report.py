@@ -8,6 +8,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Set
 
 from crawl.company_runner import CompanyResult
 from crawl.detail_runner import DetailResult
+from crawl.recheck_runner import RecheckResult
 
 # 이보다 적으면 우연히 전부 빌 수 있음
 MIN_DETAILS_TO_JUDGE_FIELDS = 5
@@ -40,6 +41,7 @@ class RunReport:
     listed_urls: Set[str] = field(default_factory=set)
     details: DetailResult = field(default_factory=DetailResult)
     companies: CompanyResult = field(default_factory=CompanyResult)
+    rechecks: RecheckResult = field(default_factory=RecheckResult)
 
     def add_list(
         self,
@@ -66,6 +68,7 @@ class RunReport:
             "incomplete_lists": self.incomplete_lists,
             "details": self.details.metrics(),
             "companies": self.companies.metrics(),
+            "rechecks": self.rechecks.metrics(),
             "error_type": self.error_type,
             "block_reason": self.block_reason,
         }
@@ -95,13 +98,12 @@ def judge(report: RunReport) -> Judgement:
         *_list_checks(report),
         *_detail_checks(report),
         *_company_checks(report),
+        *_recheck_checks(report),
     ]
     return Judgement(
         found=[check.incident for check in checks if check.broken],
         healthy=[
-            check.incident.type
-            for check in checks
-            if check.judged and not check.broken
+            check.incident.type for check in checks if check.judged and not check.broken
         ],
     )
 
@@ -111,7 +113,10 @@ def _run_checks(report: RunReport) -> List[_Check]:
     errored = report.error_type is not None
     # 본문만 읽는 회차는 읽을 공고가 없으면 원티드를 열지 않음
     reached_wanted = (
-        report.lists_done or report.details.parsed > 0 or report.companies.saved > 0
+        report.lists_done
+        or report.details.parsed > 0
+        or report.companies.saved > 0
+        or report.rechecks.checked > 0
     )
     return [
         _Check(
@@ -149,7 +154,9 @@ def _list_checks(report: RunReport) -> List[_Check]:
         if counts["skipped"]
     }
     # 못 연 목록이 있으면 «빈 목록·못 읽은 카드 없음» 을 말할 수 없음
-    all_loaded = report.lists_done and LOAD_FAILED not in report.incomplete_lists.values()
+    all_loaded = (
+        report.lists_done and LOAD_FAILED not in report.incomplete_lists.values()
+    )
     return [
         _Check(
             judged=all_loaded,
@@ -211,7 +218,11 @@ def _detail_checks(report: RunReport) -> List[_Check]:
                 "DETAIL_GONE",
                 f"방금 목록에 있던 공고 {details.gone_listed}건의 상세 페이지가 없다고 나와요."
                 " 원티드 주소가 바뀌었을 수 있어요.",
-                {"gone": details.gone, "gone_listed": details.gone_listed, "parsed": parsed},
+                {
+                    "gone": details.gone,
+                    "gone_listed": details.gone_listed,
+                    "parsed": parsed,
+                },
             ),
         ),
         _Check(
@@ -274,6 +285,40 @@ def _company_checks(report: RunReport) -> List[_Check]:
                 "COMPANY_SCHEMA_CHANGED",
                 "원티드 회사 데이터에서 사라진 항목이 있어요: " + ", ".join(vanished),
                 {"removed": vanished, "saved": companies.saved},
+            ),
+        ),
+    ]
+
+
+def _recheck_checks(report: RunReport) -> List[_Check]:
+    rechecks = report.rechecks
+    errored = rechecks.error_type is not None
+    tried = rechecks.checked > 0 or rechecks.failed > 0
+    url_suspected = rechecks.gone_unjudged >= MIN_GONE_TO_SUSPECT_URL
+    not_read = rechecks.failed + rechecks.gone_unjudged
+    unknown = sorted(rechecks.unknown_statuses)
+    return [
+        _Check(
+            judged=tried or errored,
+            broken=errored or rechecks.failed > 0 or url_suspected,
+            incident=Incident(
+                "RECHECK_FAILED",
+                f"저장한 공고를 다시 읽지 못했어요: {rechecks.error_type or f'{not_read}건'}",
+                {
+                    "failures": rechecks.failures,
+                    "gone": rechecks.gone_unjudged,
+                    "error_type": rechecks.error_type,
+                },
+            ),
+        ),
+        _Check(
+            # 다른 공고가 정상이어도 풀린 것이 아님. 관리자가 확인하고 닫음
+            judged=False,
+            broken=bool(unknown),
+            incident=Incident(
+                "POSTING_STATUS_UNKNOWN",
+                "원티드 공고에 모르는 모집 상태가 있어요: " + ", ".join(unknown),
+                {"statuses": unknown},
             ),
         ),
     ]

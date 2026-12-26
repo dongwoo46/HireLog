@@ -35,7 +35,6 @@ data class JobSummarySearchPayload(
     val techStack: String?,
     val techStackParsed: List<String>?,
     val recruitmentProcess: String?,
-
     // === Insight 필드 (flat) ===
     val idealCandidate: String?,
     val mustHaveSignals: String?,
@@ -47,22 +46,22 @@ data class JobSummarySearchPayload(
     val technicalContext: String?,
     val questionsToAsk: String?,
     val considerations: String?,
-
-    val createdAt: String,  // ISO-8601 형식
-
+    val createdAt: String, // ISO-8601 형식
+    // null 이면 다음 시작 때 JobSummaryPostingFieldsBackfill 이 채움
+    val postingStatus: String?,
+    val closedDate: String?,
     // === 임베딩 벡터 (k-NN 검색용) ===
     // null: 임베딩 서버 호출 실패 시 (BM25 검색은 동작)
-    val embeddingVector: List<Float>? = null
+    val embeddingVector: List<Float>? = null,
 ) {
     companion object {
-
         /**
          * OutboxPayload → SearchPayload 변환
          *
          * Kafka Consumer에서 사용
          */
-        fun from(outbox: JobSummaryOutboxPayload): JobSummarySearchPayload {
-            return JobSummarySearchPayload(
+        fun from(outbox: JobSummaryOutboxPayload): JobSummarySearchPayload =
+            JobSummarySearchPayload(
                 id = outbox.id,
                 jobSnapshotId = outbox.jobSnapshotId,
                 brandId = outbox.brandId,
@@ -86,7 +85,6 @@ data class JobSummarySearchPayload(
                 techStack = outbox.techStack,
                 techStackParsed = outbox.techStackParsed,
                 recruitmentProcess = outbox.recruitmentProcess,
-
                 // Insight
                 idealCandidate = outbox.idealCandidate,
                 mustHaveSignals = outbox.mustHaveSignals,
@@ -98,9 +96,9 @@ data class JobSummarySearchPayload(
                 technicalContext = outbox.technicalContext,
                 questionsToAsk = outbox.questionsToAsk,
                 considerations = outbox.considerations,
-
-                createdAt = outbox.createdAt
+                createdAt = outbox.createdAt,
+                postingStatus = outbox.postingStatus,
+                closedDate = outbox.closedDate,
             )
-        }
     }
 }

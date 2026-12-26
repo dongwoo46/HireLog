@@ -14,7 +14,6 @@ import com.hirelog.api.relation.domain.model.MemberJobSummary
  * - View / Projection 반환 금지
  */
 interface MemberJobSummaryCommand {
-
     /**
      * member + jobSummary 기준 Aggregate 조회
      *
@@ -23,11 +22,18 @@ interface MemberJobSummaryCommand {
      */
     fun findEntityByMemberIdAndJobSummaryId(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): MemberJobSummary?
 
     /**
      * Aggregate 저장
      */
     fun save(memberJobSummary: MemberJobSummary)
+
+    /** 이 공고를 저장한 모든 회원의 직무 이름 사본을 바꿈 */
+    fun updatePosition(
+        jobSummaryId: Long,
+        positionName: String,
+        positionCategoryName: String,
+    )
 }

@@ -5,6 +5,7 @@ import com.hirelog.api.job.domain.model.JobSnapshot
 import com.hirelog.api.job.infra.persistence.jpa.repository.JobSnapshotJpaQueryDslRepository
 import com.hirelog.api.job.infra.persistence.jpa.repository.JobSnapshotJpaRepository
 import jakarta.persistence.EntityManager
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 
@@ -22,52 +23,52 @@ import java.time.LocalDate
 class JobSnapshotJpaCommandAdapter(
     private val repository: JobSnapshotJpaRepository,
     private val queryDslRepository: JobSnapshotJpaQueryDslRepository,
-    private val entityManager: EntityManager
+    private val entityManager: EntityManager,
 ) : JobSnapshotCommand {
-
-    override fun record(snapshot: JobSnapshot): Long {
-        return repository.save(snapshot).id
-    }
+    override fun record(snapshot: JobSnapshot): Long = repository.save(snapshot).id
 
     override fun update(snapshot: JobSnapshot) {
         repository.save(snapshot)
     }
 
-    override fun findById(id: Long): JobSnapshot? {
-        return repository.findById(id).orElse(null)
-    }
+    override fun findById(id: Long): JobSnapshot? = repository.findById(id).orElse(null)
 
-    override fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean =
-        repository.existsByPlatformAndExternalId(platform, externalId)
+    override fun findPendingApplyIds(limit: Int): List<Long> = repository.findPendingApplyIds(PageRequest.of(0, limit))
 
-    override fun findAllBySourceUrl(url: String): List<JobSnapshot> {
-        return repository.findAllBySourceUrl(url)
-    }
+    override fun findPendingApply(id: Long): JobSnapshot? = repository.findPendingApplyForUpdate(id)
+
+    override fun existsByPlatformAndExternalId(
+        platform: String,
+        externalId: String,
+    ): Boolean = repository.existsByPlatformAndExternalId(platform, externalId)
+
+    override fun findAllBySourceUrl(url: String): List<JobSnapshot> = repository.findAllBySourceUrl(url)
 
     override fun findAllByDateRange(
         openedDate: LocalDate?,
-        closedDate: LocalDate?
+        closedDate: LocalDate?,
     ): List<JobSnapshot> {
         if (openedDate == null && closedDate == null) {
             return emptyList()
         }
         return queryDslRepository.findAllOverlappingDateRange(
             openedDate = openedDate,
-            closedDate = closedDate
+            closedDate = closedDate,
         )
     }
 
     override fun findSimilarByCoreText(
         coreText: String,
-        threshold: Double
+        threshold: Double,
     ): List<JobSnapshot> {
-        val sql = """
+        val sql =
+            """
             SELECT *
             FROM job_snapshot
             WHERE similarity(core_text, :coreText) >= :threshold
             ORDER BY similarity(core_text, :coreText) DESC
             LIMIT 10
-        """.trimIndent()
+            """.trimIndent()
 
         return entityManager
             .createNativeQuery(sql, JobSnapshot::class.java)
