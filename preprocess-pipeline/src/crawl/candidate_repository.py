@@ -39,11 +39,11 @@ _SELECT_LISTS_SQL = (
     "SELECT DISTINCT unnest(source_lists) FROM crawl_candidate"
     " WHERE source_lists IS NOT NULL"
 )
-# 새 공고가 먼저, 남는 자리로 기준선(기존 공고)을 채움. 그 안에서는 실패가 적은 순
+# 새 공고가 먼저, 남는 자리로 기준선(기존 공고)을 채움. 세 번 넘게 못 읽은 공고는 맨 뒤
 _SELECT_DETAIL_TARGETS_SQL = """
 SELECT url FROM crawl_candidate
  WHERE status IN ('PENDING', 'BASELINE') AND source_lists IS NOT NULL AND detail IS NULL
- ORDER BY status = 'BASELINE', attempt_count, id LIMIT %s
+ ORDER BY attempt_count >= 3, status = 'BASELINE', attempt_count, id LIMIT %s
 """
 # attempt_count 는 Spring 저장 단계와 함께 쓰므로 상세 저장에 성공하면 0 으로 초기화
 _SAVE_DETAIL_SQL = """
@@ -77,6 +77,7 @@ _SELECT_KNOWN_SQL = (
     "SELECT url FROM crawl_candidate WHERE platform = %s ORDER BY id DESC LIMIT %s"
 )
 # 기준선은 언제 저장됐든 옛 공고. 빼면 빈 구간을 지나 옛 공고까지 새 공고로 저장됨
+# 한계: 상세를 읽은 기준선은 PENDING 이라 빠지고 목록을 더 깊이 읽을 수 있음
 _SELECT_KNOWN_UNTIL_SQL = """
 SELECT url FROM crawl_candidate
  WHERE platform = %s AND (id <= %s OR status = 'BASELINE') ORDER BY id DESC LIMIT %s
@@ -141,7 +142,7 @@ def insert_candidates(
     후보를 저장하고 반영된 건수를 반환한다.
 
     - 새 공고는 이미 있는 URL 을 건너뛴다 (ON CONFLICT DO NOTHING)
-    - 기준선은 상세 수집 대상에서 빠지고, 이미 있는 URL 에는 목록 이름만 더한다
+    - 기준선은 새 공고 뒤에 상세를 읽고, 이미 있는 URL 에는 목록 이름만 더한다
     - 전체를 한 트랜잭션으로 커밋한다
     """
     inserted = 0

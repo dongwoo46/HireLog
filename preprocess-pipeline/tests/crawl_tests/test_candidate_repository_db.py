@@ -57,6 +57,16 @@ class CandidateRepositoryDbTest(unittest.TestCase):
             repo.fetch_detail_targets(DSN, 10), [_candidate(2).url, _candidate(1).url]
         )
 
+    def test_세_번_못_읽은_새_공고는_기존_공고_뒤로_간다(self):
+        repo.insert_candidates(DSN, [_candidate(1)], "dev", True)
+        repo.insert_candidates(DSN, [_candidate(2)], "dev", False)
+        for _ in range(3):
+            repo.record_detail_failure(DSN, _candidate(2).url, "broken")
+
+        self.assertEqual(
+            repo.fetch_detail_targets(DSN, 10), [_candidate(1).url, _candidate(2).url]
+        )
+
     def test_기존_공고도_상세를_저장하면_저장_대기가_되고_다시_읽지_않는다(self):
         repo.insert_candidates(DSN, [_candidate(1)], "dev", True)
         repo.save_detail(DSN, _candidate(1).url, {"payload": {"id": 1}})
