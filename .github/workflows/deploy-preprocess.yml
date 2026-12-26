@@ -78,16 +78,18 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_ACTOR: ${{ github.actor }}
+          CRAWL_RELAYS: ${{ secrets.CRAWL_RELAYS }}
         with:
           host: ${{ secrets.SERVER_API_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: GHCR_TOKEN,GH_ACTOR
+          envs: GHCR_TOKEN,GH_ACTOR,CRAWL_RELAYS
           script: |
             set -e
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
 
+            export CRAWL_RELAYS
             export GITHUB_USERNAME=${{ github.repository_owner }}
             export PREPROCESS_IMAGE=ghcr.io/dongwoo46/hirelog-preprocess:${{ needs.build.outputs.image_tag }}
             WORKDIR=/home/hirelog
