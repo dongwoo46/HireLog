@@ -54,8 +54,17 @@ class PostingRecheckApplyScheduler(
             "다시 읽은 공고를 화면에 반영하지 못했어요.",
             mapOf("snapshotId" to snapshotId, "error" to cause.javaClass.simpleName),
         )
-        applyService.closeAndPostpone(snapshotId)
+        postponeSafely(snapshotId)
         return false
+    }
+
+    // 뒤로 미루기까지 실패해도 요청이 남아 다음 주기에 다시 시도됨. 여기서 던지면 나머지 공고를 못 읽음
+    private fun postponeSafely(snapshotId: Long) {
+        try {
+            applyService.closeAndPostpone(snapshotId)
+        } catch (e: NestedRuntimeException) {
+            log.warn("[POSTING_RECHECK_POSTPONE_FAILED] snapshotId={}", snapshotId, e)
+        }
     }
 
     companion object {

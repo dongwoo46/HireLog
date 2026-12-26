@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
   POSTING_STATUS_UNKNOWN: "모르는 모집 상태",
   POSTING_STORE_FAILED: "공고 저장 실패",
   POSTING_UPDATE_FAILED: "공고 갱신 실패",
+  SEARCH_INDEX_INIT_FAILED: "검색 색인 준비 실패",
 };
 
 const RUN_LABELS: Record<

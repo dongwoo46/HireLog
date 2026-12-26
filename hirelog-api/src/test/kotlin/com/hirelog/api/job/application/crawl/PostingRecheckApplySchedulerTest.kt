@@ -35,6 +35,18 @@ class PostingRecheckApplySchedulerTest {
     }
 
     @Test
+    @DisplayName("뒤로 미루기까지 실패해도 나머지를 반영한다")
+    fun continuesWhenPostponeFails() {
+        every { service.findPendingIds(any()) } returns listOf(1L, 2L)
+        every { service.apply(1L) } throws IllegalStateException("broken")
+        every { service.closeAndPostpone(1L) } throws OptimisticLockingFailureException("conflict")
+
+        scheduler.applyPending()
+
+        verify { service.apply(2L) }
+    }
+
+    @Test
     @DisplayName("관리자 수정과 겹친 충돌은 장애가 아니라 다음 주기에 다시 반영한다")
     fun retriesConflictWithoutIncident() {
         every { service.findPendingIds(any()) } returns listOf(1L)

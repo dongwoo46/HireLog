@@ -1,6 +1,8 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.common.infra.opensearch.OpenSearchConfig
+import com.hirelog.api.incident.application.IncidentWriteService
+import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.domain.model.JobSummary
@@ -96,9 +98,11 @@ class JobSummaryPostingFieldsIndexTest {
     private fun idsOf(status: PostingStatus?): List<Long> =
         JobSummaryOpenSearchQuery(client, mockk()).search(JobSummarySearchQuery(postingStatus = status)).items.map { it.id }
 
+    private val incidents = mockk<IncidentWriteService>(relaxed = true)
+
     private fun initialize() {
-        JobSummaryIndexInitializer(JobSummaryIndexManager(client), JobSummaryPostingFieldsBackfill(client, summaryCommand))
-            .start()
+        val backfill = JobSummaryPostingFieldsBackfill(client, summaryCommand)
+        JobSummaryIndexInitializer(JobSummaryIndexManager(client), backfill, incidents).start()
         client.indices().refresh { it.index(INDEX_NAME) }
     }
 
@@ -123,6 +127,19 @@ class JobSummaryPostingFieldsIndexTest {
 
         initialize()
         verify(exactly = 1) { summaryCommand.findAllByIds(any()) }
+    }
+
+    @Test
+    @DisplayName("채우기에 실패하면 장애로 남기고 다음 시작에 성공하면 닫는다")
+    fun reportsFailedFill() {
+        putDocument(1)
+        every { summaryCommand.findAllByIds(any()) } throws IllegalStateException("db down")
+        initialize()
+        verify { incidents.raise(IncidentKind.SEARCH_INDEX_INIT_FAILED, any(), any()) }
+
+        every { summaryCommand.findAllByIds(any()) } returns listOf(summary(1, PostingStatus.OPEN, null))
+        initialize()
+        verify { incidents.resolveAutomatically(IncidentKind.SEARCH_INDEX_INIT_FAILED) }
     }
 
     @Test

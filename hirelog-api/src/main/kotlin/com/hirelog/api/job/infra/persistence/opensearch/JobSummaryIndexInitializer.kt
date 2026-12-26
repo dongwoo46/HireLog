@@ -1,6 +1,8 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.common.logging.log
+import com.hirelog.api.incident.application.IncidentWriteService
+import com.hirelog.api.incident.domain.IncidentKind
 import org.springframework.context.SmartLifecycle
 import org.springframework.stereotype.Component
 
@@ -20,23 +22,41 @@ import org.springframework.stereotype.Component
 class JobSummaryIndexInitializer(
     private val indexManager: JobSummaryIndexManager,
     private val postingFieldsBackfill: JobSummaryPostingFieldsBackfill,
+    private val incidentService: IncidentWriteService,
 ) : SmartLifecycle {
     private var started = false
 
     // 앞 단계가 실패해도 다음 단계는 할 수 있어 따로 실행
     override fun start() {
-        attempt("create index") { indexManager.createIndexIfNotExists() }
-        attempt("add posting fields") { indexManager.addPostingFields() }
-        attempt("fill posting fields") { postingFieldsBackfill.run() }
+        val failedSteps =
+            listOfNotNull(
+                failedStep("create index") { indexManager.createIndexIfNotExists() },
+                failedStep("add posting fields") { indexManager.addPostingFields() },
+                failedStep("fill posting fields") { postingFieldsBackfill.run() },
+            )
+        report(failedSteps)
         started = true
     }
 
-    // OpenSearch 가 안 돼도 다른 기능은 떠야 해서 기록만 남김
-    private fun attempt(
+    /** OpenSearch 가 안 돼도 다른 기능은 떠야 해서 멈추지 않음. 실패한 단계 이름을 돌려줌 */
+    private fun failedStep(
         step: String,
         action: () -> Unit,
-    ) {
-        runCatching(action).onFailure { log.error("[OPENSEARCH_INDEX_INIT_FAILED] step={}", step, it) }
+    ): String? =
+        runCatching(action)
+            .onFailure { log.error("[OPENSEARCH_INDEX_INIT_FAILED] step={}", step, it) }
+            .fold(onSuccess = { null }, onFailure = { step })
+
+    private fun report(failedSteps: List<String>) {
+        if (failedSteps.isEmpty()) {
+            incidentService.resolveAutomatically(IncidentKind.SEARCH_INDEX_INIT_FAILED)
+            return
+        }
+        incidentService.raise(
+            IncidentKind.SEARCH_INDEX_INIT_FAILED,
+            "검색 색인을 준비하지 못했어요. 마감 필터가 틀릴 수 있어요. 서버를 다시 시작하면 다시 시도해요.",
+            mapOf("steps" to failedSteps),
+        )
     }
 
     override fun stop() {
