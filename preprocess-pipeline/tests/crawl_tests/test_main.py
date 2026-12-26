@@ -172,7 +172,7 @@ class MainExitCodeTest(unittest.TestCase):
             self.assertEqual(candidates[0].url, "https://www.wanted.co.kr/wd/1")
             self.details.assert_called_once_with(
                 dsn,
-                25,
+                40,
                 {"https://www.wanted.co.kr/wd/1"},
                 mock.ANY,
             )
@@ -186,7 +186,7 @@ class MainExitCodeTest(unittest.TestCase):
         collect.assert_not_called()
         insert.assert_not_called()
         self.details.assert_called_once_with(
-            "postgresql://u:p@localhost/db", 25, None, mock.ANY
+            "postgresql://u:p@localhost/db", 40, None, mock.ANY
         )
 
     def test_처음_보는_목록은_기준선으로_저장하고_아는_공고에서_멈추지_않는다(self):

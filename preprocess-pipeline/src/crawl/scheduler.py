@@ -1,7 +1,8 @@
 # src/crawl/scheduler.py
 #
-# 원티드 수집을 매일 08:00~20:00 (KST) 에 2시간마다 실행하는 상주 스케줄러.
-# 목록은 08:00, 20:00 에만 읽고 나머지 시각에는 남은 본문만 읽는다.
+# 원티드 수집을 매시간(KST) 실행하는 상주 스케줄러.
+# 목록은 4시간마다 읽고 나머지 시각에는 남은 본문만 읽는다.
+# 집 중계기가 모두 꺼져 있거나 읽을 것이 없는 시각은 실행 기록 없이 건너뛴다.
 # preprocess 컨테이너의 별도 프로세스로 돈다 (main_kafka.py 가 CRAWL_SCHEDULE_ENABLED=true 일 때 띄움).
 #
 # 정책:
@@ -16,12 +17,15 @@ import time
 from datetime import datetime, timedelta
 from typing import Callable
 
-from crawl.main import run
+from crawl.candidate_repository import fetch_detail_targets
+from crawl.database import read_dsn
+from crawl.main import EXIT_OK, run
+from crawl.relay_client import RelayUnavailableError, pick_relay
 
 logger = logging.getLogger(__name__)
 
-SCHEDULE_HOURS = (8, 10, 12, 14, 16, 18, 20)
-LIST_HOURS = (8, 20)
+SCHEDULE_HOURS = tuple(range(24))
+LIST_HOURS = (0, 4, 8, 12, 16, 20)
 KST_TZ_NAME = "Asia/Seoul"
 KST_UTC_OFFSET = "+0900"
 
@@ -46,9 +50,26 @@ def next_run_after(now: datetime) -> datetime:
     )
 
 
+def run_scheduled(read_lists: bool) -> int:
+    """
+    정기 수집 한 번. 건너뛴 회차는 기록하지 않는다.
+
+    오래 건너뛰면 Spring 의 «14시간 넘게 수집 없음» 이 알림
+    """
+    try:
+        pick_relay()
+    except RelayUnavailableError:
+        logger.warning("[CRAWL_SKIPPED_NO_RELAY]", exc_info=True)
+        return EXIT_OK
+    if not read_lists and not fetch_detail_targets(read_dsn(), 1):
+        logger.info("[CRAWL_SKIPPED_NOTHING_TO_READ]")
+        return EXIT_OK
+    return run(read_lists)
+
+
 def run_forever(
     stop_event,
-    job: Callable[[bool], int] = run,
+    job: Callable[[bool], int] = run_scheduled,
     now_fn: Callable[[], datetime] = datetime.now,
 ) -> None:
     """
@@ -78,8 +99,11 @@ def _run_job_safely(job: Callable[[bool], int], read_lists: bool) -> None:
             "[CRAWL_SCHEDULE_DONE]",
             extra={"exit_code": exit_code, "read_lists": read_lists},
         )
-    except Exception:
-        logger.exception("[CRAWL_SCHEDULE_JOB_FAILED]")
+    except Exception as exc:
+        # DB 예외 메시지에 DSN 비밀번호가 실릴 수 있어 종류만 기록
+        logger.error(
+            "[CRAWL_SCHEDULE_JOB_FAILED]", extra={"error_type": type(exc).__name__}
+        )
 
 
 def run_scheduler_process(stop_event) -> None:

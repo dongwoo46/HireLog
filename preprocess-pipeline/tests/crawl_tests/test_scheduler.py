@@ -2,47 +2,82 @@
 
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
+from crawl import scheduler
+from crawl.relay_client import RelayUnavailableError
 from crawl.scheduler import next_run_after, run_forever
 
 
 class NextRunAfterTest(unittest.TestCase):
 
-    def test_새벽이면_같은_날_08시다(self):
+    def test_다음_정각이다(self):
+        cases = (
+            (datetime(2026, 12, 16, 7, 59, 59), datetime(2026, 12, 16, 8, 0)),
+            (datetime(2026, 12, 16, 8, 0), datetime(2026, 12, 16, 9, 0)),
+            (datetime(2026, 12, 16, 12, 30), datetime(2026, 12, 16, 13, 0)),
+        )
+        for now, expected in cases:
+            with self.subTest(now=now):
+                self.assertEqual(next_run_after(now), expected)
+
+    def test_밤에도_돈다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 7, 59, 59)),
-            datetime(2026, 12, 16, 8, 0),
+            next_run_after(datetime(2026, 12, 16, 2, 10)), datetime(2026, 12, 16, 3, 0)
         )
 
-    def test_08시_정각이면_같은_날_10시다(self):
+    def test_월말_23시_뒤는_다음_날_0시다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 8, 0, 0)),
-            datetime(2026, 12, 16, 10, 0),
+            next_run_after(datetime(2026, 12, 31, 23, 0)), datetime(2027, 1, 1, 0, 0)
         )
 
-    def test_낮이면_다음_짝수_시각이다(self):
-        self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 12, 30)),
-            datetime(2026, 12, 16, 14, 0),
-        )
 
-    def test_20시_정각이면_다음_날_08시다(self):
-        self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 20, 0, 0)),
-            datetime(2026, 12, 17, 8, 0),
-        )
+class RunScheduledTest(unittest.TestCase):
 
-    def test_자정_직전이면_다음_날_08시다(self):
-        self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 23, 59, 59)),
-            datetime(2026, 12, 17, 8, 0),
-        )
+    def setUp(self):
+        self.relay = self._patch("pick_relay", return_value="http://relay:8899")
+        self._patch("read_dsn", return_value="dsn")
+        self.targets = self._patch("fetch_detail_targets", return_value=["url"])
+        self.run = self._patch("run", return_value=0)
 
-    def test_월말을_넘겨도_다음_날_08시다(self):
-        self.assertEqual(
-            next_run_after(datetime(2026, 12, 31, 21, 0)),
-            datetime(2027, 1, 1, 8, 0),
-        )
+    def _patch(self, name, **kwargs):
+        patcher = mock.patch.object(scheduler, name, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def test_준비되면_수집한다(self):
+        scheduler.run_scheduled(False)
+
+        self.run.assert_called_once_with(False)
+
+    def test_중계기가_모두_꺼져_있으면_기록_없이_건너뛴다(self):
+        self.relay.side_effect = RelayUnavailableError("off")
+
+        with self.assertLogs("crawl.scheduler", level="WARNING"):
+            self.assertEqual(scheduler.run_scheduled(True), 0)
+
+        self.run.assert_not_called()
+
+    def test_본문만_읽는_시각에_읽을_공고가_없으면_건너뛴다(self):
+        self.targets.return_value = []
+
+        self.assertEqual(scheduler.run_scheduled(False), 0)
+
+        self.run.assert_not_called()
+
+    def test_목록을_읽는_시각에는_남은_본문이_없어도_수집한다(self):
+        self.targets.return_value = []
+
+        scheduler.run_scheduled(True)
+
+        self.run.assert_called_once_with(True)
+
+    def test_예외_메시지는_로그에_남기지_않는다(self):
+        with self.assertLogs("crawl.scheduler", level="ERROR") as logs:
+            scheduler._run_job_safely(mock.Mock(side_effect=ValueError("s3cret")), True)
+
+        self.assertNotIn("s3cret", "".join(logs.output))
+        self.assertTrue(all(record.exc_info is None for record in logs.records))
 
 
 class _Clock:
@@ -80,32 +115,22 @@ class _FakeStop:
 
 class RunForeverTest(unittest.TestCase):
 
-    def test_두_시간마다_실행하고_목록은_08시와_20시에만_읽는다(self):
-        clock = _Clock(datetime(2026, 12, 16, 5, 0))
+    def test_매시간_실행하고_목록은_4시간마다_읽는다(self):
+        clock = _Clock(datetime(2026, 12, 16, 7, 0))
         calls = []
 
         run_forever(
-            _FakeStop(clock, max_waits=8),
-            job=lambda read_lists: calls.append((clock.now, read_lists)) or 0,
+            _FakeStop(clock, max_waits=5),
+            job=lambda read_lists: calls.append((clock.now.hour, read_lists)) or 0,
             now_fn=clock,
         )
 
         self.assertEqual(
-            calls,
-            [
-                (datetime(2026, 12, 16, 8, 0), True),
-                (datetime(2026, 12, 16, 10, 0), False),
-                (datetime(2026, 12, 16, 12, 0), False),
-                (datetime(2026, 12, 16, 14, 0), False),
-                (datetime(2026, 12, 16, 16, 0), False),
-                (datetime(2026, 12, 16, 18, 0), False),
-                (datetime(2026, 12, 16, 20, 0), True),
-                (datetime(2026, 12, 17, 8, 0), True),
-            ],
+            calls, [(8, True), (9, False), (10, False), (11, False), (12, True)]
         )
 
     def test_예정보다_일찍_깨면_실행하지_않고_다시_기다린다(self):
-        clock = _Clock(datetime(2026, 12, 16, 5, 0))
+        clock = _Clock(datetime(2026, 12, 16, 7, 0))
         calls = []
 
         run_forever(
@@ -118,7 +143,7 @@ class RunForeverTest(unittest.TestCase):
         self.assertEqual(calls, [datetime(2026, 12, 16, 8, 0)])
 
     def test_작업이_예외를_던져도_다음_주기에_다시_실행한다(self):
-        clock = _Clock(datetime(2026, 12, 16, 5, 0))
+        clock = _Clock(datetime(2026, 12, 16, 7, 0))
         calls = []
 
         def job(read_lists):
@@ -132,7 +157,7 @@ class RunForeverTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_이미_중지됐으면_실행하지_않는다(self):
-        clock = _Clock(datetime(2026, 12, 16, 5, 0))
+        clock = _Clock(datetime(2026, 12, 16, 7, 0))
         stop = _FakeStop(clock, max_waits=0)
         stop._stopped = True
         calls = []
