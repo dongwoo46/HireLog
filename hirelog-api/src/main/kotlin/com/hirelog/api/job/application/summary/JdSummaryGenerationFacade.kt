@@ -6,10 +6,10 @@ import com.hirelog.api.job.application.jdsummaryprocessing.port.JdSummaryProcess
 import com.hirelog.api.job.application.jobsummaryprocessing.JdSummaryProcessingWriteService
 import com.hirelog.api.job.application.summary.command.JobSummaryGenerateCommand
 import com.hirelog.api.job.application.summary.event.JobSummaryRequestEvent
-import com.hirelog.api.job.application.summary.pipeline.LlmInvocationService
 import com.hirelog.api.job.application.summary.pipeline.PipelineErrorHandler
 import com.hirelog.api.job.application.summary.pipeline.PostLlmProcessor
 import com.hirelog.api.job.application.summary.pipeline.PreLlmProcessor
+import com.hirelog.api.job.application.summary.pipeline.RuleBasedJobSummarizer
 import com.hirelog.api.job.domain.type.JdSummaryProcessingStatus
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.ApplicationEventPublisher
@@ -30,7 +30,7 @@ import java.util.concurrent.*
 @Service
 class JdSummaryGenerationFacade(
     private val preLlm: PreLlmProcessor,
-    private val llmInvoker: LlmInvocationService,
+    private val summarizer: RuleBasedJobSummarizer,
     private val postLlm: PostLlmProcessor,
     private val errorHandler: PipelineErrorHandler,
     private val processingWriteService: JdSummaryProcessingWriteService,
@@ -61,8 +61,8 @@ class JdSummaryGenerationFacade(
             return CompletableFuture.completedFuture(null)
         }
 
-        return llmInvoker
-            .invoke(command, preResult.positionCandidates, preResult.existCompanies)
+        return CompletableFuture
+            .supplyAsync({ summarizer.summarize(command) }, executor)
             .thenAcceptAsync({ llmResult ->
                 processingWriteService.saveLlmResult(
                     processing.id,
@@ -77,7 +77,7 @@ class JdSummaryGenerationFacade(
                 }
             }, executor)
             .exceptionally {
-                errorHandler.handle(processing.id, it, command.requestId, "LLM")
+                errorHandler.handle(processing.id, it, command.requestId, "SUMMARIZE")
                 null
             }
     }

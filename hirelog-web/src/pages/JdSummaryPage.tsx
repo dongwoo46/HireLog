@@ -62,8 +62,8 @@ export default function JdSummaryPage() {
           </h1>
 
           <p className="text-gray-500 text-sm">
-            분석할 채용 공고의 상세 정보를 입력해 주세요.<br />
-            등록 즉시 AI가 핵심 정보를 요약해 드립니다.
+            등록할 채용 공고의 상세 정보를 입력해 주세요.<br />
+            공고 본문을 담당 업무, 자격 요건, 우대 사항으로 나눠 저장합니다.
           </p>
 
           <div className="absolute top-0 right-0 hidden md:block">
@@ -134,7 +134,7 @@ export default function JdSummaryPage() {
               disabled={summaryMutation.isPending}
               className="px-10 py-3 rounded-full border border-teal-500 text-teal-600 font-bold hover:bg-teal-50 transition-colors disabled:opacity-50"
             >
-              {summaryMutation.isPending ? '분석 중...' : 'JD 등록하기'}
+              {summaryMutation.isPending ? '등록 중...' : 'JD 등록하기'}
             </button>
           </div>
 

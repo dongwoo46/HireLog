@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.hirelog.api.job.application.rag.model.RagIntent
 import com.hirelog.api.job.infrastructure.external.gemini.GeminiClient
+import io.github.resilience4j.ratelimiter.RateLimiter
 import io.mockk.every
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
@@ -25,7 +26,7 @@ class GeminiRagParserAdapterTest {
     @BeforeEach
     fun setUp() {
         geminiClient = mockk()
-        adapter = GeminiRagParserAdapter(geminiClient, objectMapper)
+        adapter = GeminiRagParserAdapter(geminiClient, objectMapper, RateLimiter.ofDefaults("test"))
     }
 
     @Nested

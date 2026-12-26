@@ -274,6 +274,19 @@ def _run_embedding_server() -> None:
     )
 
 
+def _crawl_schedule_enabled() -> bool:
+    """원티드 수집 스케줄러 사용 여부. 기본은 꺼짐 — 배포만으로 크롤링이 시작되지 않게 한다."""
+    import os
+    return os.environ.get("CRAWL_SCHEDULE_ENABLED", "").strip().lower() == "true"
+
+
+def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
+    """원티드 수집 스케줄러 프로세스 (매일 06:00, 18:00 KST)"""
+    _init_process_logging()
+    from crawl.scheduler import run_scheduler_process
+    run_scheduler_process(shutdown_event)
+
+
 def main():
     """메인 진입점"""
     logger.info("Preprocess Pipeline starting")
@@ -379,9 +392,25 @@ def main():
     # ==================================================
     # 프로세스 시작
     # ==================================================
+    # 워커 생존 감시 대상. 스케줄러는 여기에 넣지 않는다 (스케줄러는 종료 신호 전까지 안 죽어서
+    # 워커 3개가 모두 죽어도 메인이 감지하지 못하고 컨테이너가 재시작되지 않는다)
     processes = [ocr_process, text_url_process, embedding_process]
 
-    for p in processes:
+    # 시작과 종료 대기만 하는 보조 프로세스
+    auxiliary_processes = []
+    if _crawl_schedule_enabled():
+        auxiliary_processes.append(
+            multiprocessing.Process(
+                target=_run_crawl_scheduler_process,
+                args=(shutdown_event,),
+                name="crawl-scheduler-process",
+                daemon=False,
+            )
+        )
+    else:
+        logger.info("Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)")
+
+    for p in processes + auxiliary_processes:
         p.start()
         logger.info("Worker process started", extra={"process_name": p.name, "child_pid": p.pid})
 
@@ -407,7 +436,7 @@ def main():
     # ==================================================
     logger.info("Waiting for worker processes to finish")
 
-    for p in processes:
+    for p in processes + auxiliary_processes:
         p.join(timeout=worker_config.shutdown_timeout_sec)
         if p.is_alive():
             logger.warning(

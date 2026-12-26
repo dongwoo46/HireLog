@@ -98,11 +98,12 @@ jobs:
 
   deploy:
     needs: [test, build]
+    # build skipped 통과 시 빈 이미지 태그로 배포 (2026-12-15 실패 2건)
     if: >-
       always() &&
-      needs.test.result != 'failure' &&
-      needs.build.result != 'failure' &&
-      needs.build.result != 'cancelled'
+      (needs.build.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.event.inputs.start_from == 'deploy'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -8,5 +8,8 @@ enum class NotificationType {
     JOB_SUMMARY_DUPLICATE,
 
     // UserRequest
-    USER_REQUEST_REPLIED
+    USER_REQUEST_REPLIED,
+
+    // 관리자용 장애 알림
+    SYSTEM_INCIDENT
 }

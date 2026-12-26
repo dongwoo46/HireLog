@@ -37,6 +37,9 @@ class JobSnapshotJpaCommandAdapter(
         return repository.findById(id).orElse(null)
     }
 
+    override fun existsByPlatformAndExternalId(platform: String, externalId: String): Boolean =
+        repository.existsByPlatformAndExternalId(platform, externalId)
+
     override fun findAllBySourceUrl(url: String): List<JobSnapshot> {
         return repository.findAllBySourceUrl(url)
     }

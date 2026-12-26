@@ -1,5 +1,9 @@
 import { apiClient } from '../utils/apiClient';
 import type {
+  AdminCrawlStartResult,
+  AdminCrawlStatus,
+  AdminIncident,
+  AdminIncidentOverview,
   AdminJobSummaryDirectCreateReq,
   AdminJobSummaryDirectImagesCreateReq,
   AdminJobSummaryDirectUrlCreateReq,
@@ -11,12 +15,13 @@ import type {
   AdminReviewView,
   BrandListView,
   CompanyView,
+  IncidentStatus,
   MemberSummaryView,
   ReportProcessType,
   ReportStatus,
   ReportTargetType,
 } from '../types/admin';
-import type { HiringStage, ReviewSortType } from '../types/jobSummary';
+import type { HiringStage, PagedResult, ReviewSortType } from '../types/jobSummary';
 
 export const adminService = {
   getAllMembers: async (page = 0, size = 20): Promise<AdminPagedResult<MemberSummaryView>> => {
@@ -250,6 +255,30 @@ export const adminService = {
 
   getRagLogById: async (id: number): Promise<AdminRagLogView> => {
     const response = await apiClient.get(`/admin/rag/logs/${id}`);
+    return response.data;
+  },
+
+  getIncidents: async (page = 0, status?: IncidentStatus): Promise<PagedResult<AdminIncident>> => {
+    const response = await apiClient.get('/admin/incidents', { params: { page, status } });
+    return response.data;
+  },
+
+  getIncidentOverview: async (): Promise<AdminIncidentOverview> => {
+    const response = await apiClient.get('/admin/incidents/overview');
+    return response.data;
+  },
+
+  resolveIncident: async (id: number): Promise<void> => {
+    await apiClient.patch(`/admin/incidents/${id}/resolve`);
+  },
+
+  startWantedCrawl: async (): Promise<AdminCrawlStartResult> => {
+    const response = await apiClient.post('/admin/crawl/wanted');
+    return response.data;
+  },
+
+  getWantedCrawlStatus: async (): Promise<AdminCrawlStatus> => {
+    const response = await apiClient.get('/admin/crawl/wanted/status');
     return response.data;
   },
 };

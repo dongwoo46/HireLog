@@ -47,8 +47,8 @@ export function Header() {
       const pageResult = await notificationService.getNotifications(0, 20);
       setNotifications(pageResult.notifications.items || []);
       setUnreadCount(pageResult.unreadCount || 0);
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error('Failed to load notifications', error);
     }
   }, [isAuthenticated]);
 
@@ -97,8 +97,8 @@ export function Header() {
         await notificationService.markAsRead([notification.id]);
         setNotifications((prev) => prev.map((item) => (item.id === notification.id ? { ...item, isRead: true } : item)));
         setUnreadCount((prev) => Math.max(0, prev - 1));
-      } catch {
-        // ignore
+      } catch (error) {
+        console.error('Failed to mark notification as read', error);
       }
     }
 
@@ -109,6 +109,11 @@ export function Header() {
 
     if (notification.referenceType === 'USER_REQUEST' && notification.referenceId) {
       navigate(`/requests/${notification.referenceId}`);
+      return;
+    }
+
+    if (notification.referenceType === 'SYSTEM_INCIDENT') {
+      navigate('/admin?tab=incidents');
     }
   };
 

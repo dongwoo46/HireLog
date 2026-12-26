@@ -49,7 +49,8 @@ export default function AdminJobSummaryTab() {
         toast.success('\ud574\ub2f9 \uacf5\uace0\ub97c \ud65c\uc131\ud654\ud588\uc2b5\ub2c8\ub2e4.');
       }
       fetchData();
-    } catch {
+    } catch (error) {
+      console.error('Failed to change JD status', error);
       toast.error('\uc0c1\ud0dc \ubcc0\uacbd\uc5d0 \uc2e4\ud328\ud588\uc2b5\ub2c8\ub2e4.');
     }
   };
@@ -85,7 +86,8 @@ export default function AdminJobSummaryTab() {
           : `\uc784\ubca0\ub529 \ub204\ub77d \uc7ac\uc0c9\uc778 \uc644\ub8cc: ${successCount}\uac74 \ucc98\ub9ac`
       );
       fetchData();
-    } catch {
+    } catch (error) {
+      console.error('Failed to reindex JDs', error);
       toast.error(
         target === 'all'
           ? '\uc804\uccb4 \uc7ac\uc0c9\uc778\uc5d0 \uc2e4\ud328\ud588\uc2b5\ub2c8\ub2e4.'
@@ -162,7 +164,7 @@ export default function AdminJobSummaryTab() {
           </button>
 
           <button
-            onClick={() => navigate('/admin/jd/request')}
+            onClick={() => navigate('/jd/request')}
             className="w-full rounded-xl bg-[#3FB6B2] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#34a09c] sm:w-auto"
           >
             {'JD \uc218\ub3d9 \ub4f1\ub85d'}

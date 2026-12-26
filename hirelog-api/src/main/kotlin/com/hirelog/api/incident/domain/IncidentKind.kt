@@ -1,0 +1,14 @@
+package com.hirelog.api.incident.domain
+
+/**
+ * Spring 이 직접 올리는 장애 종류
+ *
+ * 수집기(Python)가 올리는 종류는 preprocess-pipeline/src/crawl/run_report.py 가 원본
+ */
+enum class IncidentKind(val source: String) {
+    /** 세 번 시도해도 공고로 저장하지 못한 후보. 유실이라 사람이 볼 때까지 열어 둠 */
+    POSTING_STORE_FAILED("wanted-store"),
+
+    /** 정해진 시각이 지나도 수집이 시작되지 않음 */
+    CRAWL_NOT_STARTED("wanted-crawl")
+}

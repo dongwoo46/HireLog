@@ -5,6 +5,7 @@ import com.hirelog.api.member.application.port.MemberQuery
 import com.hirelog.api.member.application.view.MemberDetailView
 import com.hirelog.api.member.application.view.MemberSummaryView
 import com.hirelog.api.member.application.view.PositionView
+import com.hirelog.api.member.domain.MemberRole
 import com.hirelog.api.member.domain.MemberStatus
 import com.hirelog.api.member.domain.QMember.member
 import com.hirelog.api.position.domain.QPosition.position
@@ -120,6 +121,25 @@ class MemberJpaQueryDsl(
             .from(member)
             .where(member.username.eq(username))
             .fetchFirst() != null
+
+    override fun findActiveByRole(role: MemberRole): List<MemberSummaryView> =
+        queryFactory
+            .select(
+                Projections.constructor(
+                    MemberSummaryView::class.java,
+                    member.id,
+                    member.email,
+                    member.username,
+                    member.role,
+                    member.status
+                )
+            )
+            .from(member)
+            .where(
+                member.role.eq(role),
+                member.status.eq(MemberStatus.ACTIVE)
+            )
+            .fetch()
 
     override fun existsByEmail(email: String): Boolean =
         queryFactory

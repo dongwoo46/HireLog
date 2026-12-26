@@ -105,6 +105,43 @@ class PostLlmProcessorTest {
         }
 
         @Test
+        @DisplayName("LLM 없이 만든 결과는 직무를 몰라도 미분류로 저장한다")
+        fun shouldAllowUnknownPositionWithoutLlm() {
+            val position = mockk<Position>(relaxed = true)
+            every { Normalizer.normalizePosition("UNKNOWN") } returns "unknown"
+            every { brandWriteService.getOrCreate(any(), any(), any()) } returns mockk(relaxed = true)
+            every { positionCommand.findByNormalizedName("unknown") } returns position
+            every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns mockk(relaxed = true)
+
+            val result = processor.resolve(
+                makeLlmResult().copy(llmProvider = LlmProvider.NONE, positionName = "UNKNOWN"), "신규 멤버"
+            )
+
+            assertThat(result.position).isEqualTo(position)
+        }
+
+        @Test
+        @DisplayName("LLM 이 준 UNKNOWN 직무는 거부한다")
+        fun shouldRejectUnknownPositionFromLlm() {
+            assertThatThrownBy {
+                processor.resolve(makeLlmResult().copy(positionName = "UNKNOWN"), "신규 멤버")
+            }.isInstanceOf(IllegalArgumentException::class.java)
+        }
+
+        @Test
+        @DisplayName("200자를 넘는 제목은 대표 이름에만 잘라 넣는다")
+        fun shouldTruncateDisplayName() {
+            every { Normalizer.normalizePosition(any()) } returns "backend_engineer"
+            every { brandWriteService.getOrCreate(any(), any(), any()) } returns mockk(relaxed = true)
+            every { positionCommand.findByNormalizedName(any()) } returns mockk(relaxed = true)
+            every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns mockk(relaxed = true)
+
+            processor.resolve(makeLlmResult(), "가".repeat(255))
+
+            verify { brandPositionWriteService.getOrCreate(any(), any(), "가".repeat(200), any()) }
+        }
+
+        @Test
         @DisplayName("Position을 찾을 수 없으면 예외를 던진다")
         fun shouldThrowWhenPositionNotFound() {
             val brand = mockk<Brand>(relaxed = true)
@@ -161,6 +198,31 @@ class PostLlmProcessorTest {
 
             verify { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
             verify(exactly = 0) { companyCandidateWriteService.createCandidate(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        @DisplayName("같은 회사와 직무의 둘째 공고도 자기 제목으로 저장한다")
+        fun shouldKeepOwnTitle() {
+            val firstPosting = mockk<BrandPosition>(relaxed = true)
+            every { firstPosting.displayName } returns "첫째 공고 제목"
+            every { Normalizer.normalizePosition(any()) } returns "backend_engineer"
+            every { brandWriteService.getOrCreate(any(), any(), any()) } returns mockk(relaxed = true)
+            every { positionCommand.findByNormalizedName(any()) } returns mockk(relaxed = true)
+            every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns firstPosting
+
+            processor.execute(10L, makeLlmResult(), processingId, command.copy(positionName = "둘째 공고 제목"))
+            processor.executeForAdmin({ mockk() }, makeLlmResult(), "셋째 공고 제목", null)
+
+            verify {
+                summaryWriteService.createWithOutbox(
+                    any(), any(), any(), any(), any(), any(), "둘째 공고 제목", any(), any(), any(), any()
+                )
+            }
+            verify {
+                summaryWriteService.createAllForAdmin(
+                    any(), any(), any(), any(), any(), any(), "셋째 공고 제목", any(), any(), any()
+                )
+            }
         }
 
         @Test

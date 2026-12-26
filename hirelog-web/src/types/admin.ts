@@ -27,6 +27,59 @@ export interface MemberSummaryView {
     status: MemberStatus;
 }
 
+export type AdminCrawlRunState =
+    | 'IDLE'
+    | 'RUNNING'
+    | 'SUCCEEDED'
+    | 'BLOCKED'
+    | 'CONFIG_ERROR'
+    | 'FAILED';
+
+export type AdminCrawlStartOutcome = 'STARTED' | 'ALREADY_RUNNING' | 'COOLDOWN';
+
+export interface AdminCrawlStartResult {
+    outcome: AdminCrawlStartOutcome;
+    state: AdminCrawlRunState;
+    retryAfterSeconds: number;
+}
+
+export interface AdminCrawlStatus {
+    state: AdminCrawlRunState;
+    exitCode: number | null;
+    /** epoch 밀리초. 한 번도 실행하지 않았으면 null */
+    startedAtMillis: number | null;
+    finishedAtMillis: number | null;
+    retryAfterSeconds: number;
+}
+
+export type IncidentStatus = 'OPEN' | 'RESOLVED';
+
+export interface AdminIncident {
+    id: number;
+    source: string;
+    type: string;
+    message: string;
+    detail: Record<string, unknown>;
+    status: IncidentStatus;
+    occurrenceCount: number;
+    firstOccurredAt: string;
+    lastOccurredAt: string;
+    notifiedAt: string | null;
+    resolvedAt: string | null;
+    resolution: 'AUTO' | 'MANUAL' | null;
+}
+
+export interface AdminIncidentOverview {
+    openCount: number;
+    /** 수집 기록이 한 번도 없으면 null */
+    lastRun: {
+        status: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'BLOCKED';
+        startedAt: string;
+        finishedAt: string | null;
+    } | null;
+    lastSucceededAt: string | null;
+}
+
 export interface AdminPagedResult<T> {
     items: T[];
     totalElements: number;

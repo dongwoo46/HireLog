@@ -1,3 +1,10 @@
+# 컨테이너 로그 회전. json-file 기본값은 크기 제한이 없어 loki 컨테이너 로그가 15GB 까지 쌓여 디스크가 가득 찼다(2026-12-15)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '50m'
+    max-file: '3'
+
 services:
   # ──────────────────────────────────────────────
   # Redis (prod: 외부 노출 없음, redis-stack)
@@ -8,6 +15,7 @@ services:
     image: redis/redis-stack-server:latest
     container_name: redis
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.prod
     expose:
@@ -26,6 +34,7 @@ services:
     image: oliver006/redis_exporter
     container_name: redis-exporter
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.prod
     expose:
@@ -43,6 +52,10 @@ services:
     image: prom/prometheus
     container_name: prometheus
     restart: unless-stopped
+    logging: *default-logging
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=30d'
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
@@ -55,6 +68,7 @@ services:
     image: grafana/grafana
     container_name: grafana
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - '127.0.0.1:3000:3000'
     env_file:
@@ -77,6 +91,7 @@ services:
     image: grafana/loki:3.0.0
     container_name: loki
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - '10.0.0.116:3100:3100' # Server2 promtail → Server1 Loki 수신
     volumes:
@@ -91,6 +106,7 @@ services:
     image: grafana/promtail:3.0.0
     container_name: promtail
     restart: unless-stopped
+    logging: *default-logging
     user: root
     volumes:
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
@@ -107,6 +123,7 @@ services:
     image: prom/node-exporter:latest
     container_name: node_exporter_api
     restart: unless-stopped
+    logging: *default-logging
     pid: host
     volumes:
       - /proc:/host/proc:ro
@@ -127,6 +144,7 @@ services:
     image: ghcr.io/${GITHUB_USERNAME}/hirelog-api:${IMAGE_TAG:-latest}
     container_name: api-blue
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.prod
     ports:
@@ -152,6 +170,7 @@ services:
     image: ghcr.io/${GITHUB_USERNAME}/hirelog-api:${IMAGE_TAG:-latest}
     container_name: api-green
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.prod
     ports:
@@ -183,6 +202,7 @@ services:
     image: ${PREPROCESS_IMAGE:-ghcr.io/dongwoo46/hirelog-preprocess:latest}
     container_name: preprocess
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.prod
     expose:

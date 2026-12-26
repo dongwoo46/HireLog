@@ -91,6 +91,8 @@ export interface JobSummaryDetailView extends JobSummaryView {
   preferredQualifications?: string;
   techStack?: string;
   recruitmentProcess?: string;
+  benefits?: string;
+  additionalInfo?: string;
   sourceUrl?: string;
   memberJobSummaryId?: number;
   memberSaveType?: MemberJobSummarySaveType;
