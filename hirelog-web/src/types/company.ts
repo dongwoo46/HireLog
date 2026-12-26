@@ -66,6 +66,23 @@ export interface CompanyCorporationView {
   collectedAt: string;
 }
 
+/** 한 결산의 직원 수와 1인 평균 급여(원) */
+export interface CompanyStaffView {
+  baseDate: string;
+  employees: number;
+  averageSalary?: number | null;
+}
+
+/** 전자공시(DART) 사업보고서. finances 와 staff 는 최근 결산부터 */
+export interface CompanyDisclosureView {
+  corporationName?: string | null;
+  market?: string | null;
+  stockCode?: string | null;
+  finances: CompanyFinanceView[];
+  staff: CompanyStaffView[];
+  collectedAt: string;
+}
+
 /** 회사 상세. 출처마다 따로 */
 export interface CompanyProfileDetailView {
   id: number;
@@ -73,5 +90,6 @@ export interface CompanyProfileDetailView {
   wanted?: CompanyInfoView | null;
   pension: CompanySourceView<CompanyPensionView>;
   corporation: CompanySourceView<CompanyCorporationView>;
+  disclosure: CompanySourceView<CompanyDisclosureView>;
   estimate?: CompanySalaryEstimateView | null;
 }

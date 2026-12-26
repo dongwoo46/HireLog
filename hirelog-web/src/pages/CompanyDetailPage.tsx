@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { CompanyCorporationSection } from "../components/company/CompanyCorporationSection";
+import { CompanyDisclosureSection } from "../components/company/CompanyDisclosureSection";
 import { CompanyPensionSection } from "../components/company/CompanyPensionSection";
 import { CompanySection } from "../components/company/CompanySection";
 import { SalaryEstimateSection } from "../components/company/SalaryEstimateSection";
@@ -16,6 +17,7 @@ function CompanyDetail({ company }: { company: CompanyProfileDetailView }) {
       {company.wanted && <WantedCompanySection company={company.wanted} />}
       <CompanyPensionSection source={company.pension} />
       <CompanyCorporationSection source={company.corporation} />
+      <CompanyDisclosureSection source={company.disclosure} />
       {company.estimate ? (
         <SalaryEstimateSection estimate={company.estimate} />
       ) : (

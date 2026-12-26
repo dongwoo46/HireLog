@@ -61,7 +61,7 @@ test("국민연금 달을 읽기 쉽게 바꾼다", () => {
 
 test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () => {
   const message = (
-    source: "NPS" | "FSC",
+    source: "NPS" | "FSC" | "DART",
     status: "PENDING" | "FAILED" | "NO_MATCH",
     reason?: string,
   ) => sourceEmptyMessage(source, { status, reason });
@@ -74,6 +74,9 @@ test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () =
   assert.match(message("NPS", "NO_MATCH", "NO_EVIDENCE"), /주소/);
   assert.match(message("FSC", "NO_MATCH", "NO_EVIDENCE"), /사업자번호/);
   assert.match(message("FSC", "NO_MATCH", "BASIS_NOT_MATCHED"), /국민연금에서/);
+  assert.match(message("DART", "NO_MATCH", "NO_REPORT"), /사업보고서가 없어요/);
+  assert.match(message("DART", "NO_MATCH", "BASIS_NOT_MATCHED"), /금융위에서/);
+  assert.match(message("DART", "PENDING"), /아직 전자공시/);
   assert.match(message("FSC", "NO_MATCH", "모르는 값"), /확인하지 못했어요/);
 });
 

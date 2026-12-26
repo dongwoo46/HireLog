@@ -57,6 +57,7 @@ const SOURCE_LABELS: Record<string, string> = {
   NPS: "국민연금",
   KODATA: "한국평가데이터",
   FSC: "금융위",
+  DART: "전자공시",
 };
 
 export const metricValue = ({ type, value }: CompanyMetricView) =>
@@ -73,7 +74,7 @@ export function formatMonth(month: string): string {
   return `${year}년 ${Number(number)}월`;
 }
 
-type GovSource = "NPS" | "FSC";
+type GovSource = "NPS" | "FSC" | "DART";
 
 const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
   NPS: {
@@ -96,6 +97,15 @@ const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
       "이름이 비슷한 법인이 너무 많아 어느 회사인지 확인하지 못했어요.",
     BASIS_NOT_MATCHED:
       "국민연금에서 회사를 확인하지 못해 금융위 자료는 찾지 않았어요.",
+  },
+  DART: {
+    NO_REPORT:
+      "최근 3년 사업보고서가 없어요. 상장사처럼 공시 의무가 있는 회사만 보고서를 내요.",
+    NO_DART_NUMBER: "전자공시에 등록된 번호가 없는 회사예요.",
+    NO_EVIDENCE:
+      "전자공시의 법인번호가 금융위와 달라 같은 회사인지 확인하지 못했어요.",
+    BASIS_NOT_MATCHED:
+      "금융위에서 회사를 확인하지 못해 전자공시는 찾지 않았어요.",
   },
 };
 
