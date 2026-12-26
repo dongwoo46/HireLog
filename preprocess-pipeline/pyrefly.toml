@@ -1,0 +1,48 @@
+# 설정 파일이 있으면 실행기가 프리셋을 주지 않음. basic 이면 인자 누락을 못 잡아 직접 지정
+preset = "default"
+# Dockerfile 의 Python 판. 적지 않으면 기계마다 깔린 판으로 판정
+python-version = "3.12"
+search-path = ["src"]
+project-includes = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
+
+# 의존성을 깔지 않은 맥북과 CI 에서 새 파일의 import 가 막히지 않게 외부 패키지만 제외
+# "*" 는 우리 모듈 이름의 오타까지 숨김. requirements.txt 에 패키지를 더하면 여기에도 추가
+ignore-missing-imports = [
+  "aiohttp.*",
+  "bs4.*",
+  "confluent_kafka.*",
+  "cv2.*",
+  "dotenv.*",
+  "fastapi.*",
+  "google.protobuf.*",
+  "grpc.*",
+  "langchain.*",
+  "langchain_community.*",
+  "langchain_openai.*",
+  "lxml.*",
+  "numpy.*",
+  "openai.*",
+  "openpyxl.*",
+  "paddle.*",
+  "paddleocr.*",
+  "pandas.*",
+  "playwright.*",
+  "psycopg.*",
+  "pydantic.*",
+  "pypdfium2.*",
+  "docx.*",
+  "pythonjsonlogger.*",
+  "rapidfuzz.*",
+  "redis.*",
+  "requests.*",
+  "sentence_transformers.*",
+  "symspellpy.*",
+  "tiktoken.*",
+  "torch.*",
+  "uvicorn.*",
+  "wordfreq.*",
+  "yaml.*",
+]
+
+[errors]
+missing-source-for-stubs = "ignore"

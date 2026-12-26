@@ -1,0 +1,56 @@
+{
+  "_source": "JVM linters that tools/lint-jvm-fetch.js downloads into ~/.devkit/cache/jvm-lint/<tool>-<version>/ (feature format-static-checks, design 10.1). Each version is the GitHub latest release on 2026-11-15. sha256 is the public checksum named in checksumFrom and matched the downloaded file (2026-11-15). detekt comes from Maven Central, not the GitHub release: the GitHub asset has no published digest and differs in bytes from the Maven jar. javaMin is the highest class-file major version inside the jar minus 44 (measured 2026-11-15: google-java-format 2.0.0 has major 65 = Java 21; the others top out at 52 = Java 8). Change a version only together with its url, size, sha256 and javaMin. This table lives in lint/runner so lint-sync copies it next to the runner, which finds the cached tools without devkit's tools/ folder.",
+  "ktlint": {
+    "version": "1.8.0",
+    "lang": "kotlin",
+    "url": "https://github.com/pinterest/ktlint/releases/download/1.8.0/ktlint",
+    "size": 71471207,
+    "sha256": "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75",
+    "checksumFrom": "GitHub release asset digest (pinterest/ktlint 1.8.0)",
+    "javaMin": 8,
+    "run": {
+      "jar": "ktlint"
+    }
+  },
+  "detekt": {
+    "version": "1.23.8",
+    "lang": "kotlin",
+    "url": "https://repo1.maven.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.8-all.jar",
+    "size": 69922269,
+    "sha256": "3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245",
+    "checksumFrom": "Maven Central detekt-cli-1.23.8-all.jar.sha256",
+    "javaMin": 8,
+    "run": {
+      "jar": "detekt-cli-1.23.8-all.jar"
+    }
+  },
+  "google-java-format": {
+    "version": "2.0.0",
+    "lang": "java",
+    "url": "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar",
+    "size": 3781805,
+    "sha256": "c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639",
+    "checksumFrom": "GitHub release asset digest (google/google-java-format v2.0.0)",
+    "javaMin": 21,
+    "run": {
+      "jar": "google-java-format-2.0.0-all-deps.jar"
+    }
+  },
+  "pmd": {
+    "version": "7.29.0",
+    "lang": "java",
+    "url": "https://github.com/pmd/pmd/releases/download/pmd_releases/7.29.0/pmd-dist-7.29.0-bin.zip",
+    "size": 134606804,
+    "sha256": "d27177c185b837fa57f097e482d1253468aa035379c5eb2671fa0a279109b179",
+    "checksumFrom": "GitHub release asset digest (pmd/pmd pmd_releases/7.29.0)",
+    "javaMin": 8,
+    "unpack": "zip",
+    "run": {
+      "classpath": [
+        "pmd-bin-7.29.0/conf",
+        "pmd-bin-7.29.0/lib/*"
+      ],
+      "main": "net.sourceforge.pmd.cli.PmdCli"
+    }
+  }
+}

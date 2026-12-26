@@ -1,0 +1,307 @@
+{
+  "valid": [
+    {
+      "code": "const c = t.color.primary;"
+    },
+    {
+      "code": "const tmp = '#F67900'; // TODO: 토큰화 필수"
+    },
+    {
+      "code": "const tmp = '#F67900'; // TODO: 토큰화 — dim"
+    },
+    {
+      "code": "document.querySelector('#fab');"
+    },
+    {
+      "code": "el.closest('#add');"
+    },
+    {
+      "code": "const id = '#section-2';"
+    },
+    {
+      "code": "const pr = '#1234';"
+    },
+    {
+      "code": "const label = 'see issue #1234 for details';"
+    },
+    {
+      "code": "const room = 'Room #123';"
+    },
+    {
+      "code": "const refs = 'See #1234, #567';"
+    },
+    {
+      "code": "const refs = 'Fixes #1234; also #567';"
+    },
+    {
+      "code": "const refs = 'Fixes #1234 & #567';"
+    },
+    {
+      "code": "const fix = '버그 수정 (#332)';"
+    },
+    {
+      "code": "const msg = `QA #332 fixed: 캐릭터별 문구`;"
+    },
+    {
+      "code": "export const brand = '#F67900';",
+      "filename": "src/styles/tokens.ts"
+    },
+    {
+      "code": "export const brand = '#F67900';",
+      "filename": "src/theme/colors.ts"
+    },
+    {
+      "code": "expect(color).toBe('#fff');",
+      "filename": "src/a/Button.test.tsx"
+    },
+    {
+      "code": "const brand = '#F67900';",
+      "filename": "src/config/brand.ts",
+      "options": [
+        {
+          "ignorePaths": [
+            "/config/"
+          ]
+        }
+      ]
+    },
+    {
+      "code": "const html = '<style>/* QA #324 */ body { margin: 0 }</style>';"
+    }
+  ],
+  "invalid": [
+    {
+      "code": "const s = { textDecoration: 'underline #123' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { outline: 'auto #456' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'QA #332 · #1234 · #212529';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { textDecoration: 'underline #212529' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'Navy (#123456)';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { background: 'linear-gradient(to right, #212529, #495057)' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { color: 'var(--text, #212529)' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'border-color: transparent transparent #212121 transparent';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'bg #212121';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'bg #000';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = '배경 #999';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { boxShadow: '#000 0 2px 4px' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = '0 0 0 #000';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'thin #333';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = '0 0 1vw #000';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = `box-shadow: 0 0 ${r}px #000`;",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = 'issue #1234, border: 1px solid #e5e7eb';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const b = { border: '1px solid #333' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const css = 'color: #999;';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = { color: '#999' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const g = 'linear-gradient(#000, #fff)';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = '#F67900';",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = { color: '#fff' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = `#00000080`;",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = '#F67900'; // TODO: 나중에",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const b = { border: '1px solid #e5e7eb' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = `0 0 4px ${size} #00000033`;",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const c = '#F67900';",
+      "filename": "src/screens/Home.tsx",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    },
+    {
+      "code": "const s = { backgroundColor: '#0008' };",
+      "errors": [
+        {
+          "messageId": "hex"
+        }
+      ]
+    }
+  ]
+}

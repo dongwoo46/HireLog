@@ -1,0 +1,84 @@
+{
+  "_generated": "tools/lint-config.js build — from rules/dev-team/*.md enforce: lines. Do not edit.",
+  "scope": "rn",
+  "plugins": [
+    "eslint-plugin-devkit",
+    "eslint-plugin-import",
+    "eslint-plugin-react-native"
+  ],
+  "settings": {},
+  "rules": {
+    "devkit/effect-cleanup": "warn",
+    "import/no-dynamic-require": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "expo-av",
+            "importNames": [
+              "Video"
+            ],
+            "message": "expo-video 사용 (RN4)"
+          }
+        ],
+        "patterns": []
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "process",
+        "property": "exit",
+        "message": "process.exitCode = n 후 return — process.exit() 은 대기 중인 출력을 버림 (CS20)"
+      },
+      {
+        "object": "Font",
+        "property": "loadAsync",
+        "message": "폰트는 앱 설정에서 한 번에 로드 (RN4)"
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+        "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)"
+      },
+      {
+        "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression:matches([body.type='Literal'][body.raw='null'], [body.type='Identifier'][body.name='undefined'], [body.type='UnaryExpression'][body.operator='void'][body.argument.type='Literal'])",
+        "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)"
+      },
+      {
+        "selector": "JSXAttribute[name.name=/^(fill|stroke)$/][value.value=/^#/]",
+        "message": "아이콘 색은 color prop 으로 (RN3)"
+      }
+    ],
+    "react-native/no-color-literals": "warn",
+    "react-native/no-inline-styles": "warn"
+  },
+  "sources": {
+    "devkit/effect-cleanup": [
+      "RN8"
+    ],
+    "import/no-dynamic-require": [
+      "RN2"
+    ],
+    "no-restricted-imports": [
+      "RN4"
+    ],
+    "no-restricted-properties": [
+      "CS20",
+      "RN4"
+    ],
+    "no-restricted-syntax": [
+      "AE21",
+      "RN3"
+    ],
+    "react-native/no-color-literals": [
+      "RN11"
+    ],
+    "react-native/no-inline-styles": [
+      "FE12"
+    ]
+  }
+}

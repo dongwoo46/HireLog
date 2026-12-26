@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "tool": "eslint-static",
+  "items": [
+    {
+      "path": "src/components/admin/AdminBrandTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminBrandTab' has too many lines (#). Maximum allowed is #.",
+      "value": 156
+    },
+    {
+      "path": "src/components/admin/AdminCompanyTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminCompanyTab' has too many lines (#). Maximum allowed is #.",
+      "value": 109
+    },
+    {
+      "path": "src/components/admin/AdminCrawlTab.tsx",
+      "rule": "complexity",
+      "key": "Function 'AdminCrawlTab' has a complexity of #. Maximum allowed is #.",
+      "value": 15
+    },
+    {
+      "path": "src/components/admin/AdminIncidentTab.tsx",
+      "rule": "complexity",
+      "key": "Function 'AdminIncidentTab' has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/components/admin/AdminJobSummaryTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminJobSummaryTab' has too many lines (#). Maximum allowed is #.",
+      "value": 239
+    },
+    {
+      "path": "src/components/admin/AdminMemberTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminMemberTab' has too many lines (#). Maximum allowed is #.",
+      "value": 143
+    },
+    {
+      "path": "src/components/admin/AdminRagTab.tsx",
+      "rule": "complexity",
+      "key": "Function 'AdminRagTab' has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/components/admin/AdminRagTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminRagTab' has too many lines (#). Maximum allowed is #.",
+      "value": 237
+    },
+    {
+      "path": "src/components/admin/AdminReportTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminReportTab' has too many lines (#). Maximum allowed is #.",
+      "value": 191
+    },
+    {
+      "path": "src/components/admin/AdminReviewTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminReviewTab' has too many lines (#). Maximum allowed is #.",
+      "value": 175
+    },
+    {
+      "path": "src/components/admin/AdminUserRequestTab.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminUserRequestTab' has too many lines (#). Maximum allowed is #.",
+      "value": 152
+    },
+    {
+      "path": "src/components/FilterModal.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 105
+    },
+    {
+      "path": "src/components/GuestLanding.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 131
+    },
+    {
+      "path": "src/components/Header.tsx",
+      "rule": "complexity",
+      "key": "Function 'Header' has a complexity of #. Maximum allowed is #.",
+      "value": 17
+    },
+    {
+      "path": "src/components/Header.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'Header' has too many lines (#). Maximum allowed is #.",
+      "value": 284
+    },
+    {
+      "path": "src/components/JobSummaryCard.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 18
+    },
+    {
+      "path": "src/components/JobSummaryCard.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 101
+    },
+    {
+      "path": "src/components/JobSummaryFilterModal.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 303
+    },
+    {
+      "path": "src/components/JobSummarySearch.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/components/JobSummarySearch.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/components/JobSummarySearch.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 238
+    },
+    {
+      "path": "src/components/rag/RagChatModal.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'RagChatModal' has too many lines (#). Maximum allowed is #.",
+      "value": 138
+    },
+    {
+      "path": "src/pages/AdminJobSummaryRequestPage.tsx",
+      "rule": "complexity",
+      "key": "Async arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/pages/AdminJobSummaryRequestPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminJobSummaryRequestPage' has too many lines (#). Maximum allowed is #.",
+      "value": 244
+    },
+    {
+      "path": "src/pages/AdminPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'AdminPage' has too many lines (#). Maximum allowed is #.",
+      "value": 96
+    },
+    {
+      "path": "src/pages/BoardDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 109
+    },
+    {
+      "path": "src/pages/BoardListPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 96
+    },
+    {
+      "path": "src/pages/BoardPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 13
+    },
+    {
+      "path": "src/pages/BoardPage.tsx",
+      "rule": "complexity",
+      "key": "Function 'BoardPage' has a complexity of #. Maximum allowed is #.",
+      "value": 32
+    },
+    {
+      "path": "src/pages/BoardPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 99
+    },
+    {
+      "path": "src/pages/BoardPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'BoardPage' has too many lines (#). Maximum allowed is #.",
+      "value": 654
+    },
+    {
+      "path": "src/pages/JdListPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'JdListPage' has too many lines (#). Maximum allowed is #.",
+      "value": 93
+    },
+    {
+      "path": "src/pages/JdSummaryPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Function 'JdSummaryPage' has too many lines (#). Maximum allowed is #.",
+      "value": 117
+    },
+    {
+      "path": "src/pages/JobSummaryArchivePage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 202
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 41
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 25
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 19
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 14
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 12
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 12
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Async arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 17
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "complexity",
+      "key": "Async arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 12
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 706
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 409
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 183
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 92
+    },
+    {
+      "path": "src/pages/JobSummaryDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 89
+    },
+    {
+      "path": "src/pages/JobSummaryListPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 23
+    },
+    {
+      "path": "src/pages/JobSummaryListPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 16
+    },
+    {
+      "path": "src/pages/JobSummaryListPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 339
+    },
+    {
+      "path": "src/pages/JobSummaryRequestPage.tsx",
+      "rule": "complexity",
+      "key": "Async arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/pages/JobSummaryRequestPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 151
+    },
+    {
+      "path": "src/pages/LoginPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 94
+    },
+    {
+      "path": "src/pages/MainPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 107
+    },
+    {
+      "path": "src/pages/PasswordResetPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 144
+    },
+    {
+      "path": "src/pages/ProfilePage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/pages/ProfilePage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 174
+    },
+    {
+      "path": "src/pages/RecoveryPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 14
+    },
+    {
+      "path": "src/pages/RecoveryPage.tsx",
+      "rule": "complexity",
+      "key": "Async arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 11
+    },
+    {
+      "path": "src/pages/RecoveryPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 251
+    },
+    {
+      "path": "src/pages/SignupPage.tsx",
+      "rule": "complexity",
+      "key": "Arrow function has a complexity of #. Maximum allowed is #.",
+      "value": 16
+    },
+    {
+      "path": "src/pages/SignupPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 248
+    },
+    {
+      "path": "src/pages/UserRequestCreatePage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 155
+    },
+    {
+      "path": "src/pages/UserRequestDetailPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 149
+    },
+    {
+      "path": "src/pages/UserRequestListPage.tsx",
+      "rule": "max-lines-per-function",
+      "key": "Arrow function has too many lines (#). Maximum allowed is #.",
+      "value": 162
+    },
+    {
+      "path": "src/services/adminService.ts",
+      "rule": "complexity",
+      "key": "Async method 'getAllRagLogs' has a complexity of #. Maximum allowed is #.",
+      "value": 12
+    },
+    {
+      "path": "src/services/adminService.ts",
+      "rule": "complexity",
+      "key": "Async method 'getAllReviews' has a complexity of #. Maximum allowed is #.",
+      "value": 14
+    },
+    {
+      "path": "src/services/jdSummaryService.ts",
+      "rule": "complexity",
+      "key": "Async method 'getReviews' has a complexity of #. Maximum allowed is #.",
+      "value": 13
+    }
+  ]
+}

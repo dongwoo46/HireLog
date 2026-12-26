@@ -1,0 +1,49 @@
+rules:
+  - id: query-in-loop
+    languages: [python]
+    severity: WARNING
+    message: >-
+      DA20 — 반복문 안에서 행마다 쿼리합니다. 미리 묶어 읽고 일괄로 쓰세요(rules/dev-team/data-access.md).
+    metadata:
+      devkit-clauses: [DA20]
+      limits: >-
+        execute, and awaited scalar · scalars · query · merge · refresh, fire on any receiver; get and the synchronous forms of the
+        others fire only on a session-like receiver (session · db · conn · tx · uow, optionally self./_ prefixed) — an HTTP client or
+        cache get, a result object's scalars(), a DataFrame query or a credential refresh is not a query. A deliberate chunk loop (one query per chunk) also fires —
+        mark it with a nosemgrep comment and the reason. Migration folders are the repo layer's call to exclude.
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              for $X in $Y:
+                ...
+          - pattern-inside: |
+              async for $X in $Y:
+                ...
+          - pattern-inside: |
+              while $C:
+                ...
+      # 한 호출당 한 번만 보고 — await 꼴과 맨 호출 꼴을 함께 두면 같은 줄이 두 번 나옴(#1604 리뷰 · bico-backend 80건 중복)
+      - pattern-either:
+          # execute — 받는 쪽 이름 무관(스크립트의 c·s·new·prod 같은 짧은 연결 이름도 잡음)
+          - pattern: $S.execute(...)
+          # await 하는 scalar·scalars·query·merge·refresh — 비동기 세션 호출이라 받는 쪽 무관
+          - patterns:
+              - pattern: await $S.$M(...)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(scalar|scalars|query|merge|refresh)$
+          # 동기 호출과 get 은 뜻이 갈림(결과 객체 rows.scalars() · df.query · creds.refresh · HTTP·캐시 get) — 받는 쪽이 세션처럼 보일 때만
+          - patterns:
+              - pattern: $S.$M(...)
+              - pattern-not-inside: await $S.$M(...)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(get|scalar|scalars|query|merge|refresh)$
+              - metavariable-regex:
+                  metavariable: $S
+                  regex: ^(?:self\.)?_?(?:session|db|db_session|conn|connection|tx|uow)$
+          - patterns:
+              - pattern: await $S.get(...)
+              - metavariable-regex:
+                  metavariable: $S
+                  regex: ^(?:self\.)?_?(?:session|db|db_session|conn|connection|tx|uow)$

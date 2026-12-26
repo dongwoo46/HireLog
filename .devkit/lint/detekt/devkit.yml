@@ -1,0 +1,7 @@
+# devkit 기본 detekt 덮어쓰기 — detekt 1.23.8 기본 설정 위에 얹음(--build-upon-default-config · 설계 format-static-checks 10.1)
+# MaxLineLength 140 = ktlint_official 과 같은 값(기본 120 이면 ktlint 를 통과한 줄을 detekt 가 막음 — 같은 줄에 두 판정 · 실측 136건)
+# formatting 규칙 묶음은 안 씀(ktlint 가 맡음 · detekt-cli-all 에 없음 실측 2026-11-15)
+# 레포 config/detekt/detekt.yml 이 있으면 이 파일 뒤에 얹혀 레포 값이 이김
+style:
+  MaxLineLength:
+    maxLineLength: 140

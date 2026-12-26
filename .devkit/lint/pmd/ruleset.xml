@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- devkit 기본 PMD 규칙 묶음 — PMD 7.29.0 의 quickstart(처음 쓰는 레포용 묶음 · 설계 format-static-checks 10.1) · all-java 는 켜는 순간 전부 막혀 기각.
+     레포 config/pmd/ruleset.xml 이 있으면 이 파일 대신 그것. -->
+<ruleset name="devkit"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>devkit 기본 — PMD quickstart</description>
+  <rule ref="rulesets/java/quickstart.xml"/>
+</ruleset>

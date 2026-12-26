@@ -1,0 +1,33 @@
+{
+  "_source": "ESLint options per clause — the clause's enforce: line names the rule and level, this file holds its options (user decision 2026-10-14). tools/lint-config.js fails when an entry has no matching enforce item or a list rule has no entry. Selectors are from the lint survey (docs/analysis/2026-10-13-lint-frontend-map.md §2), each one fired on a sample file. Messages are shown to developers, so they are Korean.",
+  "CS20": {
+    "no-restricted-properties": [
+      { "object": "process", "property": "exit", "message": "process.exitCode = n 후 return — process.exit() 은 대기 중인 출력을 버림 (CS20)" }
+    ]
+  },
+  "AE10": {
+    "devkit/log-message-literal": { "functions": "^log(Error|Warn|Info|Debug)$", "objects": ["logger"], "methods": "^(error|warn|info|debug)$" }
+  },
+  "AE21": {
+    "no-restricted-syntax": [
+      { "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]", "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)" },
+      { "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression:matches([body.type='Literal'][body.raw='null'], [body.type='Identifier'][body.name='undefined'], [body.type='UnaryExpression'][body.operator='void'][body.argument.type='Literal'])", "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)" }
+    ]
+  },
+  "RN3": {
+    "no-restricted-syntax": [
+      { "selector": "JSXAttribute[name.name=/^(fill|stroke)$/][value.value=/^#/]", "message": "아이콘 색은 color prop 으로 (RN3)" }
+    ]
+  },
+  "RN4": {
+    "no-restricted-properties": [
+      { "object": "Font", "property": "loadAsync", "message": "폰트는 앱 설정에서 한 번에 로드 (RN4)" }
+    ],
+    "no-restricted-imports": {
+      "paths": [
+        { "name": "expo-av", "importNames": ["Video"], "message": "expo-video 사용 (RN4)" }
+      ],
+      "patterns": []
+    }
+  }
+}

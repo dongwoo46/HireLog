@@ -1,0 +1,34 @@
+rules:
+  - id: exception-text-in-response
+    languages: [python]
+    severity: WARNING
+    message: >-
+      AE8 — 예외 원문을 응답 본문에 넣습니다. 응답에는 고정 문구를, 원문은 로그로 남기세요(rules/dev-team/backend-api.md).
+    metadata:
+      devkit-clauses: [AE8]
+      limits: >-
+        Mirrors tools/check-api-errors.js raw-detail — the same response calls (PY_RESPONSE_CALLS: HTTPException
+        detail slot · response classes' body slot) and the same raw-text shapes (RAW_EXC_RE: str/repr of the
+        exception, an f-string field of it or its attribute, .args/.message/.response) on the usual exception names
+        (e · ex · exc · err · error · exception). A detail built in a helper variable first (msg = str(e)) is not seen.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: HTTPException($S, $D, ...)
+              - pattern: HTTPException(..., detail=$D, ...)
+              - pattern: $M.HTTPException($S, $D, ...)
+              - pattern: $M.HTTPException(..., detail=$D, ...)
+          - metavariable-regex:
+              metavariable: $D
+              regex: &raw >-
+                [\s\S]*?(?:\b(?:str|repr)\(\s*(?:e|ex|exc|err|error|exception)\s*\)|\{\s*(?:str\(|repr\()?(?:e|ex|exc|err|error|exception)(?:\.[\w.\[\]0-9]+)?\s*\)?\s*[}!:]|\b(?:e|ex|exc|err|error|exception)\.(?:args|message|response)\b)
+      - patterns:
+          - pattern-either:
+              - pattern: $R($D, ...)
+              - pattern: $R(..., content=$D, ...)
+          - metavariable-regex:
+              metavariable: $R
+              regex: ^(?:[\w.]*\.)?(?:JSONResponse|ORJSONResponse|UJSONResponse|PlainTextResponse|HTMLResponse|Response)$
+          - metavariable-regex:
+              metavariable: $D
+              regex: *raw
