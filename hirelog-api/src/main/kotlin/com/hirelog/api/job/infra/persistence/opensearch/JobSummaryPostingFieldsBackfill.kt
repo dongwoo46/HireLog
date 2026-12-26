@@ -26,15 +26,21 @@ class JobSummaryPostingFieldsBackfill(
         private const val BATCH_SIZE = 200
     }
 
+    /** @throws IllegalStateException 채우지 못한 문서가 있음. 나머지는 끝까지 채운 뒤 던짐 */
     fun run() {
         var filled = 0
+        var failed = 0
         // 채우지 못한 문서에서 맴돌지 않게 번호 순으로 한 번만 훑음
         var ids = findMissingAfter(0)
         while (ids.isNotEmpty()) {
-            filled += update(summaryCommand.findAllByIds(ids))
+            val summaries = summaryCommand.findAllByIds(ids)
+            val failedCount = update(summaries)
+            failed += failedCount
+            filled += summaries.size - failedCount
             ids = findMissingAfter(ids.last())
         }
         if (filled > 0) log.info("[OPENSEARCH_POSTING_FIELDS_FILLED] count={}", filled)
+        check(failed == 0) { "posting fields not filled. count=$failed" }
     }
 
     private fun findMissingAfter(lastId: Long): List<Long> {
@@ -59,6 +65,7 @@ class JobSummaryPostingFieldsBackfill(
             .mapNotNull { (it.source()?.get(Fields.ID) as? Number)?.toLong() }
     }
 
+    /** @return 채우지 못한 문서 수 */
     private fun update(summaries: List<JobSummary>): Int {
         if (summaries.isEmpty()) return 0
         val request = BulkRequest.Builder().index(INDEX_NAME)
@@ -71,7 +78,7 @@ class JobSummaryPostingFieldsBackfill(
         if (failed.isNotEmpty()) {
             log.error("[OPENSEARCH_POSTING_FIELDS_FAILED] ids={}", failed.map { it.id() })
         }
-        return summaries.size - failed.size
+        return failed.size
     }
 
     private fun fieldsOf(summary: JobSummary): Map<String, String?> =

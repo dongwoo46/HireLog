@@ -12,6 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -140,6 +141,29 @@ class JobSummaryPostingFieldsIndexTest {
         every { summaryCommand.findAllByIds(any()) } returns listOf(summary(1, PostingStatus.OPEN, null))
         initialize()
         verify { incidents.resolveAutomatically(IncidentKind.SEARCH_INDEX_INIT_FAILED) }
+    }
+
+    @Test
+    @DisplayName("일부 문서만 채우지 못해도 장애로 남기고 나머지는 채운다")
+    fun reportsPartlyFailedFill() {
+        putDocument(1)
+        putDocument(2)
+        val broken = summary(99, PostingStatus.OPEN, null)
+        every { summaryCommand.findAllByIds(any()) } returns listOf(broken, summary(2, PostingStatus.CLOSED, null))
+
+        initialize()
+
+        assertThat(idsOf(PostingStatus.CLOSED)).containsExactly(2)
+        verify { incidents.raise(IncidentKind.SEARCH_INDEX_INIT_FAILED, any(), any()) }
+        verify(exactly = 0) { incidents.resolveAutomatically(any()) }
+    }
+
+    @Test
+    @DisplayName("장애 기록까지 실패해도 서버 시작을 막지 않는다")
+    fun startsWhenReportFails() {
+        every { incidents.resolveAutomatically(any()) } throws IllegalStateException("db down")
+
+        assertThatCode { initialize() }.doesNotThrowAnyException()
     }
 
     @Test

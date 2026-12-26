@@ -34,7 +34,9 @@ class JobSummaryIndexInitializer(
                 failedStep("add posting fields") { indexManager.addPostingFields() },
                 failedStep("fill posting fields") { postingFieldsBackfill.run() },
             )
-        report(failedSteps)
+        // 장애 기록이 안 돼도 서버는 떠야 함
+        runCatching { report(failedSteps) }
+            .onFailure { log.error("[OPENSEARCH_INDEX_INIT_REPORT_FAILED] steps={}", failedSteps, it) }
         started = true
     }
 
