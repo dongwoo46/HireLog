@@ -4,9 +4,10 @@ import {
   companyHomepageUrl,
   formatMonth,
   formatWon,
+  metricLabelWithYear,
   metricOrigin,
   metricValue,
-  pensionEmptyMessage,
+  sourceEmptyMessage,
 } from "../src/utils/companyInfo.ts";
 
 test("원 단위 금액을 억과 만으로 읽기 쉽게 바꾼다", () => {
@@ -57,13 +58,37 @@ test("국민연금 달을 읽기 쉽게 바꾼다", () => {
   assert.equal(formatMonth("2026-01"), "2026년 1월");
 });
 
-test("국민연금 값이 없는 이유를 말로 바꾼다", () => {
-  assert.match(pensionEmptyMessage("PENDING", null), /아직/);
-  assert.match(pensionEmptyMessage("FAILED", null), /읽지 못했어요/);
-  assert.match(pensionEmptyMessage("NO_MATCH", "NAME_NOT_FOUND"), /이름/);
-  assert.match(pensionEmptyMessage("NO_MATCH", "NO_EVIDENCE"), /주소/);
-  assert.match(
-    pensionEmptyMessage("NO_MATCH", "모르는 값"),
-    /확인하지 못했어요/,
+test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () => {
+  const message = (
+    source: "NPS" | "FSC",
+    status: "PENDING" | "FAILED" | "NO_MATCH",
+    reason?: string,
+  ) => sourceEmptyMessage(source, { status, reason });
+
+  assert.match(message("NPS", "PENDING"), /아직 국민연금/);
+  assert.match(message("FSC", "PENDING"), /아직 금융위/);
+  assert.match(message("FSC", "FAILED"), /금융위 자료를 읽지 못했어요/);
+  assert.match(message("NPS", "NO_MATCH", "NAME_NOT_FOUND"), /사업장이 없어요/);
+  assert.match(message("FSC", "NO_MATCH", "NAME_NOT_FOUND"), /법인이 없어요/);
+  assert.match(message("NPS", "NO_MATCH", "NO_EVIDENCE"), /주소/);
+  assert.match(message("FSC", "NO_MATCH", "NO_EVIDENCE"), /사업자번호/);
+  assert.match(message("FSC", "NO_MATCH", "BASIS_NOT_MATCHED"), /국민연금에서/);
+  assert.match(message("FSC", "NO_MATCH", "모르는 값"), /확인하지 못했어요/);
+});
+
+test("영업이익은 원으로 적고 적자는 음수로 보여준다", () => {
+  const metric = {
+    type: "OPERATING_PROFIT",
+    value: -3485570000,
+    source: "FSC",
+    baseDate: "2018-12-31",
+  } as const;
+  assert.equal(metricValue(metric), "-34억 8,557만원");
+  assert.equal(metricOrigin(metric), "금융위 · 2018-12-31 기준");
+  assert.equal(metricLabelWithYear(metric), "영업이익 2018");
+  assert.equal(metricLabelWithYear({ ...metric, baseDate: null }), "영업이익");
+  assert.equal(
+    metricLabelWithYear({ ...metric, type: "EMPLOYEES" }),
+    "사원 수",
   );
 });

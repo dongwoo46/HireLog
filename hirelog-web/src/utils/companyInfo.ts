@@ -1,5 +1,5 @@
 import type { CompanyMetricType, CompanyMetricView } from "../types/jobSummary";
-import type { CompanySourceStatus } from "../types/company";
+import type { CompanySourceView } from "../types/company";
 
 const JO = 1_000_000_000_000;
 const EOK = 100_000_000;
@@ -32,6 +32,7 @@ export function companyHomepageUrl(homepage?: string | null): string | null {
 
 export const METRIC_LABELS: Record<CompanyMetricType, string> = {
   SALES: "매출액",
+  OPERATING_PROFIT: "영업이익",
   AVERAGE_SALARY: "평균 연봉",
   ESTIMATED_SALARY: "추정 연봉",
   EMPLOYEES: "사원 수",
@@ -39,8 +40,15 @@ export const METRIC_LABELS: Record<CompanyMetricType, string> = {
   LEFT: "최근 1년 퇴사",
 };
 
+/** 매출과 영업이익은 해가 서로 다를 수 있어 연도를 붙임. 예: 영업이익 2018 */
+export const metricLabelWithYear = ({ type, baseDate }: CompanyMetricView) =>
+  baseDate && (type === "SALES" || type === "OPERATING_PROFIT")
+    ? `${METRIC_LABELS[type]} ${baseDate.slice(0, 4)}`
+    : METRIC_LABELS[type];
+
 const WON_METRICS: CompanyMetricType[] = [
   "SALES",
+  "OPERATING_PROFIT",
   "AVERAGE_SALARY",
   "ESTIMATED_SALARY",
 ];
@@ -48,6 +56,7 @@ const WON_METRICS: CompanyMetricType[] = [
 const SOURCE_LABELS: Record<string, string> = {
   NPS: "국민연금",
   KODATA: "한국평가데이터",
+  FSC: "금융위",
 };
 
 export const metricValue = ({ type, value }: CompanyMetricView) =>
@@ -64,26 +73,45 @@ export function formatMonth(month: string): string {
   return `${year}년 ${Number(number)}월`;
 }
 
-const NO_MATCH_MESSAGES: Record<string, string> = {
-  NAME_NOT_FOUND:
-    "국민연금 자료에 이름이 같은 사업장이 없어요. 가입자가 3명보다 적은 법인은 자료에 나오지 않아요.",
-  NO_EVIDENCE:
-    "이름이 같은 사업장은 있지만 주소나 사원 수가 달라 같은 회사인지 확인하지 못했어요.",
-  SEVERAL_MATCHED:
-    "조건이 맞는 사업장이 여러 곳이라 어느 회사인지 확인하지 못했어요.",
-  TOO_MANY_WORKPLACES:
-    "이름이 비슷한 사업장이 너무 많아 어느 회사인지 확인하지 못했어요.",
+type GovSource = "NPS" | "FSC";
+
+const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
+  NPS: {
+    NAME_NOT_FOUND:
+      "국민연금 자료에 이름이 같은 사업장이 없어요. 가입자가 3명보다 적은 법인은 자료에 나오지 않아요.",
+    NO_EVIDENCE:
+      "이름이 같은 사업장은 있지만 주소나 사원 수가 달라 같은 회사인지 확인하지 못했어요.",
+    SEVERAL_MATCHED:
+      "조건이 맞는 사업장이 여러 곳이라 어느 회사인지 확인하지 못했어요.",
+    TOO_MANY_WORKPLACES:
+      "이름이 비슷한 사업장이 너무 많아 어느 회사인지 확인하지 못했어요.",
+  },
+  FSC: {
+    NAME_NOT_FOUND: "금융위 자료에 이름이 같은 법인이 없어요.",
+    NO_EVIDENCE:
+      "이름이 같은 법인은 있지만 사업자번호가 달라 같은 회사인지 확인하지 못했어요.",
+    SEVERAL_MATCHED:
+      "조건이 맞는 법인이 여러 곳이라 어느 회사인지 확인하지 못했어요.",
+    TOO_MANY_CORPORATIONS:
+      "이름이 비슷한 법인이 너무 많아 어느 회사인지 확인하지 못했어요.",
+    BASIS_NOT_MATCHED:
+      "국민연금에서 회사를 확인하지 못해 금융위 자료는 찾지 않았어요.",
+  },
 };
 
-/** 국민연금 칸이 비어 있는 이유 */
-export function pensionEmptyMessage(
-  status: CompanySourceStatus,
-  reason?: string | null,
+/** 정부 출처 칸이 비어 있는 이유 */
+export function sourceEmptyMessage(
+  source: GovSource,
+  { status, reason }: CompanySourceView<unknown>,
 ): string {
+  const label = SOURCE_LABELS[source];
   if (status === "FAILED")
-    return "국민연금 자료를 읽지 못했어요. 다음 회차에 다시 읽어요.";
-  if (status !== "NO_MATCH") return "아직 국민연금 자료를 읽지 않았어요.";
-  return NO_MATCH_MESSAGES[reason ?? ""] ?? "같은 회사인지 확인하지 못했어요.";
+    return `${label} 자료를 읽지 못했어요. 다음 회차에 다시 읽어요.`;
+  if (status !== "NO_MATCH") return `아직 ${label} 자료를 읽지 않았어요.`;
+  return (
+    NO_MATCH_MESSAGES[source][reason ?? ""] ??
+    "같은 회사인지 확인하지 못했어요."
+  );
 }
 
 /** 추정 연봉이 보이는 자리마다 함께 적음 */

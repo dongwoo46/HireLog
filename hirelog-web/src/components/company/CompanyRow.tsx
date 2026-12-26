@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { CompanyProfileListView } from "../../types/company";
 import {
-  METRIC_LABELS,
+  metricLabelWithYear,
   metricOrigin,
   metricValue,
 } from "../../utils/companyInfo";
@@ -21,11 +21,11 @@ export function CompanyRow({ company }: { company: CompanyProfileListView }) {
           )}
         </div>
         {company.summary.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {company.summary.map((metric) => (
               <div key={metric.type} title={metricOrigin(metric)}>
                 <dt className="text-xs text-gray-500">
-                  {METRIC_LABELS[metric.type]}
+                  {metricLabelWithYear(metric)}
                 </dt>
                 <dd className="mt-0.5 text-sm font-bold text-gray-900">
                   {metricValue(metric)}
