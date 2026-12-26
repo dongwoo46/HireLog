@@ -1,6 +1,7 @@
 ﻿import axios from 'axios';
 import { apiClient } from '../utils/apiClient';
 import type {
+  CompanyInfoView,
   CoverLetterView,
   HiringStage,
   HiringStageView,
@@ -74,6 +75,12 @@ export const jdSummaryService = {
       ...data,
       id: data.id || data.summaryId || id,
     };
+  },
+
+  /** 아직 모으지 못한 회사는 204 라 null */
+  getCompany: async (id: number): Promise<CompanyInfoView | null> => {
+    const response = await apiClient.get<CompanyInfoView>(`/job-summary/${id}/company`);
+    return response.status === 204 ? null : response.data;
   },
 
   requestText: async (data: JobSummaryTextReq): Promise<void> => {

@@ -223,6 +223,7 @@ class VisitDetailsTest(unittest.TestCase):
             lambda url, html: got.append((url, html)),
             lambda url, exc: failed.append((url, type(exc))),
             7,
+            wanted_collector._detail_html,
         )
         return page, got, failed
 
@@ -249,13 +250,31 @@ class VisitDetailsTest(unittest.TestCase):
         page.wait_for_timeout = lambda _: blocked.append("https://www.wanted.co.kr/api/x")
 
         with self.assertRaises(CollectBlockedError):
-            _visit_details(page, ["a", "b"], blocked, lambda *_: None, lambda *_: None, 7)
+            _visit_details(
+                page, ["a", "b"], blocked, lambda *_: None, lambda *_: None, 7,
+                wanted_collector._detail_html,
+            )
 
         self.assertEqual(page.current, "a")
 
     def test_데이터_요청이_차단돼도_중단한다(self):
         with self.assertRaises(CollectBlockedError):
             self.visit({"a": 200}, blocked=["https://www.wanted.co.kr/api/x"])
+
+
+class VisitCompaniesTest(unittest.TestCase):
+
+    def test_회사는_태그_로딩을_기다리지_않고_15초_간격으로_읽는다(self):
+        page, got = _DetailPage({"a": 200, "b": 200}), []
+        page.wait_for_function = mock.Mock(side_effect=AssertionError("태그 대기"))
+        with mock.patch.object(wanted_collector, "sync_playwright"), mock.patch.object(
+            wanted_collector, "_launch"
+        ), mock.patch.object(wanted_collector, "_new_page", return_value=page):
+            wanted_collector.collect_companies(
+                ["a", "b"], lambda url, _: got.append(url), mock.Mock()
+            )
+
+        self.assertEqual((got, page.waits), (["a", "b"], [15_000]))
 
 
 class WantedHostTest(unittest.TestCase):

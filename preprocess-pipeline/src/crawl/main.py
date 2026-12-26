@@ -29,6 +29,7 @@ from crawl.candidate_repository import (
     fetch_known_urls_until,
     insert_candidates,
 )
+from crawl.company_runner import run_companies
 from crawl.database import read_dsn
 from crawl.detail_runner import run_details
 from crawl.list_pages import ListEnd
@@ -58,6 +59,8 @@ MAX_SCROLLS_LIMIT = 20
 RECOVERY_MAX_SCROLLS = 100
 DEFAULT_MAX_DETAILS = 40
 MAX_DETAILS_LIMIT = 300
+# 회사 페이지는 한 회차에 조금씩만. 하루 최대 240곳(사용자 결정 2026-12-27)
+MAX_COMPANIES = 10
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -242,6 +245,7 @@ def _collect(
             report.listed_urls if read_lists else None,
             report.details,
         )
+        run_companies(settings.dsn, MAX_COMPANIES, report.companies)
     except CollectBlockedError as exc:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)

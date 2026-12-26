@@ -1,0 +1,115 @@
+# src/crawl/company_repository.py
+#
+# 회사 정보(company_profile, company_source_data) 저장
+
+from typing import Any, Dict, List, NamedTuple
+
+from psycopg.types.json import Jsonb
+
+from crawl.candidate_repository import MAX_GONE_ATTEMPTS
+from crawl.database import connect
+from domain.job_platform import JobPlatform
+
+SOURCE_WANTED = "WANTED"
+_MAX_ERROR_LENGTH = 500
+
+# 1차 필터를 통과한 공고(detail 이 있는 행)의 회사만. 이미 모은 회사는 다시 읽지 않음(사용자 결정 2026-12-27)
+# 세 번 실패한 회사는 12시간마다 재시도. 매시간 같은 페이지를 두드리지 않기 위함
+_SELECT_TARGETS_SQL = """
+SELECT posted.external_id, posted.name
+  FROM (SELECT detail #>> '{payload,company,company_id}' AS external_id,
+               (array_agg(brand_name ORDER BY id DESC))[1] AS name,
+               max(id) AS latest_id
+          FROM crawl_candidate
+         WHERE platform = %s AND detail IS NOT NULL
+         GROUP BY 1) posted
+  LEFT JOIN company_profile profile
+    ON profile.platform = %s AND profile.external_id = posted.external_id
+  LEFT JOIN company_source_data data
+    ON data.company_profile_id = profile.id AND data.source = %s
+ WHERE posted.external_id ~ '^[0-9]+$'
+   AND (data.id IS NULL
+        OR (data.status = 'PENDING'
+            AND (data.attempt_count < 3
+                 OR data.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
+ ORDER BY COALESCE(data.attempt_count, 0), posted.latest_id DESC
+ LIMIT %s
+"""
+_UPSERT_PROFILE_SQL = """
+INSERT INTO company_profile (platform, external_id, name) VALUES (%s, %s, %s)
+ON CONFLICT (platform, external_id) DO UPDATE SET name = EXCLUDED.name
+RETURNING id
+"""
+_SAVE_SQL = """
+INSERT INTO company_source_data (company_profile_id, source, status, payload, fetched_at)
+VALUES (%s, %s, 'FETCHED', %s, timezone('Asia/Seoul', now()))
+ON CONFLICT (company_profile_id, source) DO UPDATE
+   SET status = 'FETCHED', payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at,
+       attempt_count = 0, gone_count = 0, last_error = NULL,
+       updated_at = timezone('Asia/Seoul', now())
+"""
+_FAILURE_SQL = """
+INSERT INTO company_source_data (company_profile_id, source, attempt_count, gone_count, last_error)
+VALUES (%s, %s, 1, %s, %s)
+ON CONFLICT (company_profile_id, source) DO UPDATE
+   SET attempt_count = company_source_data.attempt_count + 1,
+       gone_count = company_source_data.gone_count + EXCLUDED.gone_count,
+       last_error = EXCLUDED.last_error, updated_at = timezone('Asia/Seoul', now())
+ WHERE company_source_data.status = 'PENDING'
+"""
+_GIVE_UP_SQL = """
+UPDATE company_source_data data
+   SET status = 'GONE', updated_at = timezone('Asia/Seoul', now())
+  FROM company_profile profile
+ WHERE profile.id = data.company_profile_id AND profile.platform = %s
+   AND profile.external_id = ANY(%s)
+   AND data.source = %s AND data.status = 'PENDING' AND data.gone_count >= %s
+"""
+
+
+class CompanyTarget(NamedTuple):
+    external_id: str
+    name: str
+
+
+def fetch_company_targets(dsn: str, limit: int) -> List[CompanyTarget]:
+    """아직 모으지 않은 회사. 최근 공고의 회사 먼저, 실패한 회사는 뒤로."""
+    platform = JobPlatform.WANTED.value
+    with connect(dsn) as connection:
+        rows = connection.execute(
+            _SELECT_TARGETS_SQL, (platform, platform, SOURCE_WANTED, limit)
+        ).fetchall()
+        return [CompanyTarget(*row) for row in rows]
+
+
+def save_company(dsn: str, target: CompanyTarget, payload: Dict[str, Any]) -> None:
+    with connect(dsn) as connection:
+        profile_id = _upsert_profile(connection, target)
+        connection.execute(_SAVE_SQL, (profile_id, SOURCE_WANTED, Jsonb(payload)))
+
+
+def record_company_failure(
+    dsn: str, target: CompanyTarget, message: str, gone: bool
+) -> None:
+    with connect(dsn) as connection:
+        profile_id = _upsert_profile(connection, target)
+        connection.execute(
+            _FAILURE_SQL,
+            (profile_id, SOURCE_WANTED, int(gone), message[:_MAX_ERROR_LENGTH]),
+        )
+
+
+def give_up_gone_companies(dsn: str, external_ids: List[str]) -> None:
+    """사라진 회사 페이지 중 정해진 횟수만큼 확인한 것을 포기한다."""
+    with connect(dsn) as connection:
+        connection.execute(
+            _GIVE_UP_SQL,
+            (JobPlatform.WANTED.value, external_ids, SOURCE_WANTED, MAX_GONE_ATTEMPTS),
+        )
+
+
+def _upsert_profile(connection, target: CompanyTarget) -> int:
+    return connection.execute(
+        _UPSERT_PROFILE_SQL,
+        (JobPlatform.WANTED.value, target.external_id, target.name),
+    ).fetchone()[0]
