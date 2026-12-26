@@ -34,7 +34,7 @@ import { useAuthStore } from '../store/authStore';
 import {
   HIRING_STAGE_LABELS,
   HIRING_STAGE_RESULT_LABELS,
-  COMPANY_SIZE_LABELS,
+  COMPANY_SIZE_LABELS, isKnownValue,
   type HiringStage,
   type HiringStageResult,
   type HiringStageView,
@@ -95,7 +95,6 @@ const DOMAIN_LABELS: Record<string, string> = {
   OTHER: '기타',
 };
 
-const shouldShowSize = (value?: string) => !!value;
 
 const JobSummaryDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -523,12 +522,17 @@ const JobSummaryDetailPage = () => {
           <h1 className="mb-1 text-3xl font-black">{jd.brandName}</h1>
           <h2 className="text-lg font-semibold">{jd.brandPositionName}</h2>
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/95">
-            <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1">
-              {jd.companyDomain ? (DOMAIN_LABELS[jd.companyDomain] ?? jd.companyDomain) : '-'}
-            </span>
-            {shouldShowSize(jd.companySize) && (
+            {jd.careerYears && (
+              <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1">{jd.careerYears}</span>
+            )}
+            {isKnownValue(jd.companyDomain) && (
               <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1">
-                {jd.companySize ? (COMPANY_SIZE_LABELS[jd.companySize as keyof typeof COMPANY_SIZE_LABELS] ?? jd.companySize) : '-'}
+                {DOMAIN_LABELS[jd.companyDomain] ?? jd.companyDomain}
+              </span>
+            )}
+            {isKnownValue(jd.companySize) && (
+              <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1">
+                {COMPANY_SIZE_LABELS[jd.companySize as keyof typeof COMPANY_SIZE_LABELS] ?? jd.companySize}
               </span>
             )}
           </div>
@@ -869,11 +873,19 @@ const TechStackBlock = ({ tags, delay = 0 }: { tags: string[]; delay?: number })
   </div>
 );
 
+// 원문 그대로 수집한 글은 단계 목록이 아니라 문단이라 단계로 쪼개지 않음
+const MAX_STEPS = 8;
+const MAX_STEP_LENGTH = 30;
+
 const RecruitmentProcessBlock = ({ content, delay = 0 }: { content: string; delay?: number }) => {
   const steps = content
-    .split(/\n|→|->/)
+    .split(/\n|→|->|-＞/)
     .map((s) => s.replace(/^[-•*\d.]\s*/, '').trim())
     .filter(Boolean);
+
+  if (steps.length > MAX_STEPS || steps.some((step) => step.length > MAX_STEP_LENGTH)) {
+    return <Block title="채용 프로세스" content={content} icon={TbRoute} delay={delay} />;
+  }
 
   return (
     <div
@@ -916,6 +928,13 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
       ? jd.techStack.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
       : [];
 
+  // LLM 없이 수집한 공고는 분석 항목이 모두 비고, summaryText 는 요약이 아니라 회사 소개
+  const hasStrategy = [
+    jd.idealCandidate, jd.mustHaveSignals, jd.considerations,
+    jd.preparationFocus, jd.proofPointsAndMetrics, jd.transferableStrengthsAndGapPlan
+  ].some(Boolean);
+  const hasInterview = [jd.storyAngles, jd.insights, jd.questionsToAsk].some(Boolean);
+
   return (
     <div className="space-y-6">
       {jd.sourceUrl && (
@@ -934,7 +953,7 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
       <SectionDivider label="공고 핵심 정보" />
       <div className="grid gap-6 md:grid-cols-2">
         <div className="col-span-1 md:col-span-2">
-          <Block title="요약" content={jd.summaryText} icon={TbNotes} delay={0} />
+          <Block title={hasStrategy || hasInterview ? '요약' : '회사 소개'} content={jd.summaryText} icon={TbNotes} delay={0} />
         </div>
         <div className="col-span-1 md:col-span-2">
           <Block title="주요 업무" content={jd.responsibilities} icon={TbBriefcase} delay={100} />
@@ -974,43 +993,51 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
       </div>
 
       {/* 지원 전략 */}
-      <SectionDivider label="지원 전략" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="col-span-1 md:col-span-2">
-          <Block title="이상적인 후보자" content={jd.idealCandidate} icon={TbTarget} delay={440} />
+      {hasStrategy && (
+        <>
+        <SectionDivider label="지원 전략" />
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="col-span-1 md:col-span-2">
+            <Block title="이상적인 후보자" content={jd.idealCandidate} icon={TbTarget} delay={440} />
+          </div>
+          <div className="col-span-1">
+            <Block title="필수 신호" content={jd.mustHaveSignals} icon={TbShieldCheck} delay={460} />
+          </div>
+          <div className="col-span-1">
+            <Block title="고려사항" content={jd.considerations} icon={TbAlertCircle} delay={480} />
+          </div>
+          <div className="col-span-1">
+            <Block title="준비 포인트" content={jd.preparationFocus} icon={TbBulb} delay={500} />
+          </div>
+          <div className="col-span-1">
+            <Block title="증명 포인트" content={jd.proofPointsAndMetrics} icon={TbDiscount} useProofMetricsLayout delay={520} />
+          </div>
+          <div className="col-span-1 md:col-span-2">
+            <Block title="강점 및 보완점" content={jd.transferableStrengthsAndGapPlan} icon={TbScale} delay={540} />
+          </div>
         </div>
-        <div className="col-span-1">
-          <Block title="필수 신호" content={jd.mustHaveSignals} icon={TbShieldCheck} delay={460} />
-        </div>
-        <div className="col-span-1">
-          <Block title="고려사항" content={jd.considerations} icon={TbAlertCircle} delay={480} />
-        </div>
-        <div className="col-span-1">
-          <Block title="준비 포인트" content={jd.preparationFocus} icon={TbBulb} delay={500} />
-        </div>
-        <div className="col-span-1">
-          <Block title="증명 포인트" content={jd.proofPointsAndMetrics} icon={TbDiscount} useProofMetricsLayout delay={520} />
-        </div>
-        <div className="col-span-1 md:col-span-2">
-          <Block title="강점 및 보완점" content={jd.transferableStrengthsAndGapPlan} icon={TbScale} delay={540} />
-        </div>
-      </div>
+        </>
+      )}
 
       {/* 면접 준비 */}
-      <SectionDivider label="면접 준비" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="col-span-1 md:col-span-2">
-          <Block title="스토리 앵글" content={jd.storyAngles} icon={TbStars} delay={560} />
-        </div>
-        {jd.insights && (
+      {hasInterview && (
+        <>
+        <SectionDivider label="면접 준비" />
+        <div className="grid gap-6 md:grid-cols-2">
           <div className="col-span-1 md:col-span-2">
-            <Block title="인사이트" content={jd.insights} icon={TbEye} delay={580} />
+            <Block title="스토리 앵글" content={jd.storyAngles} icon={TbStars} delay={560} />
           </div>
-        )}
-        <div className="col-span-1 md:col-span-2">
-          <Block title="면접 질문" content={jd.questionsToAsk} icon={TbMessages} delay={600} />
+          {jd.insights && (
+            <div className="col-span-1 md:col-span-2">
+              <Block title="인사이트" content={jd.insights} icon={TbEye} delay={580} />
+            </div>
+          )}
+          <div className="col-span-1 md:col-span-2">
+            <Block title="면접 질문" content={jd.questionsToAsk} icon={TbMessages} delay={600} />
+          </div>
         </div>
-      </div>
+        </>
+      )}
     </div>
   );
 };

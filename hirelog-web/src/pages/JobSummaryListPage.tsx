@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TbMessageCircle } from 'react-icons/tb';
 import { toast } from 'react-toastify';
-import { COMPANY_SIZE_LABELS } from '../types/jobSummary';
+import { COMPANY_SIZE_LABELS, isKnownValue } from '../types/jobSummary';
 import type { CareerType, JobSummarySearchReq, JobSummaryView } from '../types/jobSummary';
 import { jdSummaryService } from '../services/jdSummaryService';
 import { JobSummaryCard } from '../components/JobSummaryCard';
@@ -313,12 +313,12 @@ const JobSummaryListPage = () => {
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
                         {CAREER_TYPE_LABELS[jd.careerType] ?? jd.careerType}
                       </span>
-                      {jd.companyDomain && (
+                      {isKnownValue(jd.companyDomain) && (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                           {COMPANY_DOMAIN_LABELS[jd.companyDomain] ?? jd.companyDomain}
                         </span>
                       )}
-                      {jd.companySize && (
+                      {isKnownValue(jd.companySize) && (
                         <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
                           {COMPANY_SIZE_LABELS[jd.companySize as keyof typeof COMPANY_SIZE_LABELS] ?? jd.companySize}
                         </span>

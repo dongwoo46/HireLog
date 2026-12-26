@@ -68,7 +68,7 @@ test("등록과 내 목록은 키 없이 MCP 요청 표시로 부른다", async 
   assert.ok(calls.every((call) => call.headers["X-Hirelog-Client"] === "mcp"));
 });
 
-test("공고 조회와 장애 기록에는 MCP 요청 표시를 싣지 않는다", async () => {
+test("공고 조회에도 MCP 요청 표시를 싣는다", async () => {
   const calls = stubFetch();
   const client = await connect();
 
@@ -76,7 +76,7 @@ test("공고 조회와 장애 기록에는 MCP 요청 표시를 싣지 않는다
   await client.callTool({ name: "jd_list", arguments: { size: 3 } });
 
   assert.equal(calls[0].url, "http://localhost:1/api/public/incidents?status=OPEN&page=0&size=100");
-  assert.ok(calls.every((call) => call.headers["X-Hirelog-Client"] === undefined));
+  assert.ok(calls.every((call) => call.headers["X-Hirelog-Client"] === "mcp"));
 });
 
 test("API 가 실패하면 상태 코드만 알리고 내부 주소와 오류 본문은 숨긴다", async () => {

@@ -4,7 +4,7 @@ import { TbBookmark, TbBookmarkFilled } from 'react-icons/tb';
 import { toast } from 'react-toastify';
 import { jdSummaryService } from '../services/jdSummaryService';
 import { useAuthStore } from '../store/authStore';
-import { COMPANY_SIZE_LABELS } from '../types/jobSummary';
+import { COMPANY_SIZE_LABELS, isKnownValue } from '../types/jobSummary';
 import type { JobSummaryView } from '../types/jobSummary';
 
 interface Props {
@@ -38,7 +38,6 @@ const DOMAIN_LABELS: Record<string, string> = {
 
 const toDomainLabel = (value?: string) => (value ? DOMAIN_LABELS[value] ?? value : '-');
 const toSizeLabel = (value?: string) => (value ? COMPANY_SIZE_LABELS[value as keyof typeof COMPANY_SIZE_LABELS] ?? value : '-');
-const shouldShowSize = (value?: string) => !!value;
 
 export const JobSummaryCard: React.FC<Props> = ({ summary }) => {
   const navigate = useNavigate();
@@ -111,10 +110,12 @@ export const JobSummaryCard: React.FC<Props> = ({ summary }) => {
           <span className="rounded-full bg-[#4CDFD5]/15 px-2 py-0.5 text-[10px] font-semibold text-[#2ca9a1] sm:px-2.5 sm:text-xs">
             {summary.careerType === 'NEW' ? '신입' : summary.careerType === 'EXPERIENCED' ? '경력' : '무관'}
           </span>
-          <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600 sm:px-2.5 sm:text-xs">
-            {toDomainLabel(summary.companyDomain)}
-          </span>
-          {shouldShowSize(summary.companySize) && (
+          {isKnownValue(summary.companyDomain) && (
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600 sm:px-2.5 sm:text-xs">
+              {toDomainLabel(summary.companyDomain)}
+            </span>
+          )}
+          {isKnownValue(summary.companySize) && (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 sm:px-2.5 sm:text-xs">
               {toSizeLabel(summary.companySize)}
             </span>
