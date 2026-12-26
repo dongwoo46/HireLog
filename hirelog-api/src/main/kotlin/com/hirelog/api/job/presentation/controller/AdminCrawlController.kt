@@ -1,6 +1,10 @@
 package com.hirelog.api.job.presentation.controller
 
+import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.job.application.crawl.CrawlCandidateReadService
 import com.hirelog.api.job.application.crawl.port.AdminCrawlPort
+import com.hirelog.api.job.application.crawl.view.CrawlCandidateResult
+import com.hirelog.api.job.presentation.controller.dto.response.AdminCrawlCandidateRes
 import com.hirelog.api.job.presentation.controller.dto.response.AdminCrawlStartRes
 import com.hirelog.api.job.presentation.controller.dto.response.AdminCrawlStatusRes
 import org.springframework.http.ResponseEntity
@@ -8,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
@@ -20,8 +25,17 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/admin/crawl")
 @PreAuthorize("hasRole('ADMIN')")
 class AdminCrawlController(
-    private val adminCrawlPort: AdminCrawlPort
+    private val adminCrawlPort: AdminCrawlPort,
+    private val candidateReadService: CrawlCandidateReadService
 ) {
+
+    @GetMapping("/wanted/candidates")
+    fun getCandidates(
+        @RequestParam result: CrawlCandidateResult?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<PagedResult<AdminCrawlCandidateRes>> =
+        ResponseEntity.ok(candidateReadService.findPage(result, page, size).map { AdminCrawlCandidateRes.from(it) })
 
     @PostMapping("/wanted")
     fun startWanted(): ResponseEntity<AdminCrawlStartRes> =

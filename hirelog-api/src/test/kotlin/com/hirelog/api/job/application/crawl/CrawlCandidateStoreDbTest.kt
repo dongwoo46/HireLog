@@ -10,6 +10,7 @@ import com.hirelog.api.common.config.properties.LlmProperties
 import com.hirelog.api.company.application.CompanyCandidateWriteService
 import com.hirelog.api.incident.application.IncidentWriteService
 import com.hirelog.api.job.application.crawl.port.CrawlCandidateCommand
+import com.hirelog.api.job.application.crawl.view.CrawlCandidateResult
 import com.hirelog.api.job.application.intake.JdIntakePolicy
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.pipeline.PostLlmProcessor
@@ -56,7 +57,7 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
         RuleBasedJobSummarizer::class, JdIntakePolicy::class, PostLlmProcessor::class,
         JobSummaryWriteService::class, BrandWriteService::class, BrandPositionWriteService::class,
         CompanyCandidateWriteService::class, OutboxEventWriteService::class,
-        IncidentWriteService::class
+        IncidentWriteService::class, CrawlCandidateReadService::class
     )
     class StoreConfig {
         @Bean
@@ -71,6 +72,9 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
 
     @Autowired
     private lateinit var candidates: CrawlCandidateCommand
+
+    @Autowired
+    private lateinit var logs: CrawlCandidateReadService
 
     @Autowired
     private lateinit var summaries: JobSummaryQuery
@@ -220,5 +224,47 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
 
         assertThat(statusOf(id)).isEqualTo("SUBMITTED")
         assertThat(textsOf("SELECT position_name FROM job_summary")).containsExactly("UNKNOWN")
+    }
+
+    private fun titlesOf(result: CrawlCandidateResult?): List<String> =
+        logs.findPage(result, 0, 20).items.map { it.positionName }
+
+    @Test
+    @DisplayName("공고별 수집 결과를 걸러 보고, 다시 시도 중인 공고도 실패로 보여준다")
+    fun findsLogsByResult() {
+        insert(1, "저장됨", "SUBMITTED")
+        insert(2, "제외됨", "EXCLUDED", detail = null)
+        insert(3, "내려감", "FAILED", detail = null)
+        val retrying = insert(4, "다시 시도 중", "PENDING", detail = null)
+        insert(5, "대기", "BASELINE", detail = null)
+        insert(6, "중복", "DUPLICATE")
+        jdbc.update("UPDATE crawl_candidate SET filter_reason = 'LOCATION' WHERE status = 'EXCLUDED'")
+        jdbc.update("UPDATE crawl_candidate SET attempt_count = 2, last_error = 'timeout' WHERE id = ?", retrying)
+
+        assertThat(titlesOf(CrawlCandidateResult.SAVED)).containsExactly("저장됨")
+        assertThat(titlesOf(CrawlCandidateResult.FAILED)).containsExactlyInAnyOrder("내려감", "다시 시도 중")
+        assertThat(titlesOf(CrawlCandidateResult.WAITING)).containsExactly("대기")
+        assertThat(titlesOf(CrawlCandidateResult.DUPLICATE)).containsExactly("중복")
+        assertThat(titlesOf(null)).hasSize(6)
+        val excluded = logs.findPage(CrawlCandidateResult.EXCLUDED, 0, 20).items.single()
+        assertThat(excluded.filterReason).isEqualTo("LOCATION")
+        val failed = logs.findPage(CrawlCandidateResult.FAILED, 0, 20).items.single { it.id == retrying }
+        assertThat(failed.result).isEqualTo(CrawlCandidateResult.FAILED)
+        assertThat(failed.lastError).isEqualTo("timeout")
+        assertThat(failed.attemptCount).isEqualTo(2)
+    }
+
+    @Test
+    @DisplayName("최근에 처리한 공고부터 쪽을 나눠 보여준다")
+    fun pagesLogsNewestFirst() {
+        val ids = (1..3).map { insert(it, "공고 $it", "SUBMITTED") }
+        ids.forEachIndexed { index, id ->
+            jdbc.update("UPDATE crawl_candidate SET updated_at = now() - make_interval(hours => ?) WHERE id = ?", index, id)
+        }
+
+        val page = logs.findPage(null, 0, 2)
+
+        assertThat(page.items.map { it.positionName }).containsExactly("공고 1", "공고 2")
+        assertThat(page.totalElements).isEqualTo(3)
     }
 }

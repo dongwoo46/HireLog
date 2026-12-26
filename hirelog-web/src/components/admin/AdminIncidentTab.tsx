@@ -1,6 +1,7 @@
 import { useIncidents } from '../../hooks/useIncidents';
 import type { AdminCrawlRun, AdminIncident, AdminIncidentOverview, IncidentStatus } from '../../types/admin';
 import { Pagination } from '../common/Pagination';
+import { AdminCrawlCandidateList } from './AdminCrawlCandidateList';
 
 const TYPE_LABELS: Record<string, string> = {
     BLOCKED: '원티드 차단',
@@ -150,6 +151,8 @@ export default function AdminIncidentTab() {
                     <Pagination currentPage={runPage} totalPages={runs.totalPages} onPageChange={setRunPage} />
                 </section>
             )}
+
+            <AdminCrawlCandidateList />
 
             <h3 className="text-sm font-bold text-gray-900">장애</h3>
             <div className="flex gap-2">
