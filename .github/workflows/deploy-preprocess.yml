@@ -79,17 +79,18 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_ACTOR: ${{ github.actor }}
           CRAWL_RELAYS: ${{ secrets.CRAWL_RELAYS }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         with:
           host: ${{ secrets.SERVER_API_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: GHCR_TOKEN,GH_ACTOR,CRAWL_RELAYS
+          envs: GHCR_TOKEN,GH_ACTOR,CRAWL_RELAYS,DATA_GO_KR_KEY
           script: |
             set -e
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
 
-            export CRAWL_RELAYS
+            export CRAWL_RELAYS DATA_GO_KR_KEY
             export GITHUB_USERNAME=${{ github.repository_owner }}
             export PREPROCESS_IMAGE=ghcr.io/dongwoo46/hirelog-preprocess:${{ needs.build.outputs.image_tag }}
             WORKDIR=/home/hirelog
@@ -118,7 +119,8 @@ jobs:
               echo "✅ Disk usage OK, skip cleanup"
             fi
 
-            docker image prune -af
+            # 같은 서버에서 도는 API 시험의 이미지를 지워 API 배포가 실패한 적 있음(2026-12-27)
+            docker image prune -af --filter "until=72h"
             docker builder prune -af
 
             docker pull $PREPROCESS_IMAGE

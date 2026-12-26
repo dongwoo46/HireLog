@@ -4,6 +4,7 @@
 
 from typing import Any, Dict, List, NamedTuple
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from crawl.candidate_repository import MAX_GONE_ATTEMPTS
@@ -11,7 +12,7 @@ from crawl.database import connect
 from domain.job_platform import JobPlatform
 
 SOURCE_WANTED = "WANTED"
-_MAX_ERROR_LENGTH = 500
+MAX_ERROR_LENGTH = 500
 
 # 1차 필터를 통과한 공고(detail 이 있는 행)의 회사만. 이미 모은 회사는 다시 읽지 않음(사용자 결정 2026-12-27)
 # 세 번 실패한 회사는 12시간마다 재시도. 매시간 같은 페이지를 두드리지 않기 위함
@@ -86,7 +87,16 @@ def fetch_company_targets(dsn: str, limit: int) -> List[CompanyTarget]:
 def save_company(dsn: str, target: CompanyTarget, payload: Dict[str, Any]) -> None:
     with connect(dsn) as connection:
         profile_id = _upsert_profile(connection, target)
-        connection.execute(_SAVE_SQL, (profile_id, SOURCE_WANTED, Jsonb(payload)))
+        save_source_data(connection, profile_id, SOURCE_WANTED, payload)
+
+
+def save_source_data(
+    connection: psycopg.Connection,
+    profile_id: int,
+    source: str,
+    payload: Dict[str, Any],
+) -> None:
+    connection.execute(_SAVE_SQL, (profile_id, source, Jsonb(payload)))
 
 
 def record_company_failure(
@@ -97,7 +107,7 @@ def record_company_failure(
         profile_id = _upsert_profile(connection, target)
         row = connection.execute(
             _FAILURE_SQL,
-            (profile_id, SOURCE_WANTED, int(gone), message[:_MAX_ERROR_LENGTH]),
+            (profile_id, SOURCE_WANTED, int(gone), message[:MAX_ERROR_LENGTH]),
         ).fetchone()
         return row[0] if row else 0
 
