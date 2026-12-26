@@ -1,0 +1,3 @@
+#!/bin/sh
+set -e
+node .devkit/lint/runner/run.cjs

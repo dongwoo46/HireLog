@@ -1,0 +1,161 @@
+{
+  "valid": [
+    {
+      "code": "logError('실패:', e);"
+    },
+    {
+      "code": "logError(`실패`, e);"
+    },
+    {
+      "code": "logInfo('완료', { id });"
+    },
+    {
+      "code": "logWarn('바디', JSON.stringify(body));"
+    },
+    {
+      "code": "logger.error('연결 끊김', { code });"
+    },
+    {
+      "code": "logError('앞' + '뒤', e);"
+    },
+    {
+      "code": "console.error(`값 ${id}`);"
+    },
+    {
+      "code": "logError(t('errors.network'), e);"
+    },
+    {
+      "code": "logError(() => `지연 ${id}`, e);"
+    },
+    {
+      "code": "logError(`실패 ${id}`, e);",
+      "options": [
+        {
+          "functions": "^report$"
+        }
+      ]
+    },
+    {
+      "code": "logger.error(`실패 ${id}`);",
+      "options": [
+        {
+          "functions": "^report$"
+        }
+      ]
+    },
+    {
+      "code": "logger.error(`실패 ${id}`);",
+      "options": [
+        {
+          "objects": [
+            "Logger"
+          ],
+          "methods": "^error$"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "code": "logError(`실패 ${id}`, e);",
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logError('실패 ' + id, e);",
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logError('바디 ' + JSON.stringify(body));",
+      "errors": [
+        {
+          "messageId": "stringify"
+        }
+      ]
+    },
+    {
+      "code": "logWarn(`[recordTrialConsent] 동의 기록 실패(${record.stage}):`, e);",
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logger.warn(`재시도 ${n}`);",
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logDebug(JSON.stringify(payload));",
+      "errors": [
+        {
+          "messageId": "stringify"
+        }
+      ]
+    },
+    {
+      "code": "report(`실패 ${id}`, e);",
+      "options": [
+        {
+          "functions": "^report$"
+        }
+      ],
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logError(items.map((i) => JSON.stringify(i)).join(','));",
+      "errors": [
+        {
+          "messageId": "stringify"
+        }
+      ]
+    },
+    {
+      "code": "Logger.error(`실패 ${id}`);",
+      "options": [
+        {
+          "objects": [
+            "Logger"
+          ],
+          "methods": "^error$"
+        }
+      ],
+      "errors": [
+        {
+          "messageId": "dynamic"
+        }
+      ]
+    },
+    {
+      "code": "logError(Array.from(ids, (id) => JSON.stringify(id)).join(','));",
+      "errors": [
+        {
+          "messageId": "stringify"
+        }
+      ]
+    },
+    {
+      "code": "logError(s.replace(re, (m) => JSON.stringify(m)));",
+      "errors": [
+        {
+          "messageId": "stringify"
+        }
+      ]
+    }
+  ]
+}

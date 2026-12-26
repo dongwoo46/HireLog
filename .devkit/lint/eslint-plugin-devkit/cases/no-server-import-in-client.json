@@ -1,0 +1,20 @@
+{
+  "valid": [
+    { "code": "'use client';\nimport { useState } from 'react';" },
+    { "code": "import { cookies } from 'next/headers';" },
+    { "code": "'use client';\nimport { serverAction } from './actions';" },
+    { "code": "'use client';\nimport type { AppRouter } from '~/server/api/root';", "ts": true },
+    { "code": "'use client';\nimport { type AppRouter } from '~/server/api/root';", "ts": true },
+    { "code": "'use client';\nexport type { Db } from '@/server/db';", "ts": true },
+    { "code": "export { db } from '@/server/db';" }
+  ],
+  "invalid": [
+    { "code": "'use client';\nimport 'server-only';", "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nimport { cookies } from 'next/headers';", "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nimport { db } from '@/server/db';", "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nimport { q } from './query.server';", "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nimport { type AppRouter, api } from '~/server/api/root';", "ts": true, "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nexport { db } from '@/server/db';", "errors": [{ "messageId": "serverImport" }] },
+    { "code": "'use client';\nexport * from '@/server/db';", "errors": [{ "messageId": "serverImport" }] }
+  ]
+}

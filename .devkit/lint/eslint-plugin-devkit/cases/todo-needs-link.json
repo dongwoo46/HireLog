@@ -1,0 +1,128 @@
+{
+  "valid": [
+    {
+      "code": "// TODO(#123): 페이지네이션\nrun();"
+    },
+    {
+      "code": "// TODO: https://github.com/o/r/issues/9 정리\nrun();"
+    },
+    {
+      "code": "// TODO 2026-11-01 까지 제거\nrun();"
+    },
+    {
+      "code": "// TODO PROJ-42 이관\nrun();"
+    },
+    {
+      "code": "const c = '#F67900'; // TODO: 토큰화 필수"
+    },
+    {
+      "code": "const c = '#F67900'; // TODO: 토큰화 — dim"
+    },
+    {
+      "code": "// 일반 주석\nrun();"
+    },
+    {
+      "code": "// 상세는 docs/TODO.md 참조\nrun();"
+    },
+    {
+      "code": "/* 수정 불가(SSoT: TODO.md §공통 UI) */\nrun();"
+    },
+    {
+      "code": "const c = '#F67900'; // TODO(kim): 토큰화 필수"
+    },
+    {
+      "code": "// TODO: 재시도 정책 정리\n// 이슈 https://github.com/o/r/issues/12\nrun();"
+    },
+    {
+      "code": "// TODO BICO-7 정리\nrun();",
+      "options": [
+        {
+          "ticketPrefixes": [
+            "BICO"
+          ]
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "code": "// TODO: 나중에 정리\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "/* TODO 리팩터링 */\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "// TODO: handle UTF-8 BOM\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "// TODO: 정리\nrun();\n// https://example.com 다른 주석",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "// TODO PROJ-42 이관\nrun();",
+      "options": [
+        {
+          "ticketPrefixes": [
+            "BICO"
+          ]
+        }
+      ],
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "/**\n * TODO: 정리\n */\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "const w = 20; // 20 (TODO: 시안 확인)",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "/**\n * 포인트 적립은 저장 API 로 — 연동 TODO.\n */\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    },
+    {
+      "code": "// 배경은 팔레트 미존재 — 토큰화 필요 (TODO).\nrun();",
+      "errors": [
+        {
+          "messageId": "untracked"
+        }
+      ]
+    }
+  ]
+}

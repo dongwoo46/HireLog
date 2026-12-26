@@ -332,3 +332,20 @@ class HiringStageRecord(
 | Frontend | React, TypeScript |
 | Pipeline | Python, Playwright, BeautifulSoup |
 | Infra | Docker |
+
+---
+
+## 13. 커밋 전 검사
+
+커밋 훅과 CI(`lint-gate`)가 바뀐 파일의 린트와 포맷을 검사합니다. 이번 변경이 만든 위반만 막고, 기존 위반은 막지 않습니다. 포맷은 파일 단위라, 옛 파일을 처음 고칠 때는 포맷 정리를 별도 커밋으로 먼저 합니다.
+
+훅은 저장소를 받은 뒤 한 번만 켭니다. 이 설정은 같은 저장소의 모든 worktree 에 함께 적용됩니다.
+
+```bash
+git config core.hooksPath .githooks
+npm ci --prefix hirelog-web
+npm ci --prefix hirelog-mcp
+pip install -r preprocess-pipeline/requirements-dev.txt
+```
+
+포맷 고치기: `node .devkit/lint/runner/run.cjs --fix-format <파일>`

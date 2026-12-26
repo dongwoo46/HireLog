@@ -1,0 +1,4 @@
+# 커밋 훅과 CI 의 Python 검사 도구
+ruff==0.17.0
+pyrefly==1.5.1
+semgrep==1.180.0

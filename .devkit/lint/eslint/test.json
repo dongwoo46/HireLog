@@ -1,0 +1,34 @@
+{
+  "_generated": "tools/lint-config.js build — from rules/dev-team/*.md enforce: lines. Do not edit.",
+  "scope": "test",
+  "plugins": [
+    "eslint-plugin-testing-library"
+  ],
+  "settings": {
+    "testing-library/custom-queries": "off"
+  },
+  "rules": {
+    "testing-library/await-async-queries": "error",
+    "testing-library/await-async-utils": "error",
+    "testing-library/no-container": "error",
+    "testing-library/no-node-access": "error",
+    "testing-library/prefer-screen-queries": "error"
+  },
+  "sources": {
+    "testing-library/await-async-queries": [
+      "RN26"
+    ],
+    "testing-library/await-async-utils": [
+      "RN26"
+    ],
+    "testing-library/no-container": [
+      "FE32"
+    ],
+    "testing-library/no-node-access": [
+      "FE32"
+    ],
+    "testing-library/prefer-screen-queries": [
+      "FE32"
+    ]
+  }
+}

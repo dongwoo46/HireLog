@@ -1,0 +1,15 @@
+target-version = "py312"
+# devkit 사본의 규칙 시험 .py 는 린트 대상 아님
+extend-exclude = [".devkit/lint"]
+
+[lint]
+# ruff 판마다 기본 선택이 달라 고정(0.17.7 기본값이면 기존 위반 714건, 이 선택이면 119건)
+select = ["E4", "E7", "E9", "F"]
+# .devkit/lint/ruff/devkit.toml 의 코드. extend 로 물리면 select 가 말없이 버려 직접 적음
+extend-select = [
+  "ASYNC210", "ASYNC220", "ASYNC221", "ASYNC222", "ASYNC230", "ASYNC240", "ASYNC251",
+  "BLE001", "DTZ003", "DTZ004", "E722",
+  "G001", "G002", "G003", "G004", "RUF006",
+  "S102", "S110", "S112", "S113", "S201", "S301", "S302", "S307", "S323", "S501", "S506", "S602", "S605",
+  "TD003", "TRY002", "TRY203", "TRY400", "TRY401",
+]

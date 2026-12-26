@@ -1,0 +1,104 @@
+# devkit lint-gate — CI 백스톱(커밋 훅은 --no-verify 로 건너뛸 수 있음). 소비 프로젝트의 .github/workflows/ 로 복사해서 씀.
+# 커밋 훅과 같은 실행기(.devkit/lint/runner/run.cjs)를 PR 이 바꾼 파일에만 실행 — eslint·ruff·semgrep·포맷(ruff format·prettier)·JVM(ktlint·detekt·google-java-format·PMD).
+# CI 모드만 — PR 이 base 대비 더한 줄의 토큰 소스 밖 인라인 hex 도 막음(판정 .devkit/lint/runner/hex.cjs · 기존 줄은 안 봄 · «토큰화» 표식 줄 면제).
+# JVM 린터는 레포가 .kt·.kts·.java 를 추적할 때만 Java 를 깔고 판·sha256 고정으로 받음(사본의 jvm-fetch.cjs · 약 280MB) — 아니면 두 단계를 건너뜀.
+# CI 모드(--changed-since)는 린터·설정이 없으면 실패 — 설치 단계를 빼먹으면 빨갛게 드러남(거짓 초록 방지).
+#   예외: 어느 eslint.config 아래에도 없는 파일은 레포 선택이라 실패 대신 «검사 안 함» 줄만 남김.
+#
+# ⚠️ 보안(공급망) — 막는 것과 못 막는 것:
+#   막음: 실행기·규칙 사본(.devkit/lint)을 base 커밋 것으로 덮어쓴 뒤 실행 — PR 이 사본을 고쳐 스스로 통과하는 길(typecheck.yml 의 base-profile 분리와 같은 경계).
+#         base 에 사본이 아직 없으면(최초 도입 PR) head 사본으로 실행하고 경고.
+#   못 막음: pull_request 는 PR 쪽 워크플로 파일과 레포 설정을 씀 — PR 이 이 파일의 덮어쓰기 단계를 지우거나
+#         .prettierignore·ruff exclude·eslint.config 로 대상을 빼면 통과. 그 변경은 사람 리뷰 몫(CODEOWNERS 권장).
+#   그래서 토큰은 읽기만(permissions) · checkout 토큰은 .git/config 에 안 남김(persist-credentials: false) —
+#         PR 이 정한 코드(npm ci 스크립트·eslint.config.js·prettier 설정 JS)가 쓰기 토큰과 함께 돌지 않게.
+#
+# 범위: 작업트리 = PR head 커밋(머지 커밋 아님) · 검사 대상 = base.sha...HEAD(merge-base 부터 head 까지 = PR 이 바꾼 것만).
+#   기본 checkout 은 머지 커밋(refs/pull/N/merge)이라, base.sha 가 그 첫 부모보다 옛것이면 남의 base 변경 파일이 범위에 섞임.
+#
+# 근거: docs/features/running/format-static-checks/development-plan.md · 설치·설정 안내 = node <devkit>/tools/lint-guide.js <레포>
+name: lint-gate
+on:
+  pull_request:
+  # 린트·포맷은 PR 에서만 막음(사람 결정 2026-12-22) — 큐에선 아래 잡이 건너뛰어 «통과» 로 보고(필수 검사로 걸어도 큐가 안 기다림)
+  merge_group:
+permissions:
+  contents: read
+# GI20(rules/dev-team/infra.md) — 같은 PR 에 새 push 가 오면 앞 실행을 끊음(결과가 버려질 실행이 러너를 붙잡음) · 이 블록을 지우지 말 것
+#   묶음 키는 PR 번호(없는 사건 = ref) · 끊기는 pull_request 사건만 — 머지 큐(merge_group)·push 실행은 안 끊음
+concurrency:
+  group: lint-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  lint-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # 없으면: PR 이 바꾼 파일과 base 커밋(린트 사본·merge-base)이 없어 변경분 린트를 못 함
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # 머지 커밋 말고 PR head(범위 = PR 이 바꾼 것만)
+          fetch-depth: 0 # base 커밋과 merge-base 접근
+          persist-credentials: false
+      # 없으면: 러너에 깔린 Node 판에 기대지 않고 도구가 요구하는 판으로 고정함 — 없으면 러너 이미지가 바뀔 때 Node 판 차이로 검사가 깨질 수 있음
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 없으면: 웹·MCP 의 eslint·prettier 가 없어 그 파일을 바꾼 PR 이 «CI 에 없음» 으로 실패함
+      - name: 웹·MCP 린터 설치
+        run: |
+          npm ci --prefix hirelog-web --ignore-scripts
+          npm ci --prefix hirelog-mcp --ignore-scripts
+      # 없으면: Python 판이 러너 이미지를 따라 바뀜
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 없으면: ruff·pyrefly·semgrep 이 없어 .py 를 바꾼 PR 이 «CI 에 없음» 으로 실패함
+      - name: Python 검사 도구 설치
+        run: pip install -r preprocess-pipeline/requirements-dev.txt
+      # BASE_SHA = PR 의 base 커밋(브랜치 이름이 아니라 고정 해시 — 검사 도중 base 가 움직여도 같은 판정)
+      # 없으면: PR 이 린트 사본을 고쳐 스스로 통과하는 길이 열리고, CI 모드가 없는 옛 실행기가 «대상 없음» 으로 조용히 통과함
+      - name: devkit 린트 사본을 base 커밋 것으로
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # CI 모드(--changed-since)가 없는 옛 실행기는 그 인자를 버리고 스테이징 검사로 돌아 «대상 없음» exit 0(리뷰 C-01)
+          #   → base 사본이 옛 판이면 덮어쓰지 않고 경고(사본을 올리는 PR 이 머지되면 다음 PR 부터 base 사본)
+          if git show "${BASE_SHA}:.devkit/lint/runner/run.cjs" 2>/dev/null | grep -q -- '--changed-since'; then
+            find .devkit/lint -type f -delete
+            git checkout "${BASE_SHA}" -- .devkit/lint
+          else
+            echo "::warning::base(${BASE_SHA})의 .devkit/lint 사본이 없거나 CI 모드 없는 옛 판 — PR head 사본으로 검사(최초 도입·사본 갱신 PR)"
+          fi
+          grep -q -- '--changed-since' .devkit/lint/runner/run.cjs || { echo "::error::.devkit/lint/runner/run.cjs 에 CI 모드가 없음 — lint-sync sync 로 사본 갱신"; exit 1; }
+      # JVM — 사본 덮어쓰기 뒤에 돌아 판 표(jvm-tools.json)·sha256 도 base 커밋 것(PR 이 판 표를 고쳐 다른 jar 를 받게 못 함)
+      #   Java 하한 = 레포 언어의 도구 중 가장 높은 값(Java 레포 21 = google-java-format 2.0.0 · Kotlin 레포 8) · 받기 실패·sha256 불일치는 실패
+      # 없으면: 레포의 JVM 언어와 Java 하한을 못 정해, 이어지는 JVM 단계가 조건 불충족으로 건너뛰어 .kt·.java 가 린트되지 않음
+      - name: 레포의 JVM 언어와 Java 하한
+        id: jvm
+        run: |
+          # base 사본이 JVM 이전 판(jvm-fetch.cjs 가 없거나 --plan 을 모름)이면 그 실행기는 .kt·.java 를 판정하지 않음
+          #   → 실패(모든 PR 빨강) 대신 경고하고 langs 를 비워 JVM 단계를 건너뜀 · 거짓 초록 아님(리뷰 P-02 · 사본 갱신 PR 이 머지되면 다음 PR 부터 검사)
+          if grep -qs -- '--plan' .devkit/lint/runner/jvm-fetch.cjs; then
+            node .devkit/lint/runner/jvm-fetch.cjs --plan >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::.devkit/lint 사본에 JVM 받기(jvm-fetch.cjs --plan)가 없는 옛 판 — JVM 린터 단계를 건너뜀(사본 갱신 PR 이 머지되면 다음 PR 부터 검사)"
+          fi
+      # 없으면: JVM 린터가 돌 Java 가 없어 .kt·.java 린트를 실행하지 못함
+      - name: Java 설치(JVM 린터용)
+        if: steps.jvm.outputs.langs != ''
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ steps.jvm.outputs.java }}
+      # 없으면: 고정한 판·sha256 의 JVM 린터를 받지 못해 .kt·.java 린트가 안 돎(받기 실패·sha256 불일치는 빨강)
+      - name: JVM 린터 받기(판·sha256 고정)
+        if: steps.jvm.outputs.langs != ''
+        env:
+          LANGS: ${{ steps.jvm.outputs.langs }}
+        run: node .devkit/lint/runner/jvm-fetch.cjs --lang "${LANGS}"
+      # 없으면: PR 이 바꾼 파일의 린트·포맷 위반이 머지됨(이 잡의 본체)
+      - name: PR 이 바꾼 파일 린트·포맷 검사
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .devkit/lint/runner/run.cjs --changed-since "${BASE_SHA}"

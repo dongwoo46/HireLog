@@ -1,0 +1,97 @@
+{
+  "_generated": "tools/lint-config.js build — from rules/dev-team/*.md enforce: lines. Do not edit.",
+  "scope": "common",
+  "plugins": [
+    "eslint-plugin-devkit",
+    "eslint-plugin-react-hooks",
+    "typescript-eslint"
+  ],
+  "settings": {},
+  "rules": {
+    "@typescript-eslint/ban-ts-comment": "error",
+    "@typescript-eslint/no-explicit-any": "error",
+    "devkit/log-message-literal": [
+      "warn",
+      {
+        "functions": "^log(Error|Warn|Info|Debug)$",
+        "objects": [
+          "logger"
+        ],
+        "methods": "^(error|warn|info|debug)$"
+      }
+    ],
+    "devkit/no-inline-hex": "warn",
+    "devkit/no-status-literal": "warn",
+    "devkit/no-swallowed-catch": "warn",
+    "devkit/todo-needs-link": "warn",
+    "no-empty": "error",
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "process",
+        "property": "exit",
+        "message": "process.exitCode = n 후 return — process.exit() 은 대기 중인 출력을 버림 (CS20)"
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+        "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)"
+      },
+      {
+        "selector": "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression:matches([body.type='Literal'][body.raw='null'], [body.type='Identifier'][body.name='undefined'], [body.type='UnaryExpression'][body.operator='void'][body.argument.type='Literal'])",
+        "message": "빈 .catch — 다시 던지거나 보이게 처리, 경계 지점이면 기록하고 가두기 (AE21)"
+      }
+    ],
+    "react-hooks/set-state-in-effect": "warn"
+  },
+  "sources": {
+    "@typescript-eslint/ban-ts-comment": [
+      "FE33"
+    ],
+    "@typescript-eslint/no-explicit-any": [
+      "FE33"
+    ],
+    "devkit/log-message-literal": [
+      "AE10"
+    ],
+    "devkit/no-inline-hex": [
+      "FE9"
+    ],
+    "devkit/no-status-literal": [
+      "CS24"
+    ],
+    "devkit/no-swallowed-catch": [
+      "AE21",
+      "CS14"
+    ],
+    "devkit/todo-needs-link": [
+      "CS15"
+    ],
+    "no-empty": [
+      "CS14"
+    ],
+    "no-eval": [
+      "SC15"
+    ],
+    "no-implied-eval": [
+      "SC15"
+    ],
+    "no-new-func": [
+      "SC15"
+    ],
+    "no-restricted-properties": [
+      "CS20"
+    ],
+    "no-restricted-syntax": [
+      "AE21"
+    ],
+    "react-hooks/set-state-in-effect": [
+      "FE15"
+    ]
+  }
+}

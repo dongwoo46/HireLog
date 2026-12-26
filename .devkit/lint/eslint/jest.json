@@ -1,0 +1,16 @@
+{
+  "_generated": "tools/lint-config.js build — from rules/dev-team/*.md enforce: lines. Do not edit.",
+  "scope": "jest",
+  "plugins": [
+    "eslint-plugin-jest"
+  ],
+  "settings": {},
+  "rules": {
+    "jest/expect-expect": "warn"
+  },
+  "sources": {
+    "jest/expect-expect": [
+      "TT23"
+    ]
+  }
+}

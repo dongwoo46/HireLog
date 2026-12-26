@@ -1,0 +1,15 @@
+{
+  "_note": "lint/eslint/options.json 의 no-restricted-syntax 선택자 발화 시험 — 조항별 { code: 보고 수 } (test.js 가 레포 ESLint Linter 로 돌림 · 제안 lint-js-enforce-gaps-2026-10-21 수용 기준 4)",
+  "AE21": {
+    "p.catch(() => {})": 1,
+    "p.catch(() => null)": 1,
+    "p.catch(() => undefined)": 1,
+    "p.catch(() => void 0)": 1,
+    "p.catch((e) => null)": 1,
+    "p.catch(() => fallback)": 0,
+    "p.catch((e) => logError('x', e))": 0,
+    "p.catch(() => ({}))": 0,
+    "p.catch((e) => void logError('x', e))": 0,
+    "p.catch(() => void router.push('/err'))": 0
+  }
+}

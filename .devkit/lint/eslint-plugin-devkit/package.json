@@ -1,0 +1,7 @@
+{
+  "name": "eslint-plugin-devkit",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js",
+  "description": "devkit custom ESLint rules — copied into a repo's .devkit/lint/ by lint-sync. type commonjs keeps the copy loadable from a type:module repo (its package.json would otherwise turn these .js files into ESM)."
+}
