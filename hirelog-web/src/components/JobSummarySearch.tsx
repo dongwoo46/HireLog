@@ -5,6 +5,7 @@ import type { JobSummarySearchReq } from "../types/jobSummary";
 import { cleanSearchReq, withSearchDefaults } from "../utils/jobSearchFilter";
 import { JobSummaryFilterModal } from "./JobSummaryFilterModal";
 import { CareerSelect } from "./jobs/CareerSelect";
+import { PostingStatusSelect } from "./jobs/PostingStatusSelect";
 import { RecentKeywords } from "./jobs/RecentKeywords";
 import { SearchTips } from "./jobs/SearchTips";
 
@@ -54,7 +55,7 @@ const SearchBar = ({ params, onChange, onSubmit, onOpenFilter }: BarProps) => (
         if (e.key === "Enter") onSubmit();
       }}
       placeholder="예: 네이버, 프론트엔드, React"
-      className="min-w-0 flex-1 bg-transparent text-base font-medium text-gray-800 outline-none placeholder:text-gray-400"
+      className="min-w-0 flex-1 basis-3/4 bg-transparent md:basis-0 text-base font-medium text-gray-800 outline-none placeholder:text-gray-400"
     />
 
     <SearchTips />
@@ -62,6 +63,11 @@ const SearchBar = ({ params, onChange, onSubmit, onOpenFilter }: BarProps) => (
     <CareerSelect
       value={params.careerType}
       onChange={(careerType) => onChange({ careerType })}
+    />
+    <Divider />
+    <PostingStatusSelect
+      value={params.postingStatus}
+      onChange={(postingStatus) => onChange({ postingStatus })}
     />
     <Divider />
     <button
@@ -118,6 +124,7 @@ export const JobSummarySearch = ({
       keyword: params.keyword,
       careerType: params.careerType,
       careerTypes: params.careerTypes,
+      postingStatus: params.postingStatus,
       companyDomains: params.companyDomains,
       companySizes: params.companySizes,
       sortBy: "CREATED_AT_DESC",

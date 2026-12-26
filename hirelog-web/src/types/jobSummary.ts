@@ -22,6 +22,8 @@ export const COMPANY_SIZE_LABELS: Record<CompanySizeType, string> = {
 };
 export type MemberJobSummarySaveType = "SAVED" | "APPLY" | "UNSAVED";
 
+export type PostingStatus = "OPEN" | "CLOSED";
+
 export interface JobSummarySearchReq {
   keyword?: string;
   careerType?: CareerType;
@@ -57,6 +59,9 @@ export interface JobSummarySearchReq {
   createdFrom?: string;
   createdTo?: string;
 
+  // 비우면 마감 공고까지 전체
+  postingStatus?: PostingStatus;
+
   sortBy?: string; // e.g., "CREATED_AT_DESC"
   cursor?: string;
   size?: number;
@@ -81,6 +86,9 @@ export interface JobSummaryView {
   techStackParsed?: string[];
   thumbnailUrl?: string;
   createdAt?: string;
+  /** 마감일이 지났거나 마감을 확인한 공고 */
+  closed?: boolean;
+  closedDate?: string | null;
   isSaved?: boolean;
   memberJobSummaryId?: number;
   memberSaveType?: MemberJobSummarySaveType;

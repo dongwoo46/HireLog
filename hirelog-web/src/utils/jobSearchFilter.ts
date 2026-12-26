@@ -1,4 +1,8 @@
-import type { CareerType, JobSummarySearchReq } from "../types/jobSummary";
+import type {
+  CareerType,
+  JobSummarySearchReq,
+  PostingStatus,
+} from "../types/jobSummary";
 
 export type FilterListKey =
   | "brandNames"
@@ -26,6 +30,10 @@ const splitCsv = (raw: string | null): string[] | undefined => {
   return items.length > 0 ? items : undefined;
 };
 
+// 모르는 값을 그대로 보내면 API 가 400 으로 거절
+const parsePostingStatus = (raw: string | null): PostingStatus | undefined =>
+  raw === "OPEN" || raw === "CLOSED" ? raw : undefined;
+
 export const parseSearchParams = (
   params: URLSearchParams,
 ): JobSummarySearchReq => {
@@ -46,6 +54,7 @@ export const parseSearchParams = (
     companySizes: list("companySizes"),
     createdFrom: text("createdFrom"),
     createdTo: text("createdTo"),
+    postingStatus: parsePostingStatus(params.get("postingStatus")),
     sortBy: text("sortBy") || DEFAULT_SORT,
   };
 };

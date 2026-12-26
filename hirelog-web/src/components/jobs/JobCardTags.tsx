@@ -39,6 +39,11 @@ interface Props {
 
 export const JobCardTags = ({ summary }: Props) => (
   <div className="mb-3 flex flex-wrap gap-1.5 sm:mb-4 sm:gap-2">
+    {summary.closed && (
+      <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-600 sm:px-2.5 sm:text-xs">
+        마감
+      </span>
+    )}
     <span className="rounded-full bg-[#4CDFD5]/15 px-2 py-0.5 text-[10px] font-semibold text-[#2ca9a1] sm:px-2.5 sm:text-xs">
       {summary.careerType === "NEW"
         ? "신입"
