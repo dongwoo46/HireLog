@@ -17,6 +17,7 @@ data class CompanyProfileDetailView(
     val wanted: CompanyInfoView?,
     val pension: CompanySourceView<CompanyPensionView>,
     val corporation: CompanySourceView<CompanyCorporationView>,
+    val disclosure: CompanySourceView<CompanyDisclosureView>,
     val estimate: CompanySalaryEstimateView?,
 )
 
@@ -40,13 +41,19 @@ enum class CompanySourceStatus {
     NO_MATCH,
 }
 
-/** 수집기 nps_lookup.py, fsc_lookup.py 의 이유 값과 같음 */
+/** 수집기 nps_lookup.py, fsc_lookup.py, dart_lookup.py 의 이유 값과 같음 */
 enum class CompanyNoMatchReason {
     NAME_NOT_FOUND,
     NO_EVIDENCE,
     SEVERAL_MATCHED,
     TOO_MANY_WORKPLACES,
     TOO_MANY_CORPORATIONS,
+
+    /** 최근 3년 사업보고서가 없음. 공시 의무가 없는 회사 대부분 */
+    NO_REPORT,
+
+    /** 금융위 자료에 DART 번호가 없음 */
+    NO_DART_NUMBER,
 
     /** 대조할 값을 주는 앞 출처에서 확인하지 못해 찾지 않음. 수집기는 저장하지 않고 조회할 때 붙임 */
     BASIS_NOT_MATCHED,
@@ -103,4 +110,24 @@ data class CompanyFinanceView(
     val sales: Long?,
     val operatingProfit: Long?,
     val netProfit: Long?,
+)
+
+/** 전자공시(DART) 사업보고서 */
+data class CompanyDisclosureView(
+    val corporationName: String?,
+    /** 상장하지 않은 회사면 null */
+    val market: String?,
+    val stockCode: String?,
+    /** 최근 결산부터. 같은 해에 연결과 별도가 함께 있을 수 있음 */
+    val finances: List<CompanyFinanceView>,
+    /** 최근 결산부터 */
+    val staff: List<CompanyStaffView>,
+    val collectedAt: LocalDate,
+)
+
+data class CompanyStaffView(
+    val baseDate: LocalDate,
+    val employees: Long,
+    /** 1인 평균 급여(원). 표가 일부 비었으면 null */
+    val averageSalary: Long?,
 )

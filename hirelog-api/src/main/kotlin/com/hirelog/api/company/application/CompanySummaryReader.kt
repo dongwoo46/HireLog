@@ -2,8 +2,10 @@ package com.hirelog.api.company.application
 
 import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyRecord
+import com.hirelog.api.company.application.view.CompanyFinanceView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
+import com.hirelog.api.company.application.view.CompanyStaffView
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.YearMonth
@@ -14,16 +16,22 @@ class CompanySummaryReader(
     private val wantedReader: WantedCompanyReader,
     private val pensionReader: CompanyPensionReader,
     private val corporationReader: CompanyCorporationReader,
+    private val disclosureReader: CompanyDisclosureReader,
 ) {
     fun read(company: CompanyRecord): List<CompanyMetricView> {
         val wanted = wantedReader.read(company)?.metrics.orEmpty()
+        val disclosure = disclosureReader.read(company)
         // 앞에 둔 출처가 기준일이 같을 때 이김
-        val finances = financeMetrics(company) + wanted
+        val finances =
+            financeMetrics(disclosure?.finances, CompanyDataSource.DART) +
+                financeMetrics(corporationReader.read(company)?.finances, CompanyDataSource.FSC) + wanted
         return listOfNotNull(
             latest(finances, CompanyMetricType.SALES),
             latest(finances, CompanyMetricType.OPERATING_PROFIT),
             latestEmployees(company) ?: wanted.find { it.type == CompanyMetricType.EMPLOYEES },
-            wanted.find { it.type == CompanyMetricType.AVERAGE_SALARY } ?: estimatedSalary(company),
+            disclosure?.staff?.firstOrNull()?.let(::disclosedSalary)
+                ?: wanted.find { it.type == CompanyMetricType.AVERAGE_SALARY }
+                ?: estimatedSalary(company),
         )
     }
 
@@ -37,17 +45,25 @@ class CompanySummaryReader(
         type: CompanyMetricType,
     ): CompanyMetricView? = metrics.filter { it.type == type }.maxByOrNull { it.baseDate ?: LocalDate.MIN }
 
-    private fun financeMetrics(company: CompanyRecord): List<CompanyMetricView> =
-        corporationReader.read(company)?.finances.orEmpty().flatMap { finance ->
+    private fun financeMetrics(
+        finances: List<CompanyFinanceView>?,
+        source: CompanyDataSource,
+    ): List<CompanyMetricView> =
+        finances.orEmpty().flatMap { finance ->
             listOf(
                 CompanyMetricType.SALES to finance.sales,
                 CompanyMetricType.OPERATING_PROFIT to finance.operatingProfit,
             ).mapNotNull { (type, value) ->
                 // 0 은 실제 0원인지 모르는 값인지 가를 수 없어 다른 출처의 값을 가리지 않게 함
                 value?.takeIf { it != 0L }?.let {
-                    CompanyMetricView(type, it, CompanyDataSource.FSC.name, finance.baseDate)
+                    CompanyMetricView(type, it, source.name, finance.baseDate)
                 }
             }
+        }
+
+    private fun disclosedSalary(staff: CompanyStaffView): CompanyMetricView? =
+        staff.averageSalary?.let {
+            CompanyMetricView(CompanyMetricType.AVERAGE_SALARY, it, CompanyDataSource.DART.name, staff.baseDate)
         }
 
     private fun latestEmployees(company: CompanyRecord): CompanyMetricView? =
