@@ -34,6 +34,23 @@ class RunReportTest(unittest.TestCase):
             },
         )
 
+    def test_본문만_읽은_회차는_목록에서_난_장애를_해결로_보지_않는다(self):
+        result = judge(_report(lists_done=False, lists={}))
+
+        self.assertEqual(result.found, [])
+        self.assertEqual(
+            set(result.healthy),
+            {
+                "BLOCKED", "RUN_INTERRUPTED", "DETAIL_FAILED", "SCHEMA_CHANGED",
+                "DETAIL_FIELD_EMPTY",
+            },
+        )
+
+    def test_원티드를_읽지_않은_회차는_차단을_해결로_보지_않는다(self):
+        result = judge(_report(lists_done=False, lists={}, details=DetailResult()))
+
+        self.assertEqual(result.healthy, ["RUN_INTERRUPTED"])
+
     def test_목록이_비거나_카드를_못_읽으면_장애다(self):
         report = _report()
         report.add_empty_list("ax")

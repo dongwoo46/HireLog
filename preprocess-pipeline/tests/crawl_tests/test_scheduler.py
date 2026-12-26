@@ -14,16 +14,16 @@ class NextRunAfterTest(unittest.TestCase):
             datetime(2026, 12, 16, 8, 0),
         )
 
-    def test_08시_정각이면_같은_날_20시다(self):
+    def test_08시_정각이면_같은_날_10시다(self):
         self.assertEqual(
             next_run_after(datetime(2026, 12, 16, 8, 0, 0)),
-            datetime(2026, 12, 16, 20, 0),
+            datetime(2026, 12, 16, 10, 0),
         )
 
-    def test_낮이면_같은_날_20시다(self):
+    def test_낮이면_다음_짝수_시각이다(self):
         self.assertEqual(
             next_run_after(datetime(2026, 12, 16, 12, 30)),
-            datetime(2026, 12, 16, 20, 0),
+            datetime(2026, 12, 16, 14, 0),
         )
 
     def test_20시_정각이면_다음_날_08시다(self):
@@ -80,19 +80,28 @@ class _FakeStop:
 
 class RunForeverTest(unittest.TestCase):
 
-    def test_08시와_20시에_한_번씩_실행한다(self):
+    def test_두_시간마다_실행하고_목록은_08시와_20시에만_읽는다(self):
         clock = _Clock(datetime(2026, 12, 16, 5, 0))
         calls = []
 
         run_forever(
-            _FakeStop(clock, max_waits=2),
-            job=lambda: calls.append(clock.now) or 0,
+            _FakeStop(clock, max_waits=8),
+            job=lambda read_lists: calls.append((clock.now, read_lists)) or 0,
             now_fn=clock,
         )
 
         self.assertEqual(
             calls,
-            [datetime(2026, 12, 16, 8, 0), datetime(2026, 12, 16, 20, 0)],
+            [
+                (datetime(2026, 12, 16, 8, 0), True),
+                (datetime(2026, 12, 16, 10, 0), False),
+                (datetime(2026, 12, 16, 12, 0), False),
+                (datetime(2026, 12, 16, 14, 0), False),
+                (datetime(2026, 12, 16, 16, 0), False),
+                (datetime(2026, 12, 16, 18, 0), False),
+                (datetime(2026, 12, 16, 20, 0), True),
+                (datetime(2026, 12, 17, 8, 0), True),
+            ],
         )
 
     def test_예정보다_일찍_깨면_실행하지_않고_다시_기다린다(self):
@@ -101,7 +110,7 @@ class RunForeverTest(unittest.TestCase):
 
         run_forever(
             _FakeStop(clock, max_waits=2, early_by_first=timedelta(seconds=1)),
-            job=lambda: calls.append(clock.now) or 0,
+            job=lambda read_lists: calls.append(clock.now) or 0,
             now_fn=clock,
         )
 
@@ -112,7 +121,7 @@ class RunForeverTest(unittest.TestCase):
         clock = _Clock(datetime(2026, 12, 16, 5, 0))
         calls = []
 
-        def job():
+        def job(read_lists):
             calls.append(clock.now)
             if len(calls) == 1:
                 raise RuntimeError("boom")
@@ -128,7 +137,7 @@ class RunForeverTest(unittest.TestCase):
         stop._stopped = True
         calls = []
 
-        run_forever(stop, job=lambda: calls.append(1) or 0, now_fn=clock)
+        run_forever(stop, job=lambda read_lists: calls.append(1) or 0, now_fn=clock)
 
         self.assertEqual(calls, [])
 

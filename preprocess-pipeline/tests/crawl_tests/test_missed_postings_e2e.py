@@ -124,7 +124,12 @@ class MissedPostingsE2eTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def crawl(self, max_scrolls=10, details=False):
-        env = {"CRAWL_DB_DSN": DSN, "CRAWL_MAX_SCROLLS": str(max_scrolls)}
+        env = {
+            "CRAWL_DB_DSN": DSN,
+            "CRAWL_MAX_SCROLLS": str(max_scrolls),
+            # 기본값(25)이면 계속 실패한 공고가 뒤로 밀려 네 번째 회차에 안 읽힘
+            "CRAWL_MAX_DETAILS": "100",
+        }
         run_details = main.run_details if details else mock.Mock()
         with mock.patch.dict(os.environ, env), mock.patch.object(
             main, "run_details", run_details

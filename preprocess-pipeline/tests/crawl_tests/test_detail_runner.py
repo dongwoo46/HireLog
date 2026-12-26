@@ -45,7 +45,8 @@ class DetailRunnerTest(unittest.TestCase):
 
     def run_details(self, listed=()):
         result = DetailResult()
-        detail_runner.run_details("dsn", 10, set(listed), result)
+        listed_urls = None if listed is None else set(listed)
+        detail_runner.run_details("dsn", 10, listed_urls, result)
         return result
 
     def test_내려간_공고는_실패로_세지_않는다(self):
@@ -79,6 +80,18 @@ class DetailRunnerTest(unittest.TestCase):
                     result = self.run_details(listed)
                 self.assertEqual(result.gone_suspicious, not gives_up)
                 self.assertEqual(self.repo["give_up_gone"].called, gives_up)
+
+    def test_목록을_안_읽은_회차에서는_내려간_공고를_포기하지_않는다(self):
+        def visit(urls, on_html, on_failure):
+            on_html(URL, "html")
+            on_failure("gone", DetailUnavailableError(404))
+
+        self._patch("collect_details", side_effect=visit)
+        with self.assertLogs("crawl.detail_runner", level="WARNING"):
+            result = self.run_details(listed=None)
+
+        self.assertEqual((result.gone, result.gone_listed), (1, 0))
+        self.repo["give_up_gone"].assert_not_called()
 
     def test_비어_있는_항목과_바뀐_항목을_센다(self):
         self.parse.return_value = _detail(added=("new_field",))
