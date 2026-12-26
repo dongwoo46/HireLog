@@ -39,6 +39,7 @@ class RagServiceTest {
         semanticRetrieval = true,
         aggregation = false,
         baseline = false,
+        focusTechStack = false,
         filters = RagFilters(),
         parsedText = "백엔드 Spring Boot"
     )

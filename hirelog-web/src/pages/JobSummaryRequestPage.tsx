@@ -51,6 +51,7 @@ const JobSummaryRequestPage = () => {
 
       navigate('/jd');
     } catch (error: unknown) {
+      console.error('Failed to request JD registration', error);
       toast.error(getErrorMessage(error));
     } finally {
       setIsLoading(false);
@@ -91,8 +92,8 @@ const JobSummaryRequestPage = () => {
 
         <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-xl">
           <div className="border-b bg-[#4CDFD5]/10 p-8 md:p-12">
-            <h1 className="mb-2 text-3xl font-black text-gray-900">새로운 JD 요약 요청</h1>
-            <p className="text-gray-500">공고 정보를 입력하면 핵심 내용을 정리해드립니다.</p>
+            <h1 className="mb-2 text-3xl font-black text-gray-900">새로운 JD 등록</h1>
+            <p className="text-gray-500">공고 본문을 담당 업무, 자격 요건, 우대 사항으로 나눠 저장합니다.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-8 p-8 md:p-12">
@@ -168,7 +169,7 @@ const JobSummaryRequestPage = () => {
               disabled={isLoading}
               className="w-full rounded-2xl bg-[#4CDFD5] py-4 text-xl font-black text-white transition-all hover:bg-[#3CCFC5] active:bg-[#35C3BA] disabled:opacity-50"
             >
-              {isLoading ? '요약 분석 중...' : '요약 요청하기'}
+              {isLoading ? '등록 중...' : '등록하기'}
             </button>
           </form>
         </div>

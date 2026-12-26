@@ -3,8 +3,6 @@ import os
 import tempfile
 from urllib.parse import urlparse
 
-import requests
-
 from normalize.pipeline import normalize_lines
 from ocr.confidence import classify_confidence
 from ocr.engine import run_ocr
@@ -13,6 +11,7 @@ from ocr.lines import build_lines
 from ocr.postprocess import postprocess_ocr_lines
 from ocr.preprocess import preprocess_image
 from ocr.quality import filter_low_quality_lines
+from url.fetcher import download_public
 from utils.rawtext import build_raw_text
 
 logger = logging.getLogger(__name__)
@@ -88,6 +87,7 @@ def _process_single_image(image_path: str) -> dict:
         try:
             preprocessed_image = preprocess_image(local_image_path)
         except Exception as e:
+            logger.exception("OCR image preprocess failed")
             return _fail(f"preprocess_image failed: {e}")
 
         ocr_result = run_ocr(preprocessed_image)
@@ -135,8 +135,8 @@ def _process_single_image(image_path: str) -> dict:
         if temp_local_path and os.path.exists(temp_local_path):
             try:
                 os.remove(temp_local_path)
-            except Exception:
-                pass
+            except OSError:
+                logger.warning("Temp image cleanup failed", extra={"path": temp_local_path}, exc_info=True)
 
 
 def normalize_image_paths(image_input) -> list[str]:
@@ -179,14 +179,12 @@ def _download_remote_image_to_temp(url: str) -> dict:
         if referer:
             headers["Referer"] = referer
 
-        resp = requests.get(url, headers=headers, timeout=15)
-        resp.raise_for_status()
+        resp, raw = download_public(url, headers, timeout=15)
 
         suffix = ".jpg"
         content_type = (resp.headers.get("Content-Type") or "").lower()
         # Some job-site image endpoints return octet-stream for image bytes.
         # Accept octet-stream and infer by magic bytes when needed.
-        raw = resp.content or b""
         is_octet_stream = "application/octet-stream" in content_type
         if content_type and ("image" not in content_type) and not is_octet_stream:
             return {"error": f"remote image download failed: non-image content-type ({content_type})"}
@@ -208,4 +206,5 @@ def _download_remote_image_to_temp(url: str) -> dict:
 
         return {"path": tmp_path}
     except Exception as e:
+        logger.exception("Remote image download failed", extra={"url": url})
         return {"error": f"remote image download failed: {e}"}

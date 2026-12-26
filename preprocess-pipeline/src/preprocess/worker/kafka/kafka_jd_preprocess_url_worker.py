@@ -13,6 +13,7 @@ URL JD 전처리 Worker
 - commit / retry 판단
 """
 
+import json
 import logging
 
 from inputs.kafka_jd_preprocess_input import KafkaJdPreprocessInput
@@ -22,6 +23,19 @@ from preprocess.worker.pipeline.url_pipeline import UrlPipeline
 from common.exceptions import ProcessingError, ErrorCode
 
 logger = logging.getLogger(__name__)
+
+# Kafka 프로듀서 기본 한도 1,000,000바이트. 다른 필드 몫을 남겨 절반
+MAX_CANONICAL_MAP_BYTES = 500_000
+
+
+def _require_publishable(canonical_map: dict) -> None:
+    # 프로듀서와 같은 직렬화로 잼. 한글은 1자 3바이트
+    size = len(json.dumps(canonical_map, ensure_ascii=False).encode("utf-8"))
+    if size > MAX_CANONICAL_MAP_BYTES:
+        raise ProcessingError(
+            error_code=ErrorCode.PIPELINE_URL_002,
+            message=f"본문이 너무 큼: {size}바이트, 한도 {MAX_CANONICAL_MAP_BYTES}바이트",
+        )
 
 
 class KafkaJdPreprocessUrlWorker(KafkaBaseJdPreprocessWorker):
@@ -53,6 +67,7 @@ class KafkaJdPreprocessUrlWorker(KafkaBaseJdPreprocessWorker):
             result = self.pipeline.process(input)
 
             canonical_map = result.get("canonical_map", {})
+            _require_publishable(canonical_map)
             document_meta = result.get("document_meta")
 
             # ==================================================

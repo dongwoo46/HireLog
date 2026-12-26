@@ -155,7 +155,8 @@ const JobSummaryDetailPage = () => {
     jdSummaryService
       .getDetail(Number(id))
       .then(setJd)
-      .catch(() => {
+      .catch((error) => {
+        console.error(error);
         setLoadFailed(true);
         toast.error('상세 정보를 불러오지 못했습니다.');
       })
@@ -177,7 +178,8 @@ const JobSummaryDetailPage = () => {
           data.items.map(async (item) => {
             try {
               return await jdSummaryService.getReviewLikeStat(item.id);
-            } catch {
+            } catch (error) {
+              console.error(error);
               return { reviewId: item.id, likeCount: item.likeCount, likedByMe: false };
             }
           }),
@@ -200,7 +202,8 @@ const JobSummaryDetailPage = () => {
       } else {
         setAlreadyReviewed(false);
       }
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('리뷰를 불러오지 못했습니다.');
     } finally {
       setReviewLoading(false);
@@ -238,7 +241,8 @@ const JobSummaryDetailPage = () => {
       } else {
         setIsEditingCover(true);
       }
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.info('아직 저장된 준비 기록이 없습니다.');
     } finally {
       setPrepLoading(false);
@@ -276,7 +280,8 @@ const JobSummaryDetailPage = () => {
       toast.success(`${HIRING_STAGE_LABELS[activeStage]} 준비 기록을 저장했습니다.`);
       await loadPreparationData();
       setIsEditingPrep(false);
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('준비 기록 저장에 실패했습니다.');
     } finally {
       setSavingPrep(false);
@@ -299,7 +304,8 @@ const JobSummaryDetailPage = () => {
       });
       toast.success('자소서 메모를 저장했습니다.');
       setIsEditingCover(false);
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('자소서 메모 저장에 실패했습니다.');
     } finally {
       setSavingCover(false);
@@ -334,6 +340,7 @@ const JobSummaryDetailPage = () => {
       setReviewForm(reviewDefaultForm);
       await loadReviews();
     } catch (error: any) {
+      console.error(error);
       const message = error?.response?.data?.message || error?.message || '';
       if (typeof message === 'string' && message.includes('이미')) {
         setAlreadyReviewed(true);
@@ -390,7 +397,8 @@ const JobSummaryDetailPage = () => {
       toast.success('리뷰를 수정했습니다.');
       await loadReviews();
       cancelAdminEditReview();
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('리뷰 수정에 실패했습니다.');
     } finally {
       setAdminReviewSubmitting(false);
@@ -424,7 +432,8 @@ const JobSummaryDetailPage = () => {
           ),
         };
       });
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('좋아요 처리에 실패했습니다.');
     } finally {
       setReviewLikePendingId(null);
@@ -449,6 +458,7 @@ const JobSummaryDetailPage = () => {
       });
       toast.success('리뷰를 신고했습니다.');
     } catch (error: unknown) {
+      console.error(error);
       const message =
         (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         '리뷰 신고에 실패했습니다.';
@@ -468,7 +478,8 @@ const JobSummaryDetailPage = () => {
       if (editingReviewId === reviewId) {
         cancelAdminEditReview();
       }
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('리뷰 삭제에 실패했습니다.');
     } finally {
       setAdminReviewDeletingId(null);
@@ -481,7 +492,8 @@ const JobSummaryDetailPage = () => {
       await jdSummaryService.restoreReview(reviewId);
       toast.success('리뷰를 복구했습니다.');
       await loadReviews();
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error('리뷰 복구에 실패했습니다.');
     } finally {
       setAdminReviewDeletingId(null);
@@ -941,6 +953,16 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
         {jd.recruitmentProcess && (
           <div className="col-span-1 md:col-span-2">
             <RecruitmentProcessBlock content={jd.recruitmentProcess} delay={380} />
+          </div>
+        )}
+        {jd.benefits && (
+          <div className="col-span-1 md:col-span-2">
+            <Block title="혜택·복지" content={jd.benefits} icon={TbDiscount} delay={390} />
+          </div>
+        )}
+        {jd.additionalInfo && (
+          <div className="col-span-1 md:col-span-2">
+            <Block title="그 밖의 안내" content={jd.additionalInfo} icon={TbNotes} delay={395} />
           </div>
         )}
         <div className="col-span-1">

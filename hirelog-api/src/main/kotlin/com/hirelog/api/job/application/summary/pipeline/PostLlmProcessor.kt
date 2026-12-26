@@ -3,6 +3,7 @@ package com.hirelog.api.job.application.summary.pipeline
 import com.hirelog.api.brand.application.BrandWriteService
 import com.hirelog.api.brand.domain.Brand
 import com.hirelog.api.brand.domain.BrandSource
+import com.hirelog.api.common.domain.LlmProvider
 import com.hirelog.api.common.logging.log
 import com.hirelog.api.common.utils.Normalizer
 import com.hirelog.api.company.application.CompanyCandidateWriteService
@@ -31,6 +32,8 @@ class PostLlmProcessor(
     companion object {
         private const val UNKNOWN_VALUE = "UNKNOWN"
         private const val LLM_COMPANY_CONFIDENCE_SCORE = 0.7
+        // brand_position.display_name VARCHAR(200). 공고 제목은 255자까지 들어옴
+        private const val MAX_DISPLAY_NAME_LENGTH = 200
     }
 
     /**
@@ -50,7 +53,8 @@ class PostLlmProcessor(
             require(!isUnknownValue(llmResult.brandName)) {
                 "UNKNOWN brandName is not allowed"
             }
-            require(!isUnknownValue(llmResult.positionName)) {
+            // 규칙 분류가 모르는 직무는 미분류로 저장. LLM 의 UNKNOWN 은 응답 오류라 거부
+            require(llmResult.llmProvider == LlmProvider.NONE || !isUnknownValue(llmResult.positionName)) {
                 "UNKNOWN positionName is not allowed"
             }
 
@@ -71,7 +75,7 @@ class PostLlmProcessor(
             val brandPosition = brandPositionWriteService.getOrCreate(
                 brandId = brand.id,
                 positionId = position.id,
-                displayName = brandPositionName,
+                displayName = brandPositionName.take(MAX_DISPLAY_NAME_LENGTH),
                 source = BrandPositionSource.LLM
             )
 
@@ -114,7 +118,8 @@ class PostLlmProcessor(
                 positionCategoryId = resolved.position.category.id,
                 positionCategoryName = resolved.position.category.name,
                 llmResult = llmResult,
-                brandPositionName = resolved.brandPosition.displayName,
+                // displayName 은 (회사, 직무) 첫 공고의 제목. 같은 직무의 다른 공고에 쓰면 제목이 뒤바뀜
+                brandPositionName = command.positionName,
                 sourceUrl = command.sourceUrl
             )
 
@@ -129,7 +134,7 @@ class PostLlmProcessor(
     }
 
     /**
-     * Admin용: createAllForAdmin + CompanyCandidate
+     * Admin·수집 공고용: createAllForAdmin + CompanyCandidate
      */
     fun executeForAdmin(
         snapshotCommand: JobSummaryWriteService.JobSnapshotCommand,
@@ -147,7 +152,7 @@ class PostLlmProcessor(
                 positionId = resolved.position.id,
                 positionName = resolved.position.name,
                 brandPositionId = resolved.brandPosition.id,
-                brandPositionName = resolved.brandPosition.displayName,
+                brandPositionName = brandPositionName,
                 positionCategoryId = resolved.position.category.id,
                 positionCategoryName = resolved.position.category.name,
                 sourceUrl = sourceUrl

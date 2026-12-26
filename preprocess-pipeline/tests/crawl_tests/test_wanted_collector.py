@@ -3,10 +3,19 @@
 # 브라우저를 띄우지 않는 판정 함수만 시험한다.
 
 import unittest
+from unittest import mock
 
+from playwright.sync_api import Error as PlaywrightError
+
+from crawl import wanted_collector
+from crawl.list_pages import ListEnd, ListPages
 from crawl.wanted_collector import (
-    LIST_URL,
+    LIST_URLS,
+    CollectBlockedError,
+    DetailUnavailableError,
     _scroll_until_done,
+    _visit_details,
+    collect_wanted_list_html,
     is_block_response,
     is_wanted_host,
 )
@@ -40,6 +49,28 @@ class _FakePage:
         pass
 
 
+class _ApiResponse:
+    """목록 추가 로딩 응답. next_link 가 _UNREADABLE 이면 본문을 읽을 수 없음."""
+
+    def __init__(self, next_link, ok=True):
+        self.ok = ok
+        self._next = next_link
+
+    def json(self):
+        if self._next is _UNREADABLE:
+            raise ValueError("not json")
+        return {"data": [], "links": {"next": self._next}}
+
+
+_UNREADABLE = object()
+
+
+def _scroll(page, max_scrolls, known_urls, list_pages=None):
+    return _scroll_until_done(
+        page, [], max_scrolls, 0, known_urls, list_pages or ListPages()
+    )
+
+
 class ScrollUntilDoneTest(unittest.TestCase):
 
     def test_카드가_늦게_늘어도_기다려서_이어간다(self):
@@ -47,7 +78,7 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 20), _hrefs(1, 60)])
 
         with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
-            _scroll_until_done(page, [], max_scrolls=3, scroll_wait_ms=0, known_urls=set())
+            _scroll(page, 3, set())
 
         scroll_logs = [r for r in logs.records if r.getMessage() == "[CRAWL_WANTED_SCROLL]"]
         self.assertEqual(scroll_logs[0].cards, 60)
@@ -56,20 +87,17 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60)])
 
         with self.assertLogs("crawl.wanted_collector", level="INFO") as logs:
-            _scroll_until_done(
-                page, [], max_scrolls=5, scroll_wait_ms=0, known_urls=_urls(21, 60)
-            )
+            end = _scroll(page, 5, _urls(21, 60))
 
         messages = [r.getMessage() for r in logs.records]
         self.assertIn("[CRAWL_WANTED_CAUGHT_UP]", messages)
+        self.assertIs(end, ListEnd.CAUGHT_UP)
         self.assertEqual(page.scrolls, 1)
 
     def test_첫_화면만_아는_URL이면_멈추지_않고_한_번_더_스크롤한다(self):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
 
-        _scroll_until_done(
-            page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=_urls(1, 20)
-        )
+        _scroll(page, 2, _urls(1, 20))
 
         self.assertEqual(page.scrolls, 2)
 
@@ -77,30 +105,157 @@ class ScrollUntilDoneTest(unittest.TestCase):
         page = _FakePage([_hrefs(1, 20), _hrefs(1, 60), _hrefs(1, 100)])
 
         with self.assertLogs("crawl.wanted_collector", level="WARNING") as logs:
-            _scroll_until_done(page, [], max_scrolls=2, scroll_wait_ms=0, known_urls=set())
+            end = _scroll(page, 2, set())
 
         self.assertEqual(logs.records[0].getMessage(), "[CRAWL_WANTED_SCROLL_CAP_REACHED]")
+        self.assertIs(end, ListEnd.SCROLL_CAP)
+
+    def test_카드가_안_늘면_추가_로딩_결과로_끝인지_가른다(self):
+        api = "https://www.wanted.co.kr/api/chaos/navigation/v1/results?limit=20&offset="
+        more, last = _ApiResponse("/api/x?offset=40"), _ApiResponse(None)
+        cases = (
+            (17, {}, ListEnd.LAST_PAGE),
+            (20, {}, ListEnd.STALLED),
+            (40, {api + "20": more, api + "40": last}, ListEnd.LAST_PAGE),
+            (40, {api + "20": more, api + "40": None}, ListEnd.STALLED),
+            (40, {api + "20": more, api + "40": _ApiResponse(None, ok=False)}, ListEnd.STALLED),
+            # 다음 쪽이 있다는데 요청이 안 나감
+            (40, {api + "20": more}, ListEnd.STALLED),
+            # 정상 응답인데 본문이 비었거나 모양이 바뀜
+            (40, {api + "20": _ApiResponse(_UNREADABLE)}, ListEnd.STALLED),
+            # 쪽 번호는 글자가 아니라 수로 비교
+            (120, {api + "80": more, api + "100": last}, ListEnd.LAST_PAGE),
+            (17, {"https://capi.wanted.co.kr/api/x?offset=1": None}, ListEnd.LAST_PAGE),
+        )
+        for cards, responses, expected in cases:
+            with self.subTest(cards=cards, responses=responses):
+                list_pages = ListPages()
+                for url, response in responses.items():
+                    list_pages.record(url, response)
+                page = _FakePage([_hrefs(1, cards)])
+                self.assertIs(_scroll(page, 5, set(), list_pages), expected)
+
+    def test_실패한_쪽을_다시_받으면_끝난_것으로_본다(self):
+        list_pages = ListPages()
+        for response in (None, _ApiResponse(None)):
+            list_pages.record("https://www.wanted.co.kr/api/x?offset=20", response)
+        self.assertIs(list_pages.end_without_growth(25), ListEnd.LAST_PAGE)
 
     def test_차단_응답이_있으면_스크롤_전에_중단한다(self):
-        from crawl.wanted_collector import CollectBlockedError
-
         page = _FakePage([_hrefs(1, 20)])
 
         with self.assertRaises(CollectBlockedError):
             _scroll_until_done(
-                page, ["https://www.wanted.co.kr/api/x"], 5, 0, known_urls=set()
+                page, ["https://www.wanted.co.kr/api/x"], 5, 0, set(), ListPages()
             )
         self.assertEqual(page.scrolls, 0)
 
 
+class ListLoadErrorTest(unittest.TestCase):
+
+    def test_차단_응답을_받고_난_오류는_차단으로_올린다(self):
+        # 목록 실패로 넘기면 차단된 뒤에도 다음 목록을 계속 열게 됨
+        def blocked_then_broken(_browser, _url, blocked_urls, _list_pages):
+            blocked_urls.append("https://www.wanted.co.kr/api/x")
+            raise PlaywrightError("page closed")
+
+        with mock.patch.object(wanted_collector, "sync_playwright"), mock.patch.object(
+            wanted_collector, "_open_list_page", side_effect=blocked_then_broken
+        ), self.assertRaises(CollectBlockedError):
+            collect_wanted_list_html(LIST_URLS["development:0-5"], 1)
+
+
 class ListUrlTest(unittest.TestCase):
 
-    def test_개발_직군_최신순_신입에서_3년차로_고정되어_있다(self):
+    def test_개발과_고른_기획_목록을_최신순_신입에서_5년차로_본다(self):
+        query = "?job_sort=job.latest_order&years=0&years=5"
+        base = "https://www.wanted.co.kr/wdlist"
         self.assertEqual(
-            LIST_URL,
-            "https://www.wanted.co.kr/wdlist/518"
-            "?job_sort=job.latest_order&years=0&years=3",
+            LIST_URLS,
+            {
+                "development:0-5": f"{base}/518{query}",
+                "product-owner:0-5": f"{base}/507/559{query}",
+                "service-planner:0-5": f"{base}/507/565{query}",
+                "data-analyst:0-5": f"{base}/507/656{query}",
+                "ax-consultant:0-5": f"{base}/507/10809{query}",
+            },
         )
+
+
+class _Response:
+    def __init__(self, status):
+        self.status = status
+
+
+class _DetailPage:
+    """url 별 상태코드를 돌려주는 가짜 page."""
+
+    def __init__(self, statuses):
+        self.statuses = statuses
+        self.current = None
+        self.waits = []
+
+    def goto(self, url, **_):
+        self.current = url
+        return _Response(self.statuses[url])
+
+    def evaluate(self, _):
+        pass
+
+    def wait_for_function(self, *_, **__):
+        pass
+
+    def wait_for_timeout(self, ms):
+        self.waits.append(ms)
+
+    def content(self):
+        return f"html:{self.current}"
+
+
+class VisitDetailsTest(unittest.TestCase):
+
+    def visit(self, statuses, blocked=()):
+        page, got, failed = _DetailPage(statuses), [], []
+        _visit_details(
+            page,
+            list(statuses),
+            list(blocked),
+            lambda url, html: got.append((url, html)),
+            lambda url, exc: failed.append((url, type(exc))),
+            7,
+        )
+        return page, got, failed
+
+    def test_공고_사이에만_간격을_둔다(self):
+        page, got, _ = self.visit({"a": 200, "b": 200})
+
+        self.assertEqual(got, [("a", "html:a"), ("b", "html:b")])
+        self.assertEqual(page.waits, [7])
+
+    def test_내려간_공고는_실패로_알리고_다음으로_넘어간다(self):
+        _, got, failed = self.visit({"a": 404, "b": 200})
+
+        self.assertEqual(failed, [("a", DetailUnavailableError)])
+        self.assertEqual([url for url, _ in got], ["b"])
+
+    def test_차단되면_남은_공고를_열지_않는다(self):
+        for status in (403, 429):
+            with self.subTest(status=status), self.assertRaises(CollectBlockedError):
+                self.visit({"a": status, "b": 200})
+
+    def test_기다리는_사이_차단되면_다음_공고를_열지_않는다(self):
+        blocked = []
+        page = _DetailPage({"a": 200, "b": 200})
+        page.wait_for_timeout = lambda _: blocked.append("https://www.wanted.co.kr/api/x")
+
+        with self.assertRaises(CollectBlockedError):
+            _visit_details(page, ["a", "b"], blocked, lambda *_: None, lambda *_: None, 7)
+
+        self.assertEqual(page.current, "a")
+
+    def test_데이터_요청이_차단돼도_중단한다(self):
+        with self.assertRaises(CollectBlockedError):
+            self.visit({"a": 200}, blocked=["https://www.wanted.co.kr/api/x"])
 
 
 class WantedHostTest(unittest.TestCase):

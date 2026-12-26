@@ -1,0 +1,27 @@
+{
+  "vendors": [
+    {
+      "id": "wanted",
+      "name": "Wanted",
+      "hosts": [
+        "^(www\\.)?wanted\\.co\\.kr$"
+      ],
+      "configKeys": [],
+      "signals": {
+        "content": [],
+        "path": []
+      },
+      "docDomains": [
+        "www.wanted.co.kr"
+      ],
+      "entryDocs": [],
+      "confirmed": {
+        "asked": true,
+        "at": "2026-12-26"
+      }
+    }
+  ],
+  "internal": [
+    "^hirelog\\.kro\\.kr$"
+  ]
+}

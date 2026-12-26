@@ -109,6 +109,8 @@ class RagQueryExecutorTest {
             val query = ragQuery(RagIntent.STATISTICS)
             val aggResult = AggregationResult(
                 techStacks = mapOf("Kafka" to 30L, "Spring Boot" to 20L),
+                careerTypes = emptyMap(),
+                positionCategories = emptyMap(),
                 companyDomains = mapOf("FINTECH" to 15L),
                 companySizes = mapOf("SCALE_UP" to 10L)
             )
@@ -157,11 +159,15 @@ class RagQueryExecutorTest {
             val cohortIds = listOf(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L)
             val cohortAgg = AggregationResult(
                 techStacks = mapOf("Kafka" to 8L, "Spring Boot" to 4L),
+                careerTypes = emptyMap(),
+                positionCategories = emptyMap(),
                 companyDomains = emptyMap(),
                 companySizes = emptyMap()
             )
             val baselineAgg = AggregationResult(
                 techStacks = mapOf("Kafka" to 40L, "Spring Boot" to 160L),
+                careerTypes = emptyMap(),
+                positionCategories = emptyMap(),
                 companyDomains = emptyMap(),
                 companySizes = emptyMap()
             )
@@ -191,11 +197,15 @@ class RagQueryExecutorTest {
             val cohortIds = listOf(1L)
             val cohortAgg = AggregationResult(
                 techStacks = mapOf("Rust" to 3L),  // Rust는 baseline에 없음
+                careerTypes = emptyMap(),
+                positionCategories = emptyMap(),
                 companyDomains = emptyMap(),
                 companySizes = emptyMap()
             )
             val baselineAgg = AggregationResult(
                 techStacks = mapOf("Kafka" to 100L),  // Rust 없음
+                careerTypes = emptyMap(),
+                positionCategories = emptyMap(),
                 companyDomains = emptyMap(),
                 companySizes = emptyMap()
             )
@@ -242,7 +252,7 @@ class RagQueryExecutorTest {
                     techStackParsed = null
                 )
             )
-            val aggResult = AggregationResult(emptyMap(), emptyMap(), emptyMap())
+            val aggResult = AggregationResult(emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyMap())
             every { ragCohortQuery.findJobSummaryIdsByCohort(memberId, MemberJobSummarySaveType.SAVED, null, null) } returns cohortIds
             every { openSearchAdapter.aggregateFields(cohortIds, any(), any(), any()) } returns aggResult
             every { openSearchAdapter.findCohortDocumentTexts(cohortIds) } returns rawDocs
@@ -275,7 +285,7 @@ class RagQueryExecutorTest {
                     techStackParsed = null
                 )
             )
-            val aggResult = AggregationResult(emptyMap(), emptyMap(), emptyMap())
+            val aggResult = AggregationResult(emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyMap())
             every { ragCohortQuery.findJobSummaryIdsByCohort(memberId, MemberJobSummarySaveType.SAVED, null, null) } returns cohortIds
             every { openSearchAdapter.aggregateFields(cohortIds, any(), any(), any()) } returns aggResult
             every { openSearchAdapter.findCohortDocumentTexts(cohortIds) } returns rawDocs
@@ -377,6 +387,7 @@ class RagQueryExecutorTest {
         semanticRetrieval = intent == RagIntent.DOCUMENT_SEARCH || intent == RagIntent.SUMMARY,
         aggregation = intent == RagIntent.STATISTICS,
         baseline = baseline,
+        focusTechStack = intent == RagIntent.STATISTICS,
         filters = filters,
         parsedText = parsedText
     )

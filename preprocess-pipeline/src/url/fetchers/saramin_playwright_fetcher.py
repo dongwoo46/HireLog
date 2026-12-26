@@ -7,8 +7,9 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from url.fetcher import UrlFetcher
+from url.fetcher import BodyTooLargeError, UrlFetcher
 from url.playwright_fetcher import PlaywrightFetcher
+from url.public_proxy import launch_public_chromium, require_http
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
         self.static_fetcher = UrlFetcher(timeout=max(10, min(20, int(timeout / 1000))))
 
     def fetch(self, url: str) -> str:
+        require_http(url)
         target_url = self._to_view_detail_url(url)
         logger.debug("Saramin fetch target normalized", extra={"input_url": url, "target_url": target_url})
 
@@ -44,7 +46,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
 
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=self.headless)
+                browser = launch_public_chromium(p, self.headless)
+                deadline = self._start_deadline(browser)
                 try:
                     context = browser.new_context(
                         user_agent=(
@@ -61,8 +64,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                         try:
                             self._navigate_with_fallback(page, url, timeout_ms=min(self.timeout, 20000))
                         except Exception:
-                            # best-effort warm-up only
-                            pass
+                            logger.warning("Saramin warm-up failed", extra={"url": url}, exc_info=True)
 
                     # 1) Try detail URL first, then fallback to original view URL.
                     candidates = [target_url]
@@ -85,7 +87,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                             last_error = nav_error
                             logger.warning(
                                 "Saramin navigation candidate failed",
-                                extra={"candidate_url": candidate, "error": str(nav_error)},
+                                extra={"candidate_url": candidate},
+                                exc_info=True,
                             )
                             continue
 
@@ -94,10 +97,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
 
                     time.sleep(2)
                     logger.debug("Saramin page navigated", extra={"input_url": url, "target_url": target_url, "final_page_url": page.url})
-                    try:
-                        page.wait_for_load_state("networkidle", timeout=10000)
-                    except Exception:
-                        pass
+                    self._wait_for_load(page, "networkidle", 10000)
                     time.sleep(0.8)
 
                     frame_html = self._extract_primary_saramin_frame_html(page)
@@ -112,16 +112,20 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                     self._click_expand_buttons(page)
                     time.sleep(0.4)
 
-                    html = page.content()
+                    html = self._read_html(page)
                     logger.info(
                         "Saramin Playwright fallback page fetch succeeded",
                         extra={"url": target_url, "html_length": len(html)},
                     )
                     return html
                 finally:
+                    deadline.cancel()
                     browser.close()
-        except Exception as e:
-            logger.error("Saramin Playwright fetch failed", extra={"url": target_url, "error": str(e)})
+        except BodyTooLargeError:
+            # 정적 결과로 바꾸면 빈 껍데기 화면이 공고 본문이 됨
+            raise
+        except Exception:
+            logger.exception("Saramin Playwright fetch failed", extra={"url": target_url})
             if static_html:
                 logger.warning(
                     "Saramin fallback to static chain HTML after Playwright failure",
@@ -150,20 +154,9 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
             )
             page.goto(target_url, wait_until="domcontentloaded", timeout=timeout_ms)
 
-        try:
-            page.wait_for_load_state("domcontentloaded", timeout=5000)
-        except Exception:
-            pass
-
-        try:
-            self._wait_for_saramin_content(page, timeout_ms=8000)
-        except Exception:
-            pass
-
-        try:
-            page.wait_for_load_state("networkidle", timeout=6000)
-        except Exception:
-            pass
+        self._wait_for_load(page, "domcontentloaded", 5000)
+        self._wait_for_saramin_content(page, timeout_ms=8000)
+        self._wait_for_load(page, "networkidle", 6000)
 
     def _wait_for_saramin_content(self, page, timeout_ms: int = 8000) -> None:
         """Wait until JD-like content appears either on main page or iframe."""
@@ -178,7 +171,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                         if text and len(text.strip()) > 120:
                             return
             except Exception:
-                pass
+                logger.warning("Saramin content check failed", exc_info=True)
 
             try:
                 # Iframe content candidates
@@ -196,7 +189,7 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                     if text and len(text.strip()) > 120:
                         return
             except Exception:
-                pass
+                logger.warning("Saramin content check failed", exc_info=True)
 
             time.sleep(0.25)
 
@@ -253,14 +246,17 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                     try:
                         body_exists = frame.locator("body").count() > 0
                     except Exception:
+                        logger.warning("Saramin frame body check failed", exc_info=True)
                         body_exists = False
                     if not body_exists:
                         continue
-                    html = frame.content()
+                    html = self._read_html(frame)
                     if html and len(html) > 300:
                         return html
-        except Exception as e:
-            logger.debug("Saramin frame extraction failed", extra={"error": str(e)})
+        except BodyTooLargeError:
+            raise
+        except Exception:
+            logger.warning("Saramin frame extraction failed", exc_info=True)
         return ""
 
     def _fetch_via_static_chain(self, input_url: str, target_url: str) -> str:
@@ -272,8 +268,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
         for candidate in candidates:
             try:
                 html = self.static_fetcher.fetch(candidate)
-            except Exception as e:
-                logger.debug("Saramin static candidate fetch failed", extra={"candidate_url": candidate, "error": str(e)})
+            except Exception:
+                logger.warning("Saramin static candidate fetch failed", extra={"candidate_url": candidate}, exc_info=True)
                 continue
 
             # Directly good enough.
@@ -288,8 +284,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                 iframe_html = self.static_fetcher.fetch(iframe_src)
                 if iframe_html:
                     return iframe_html
-            except Exception as e:
-                logger.debug("Saramin iframe src fetch failed", extra={"iframe_src": iframe_src, "error": str(e)})
+            except Exception:
+                logger.warning("Saramin iframe src fetch failed", extra={"iframe_src": iframe_src}, exc_info=True)
                 continue
 
         return ""
@@ -319,8 +315,8 @@ class SaraminPlaywrightFetcher(PlaywrightFetcher):
                 if "saramin.co.kr" in resolved.lower():
                     logger.debug("Saramin iframe fallback src extracted", extra={"base_url": base_url, "iframe_src": resolved})
                     return resolved
-        except Exception as e:
-            logger.debug("Saramin iframe src extraction failed", extra={"error": str(e)})
+        except Exception:
+            logger.warning("Saramin iframe src extraction failed", exc_info=True)
         return ""
 
     @staticmethod

@@ -3,17 +3,19 @@ package com.hirelog.api.job.domain.model
 import com.hirelog.api.common.infra.jpa.entity.BaseEntity
 import com.hirelog.api.job.domain.type.CrawlCandidateStatus
 import jakarta.persistence.*
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 
 /**
  * CrawlCandidate
  *
  * 역할:
  * - 외부 수집기(Python)가 발견한 공고 URL 후보
- * - 스케줄러가 PENDING 건을 intake 로 투입
+ * - 스케줄러가 상세 원본이 채워진 PENDING 건을 LLM 없이 공고로 저장
  *
  * 정책:
  * - url UNIQUE (DB 최종 방어선, Python INSERT 는 ON CONFLICT DO NOTHING)
- * - SUBMITTED 이후 자동 재투입 없음 (LLM 비용 반복 방지)
+ * - SUBMITTED 이후 자동 재저장 없음
  */
 @Entity
 @Table(name = "crawl_candidate")
@@ -44,7 +46,12 @@ class CrawlCandidate protected constructor(
     var attemptCount: Int = 0,
 
     @Column(name = "last_error", length = 500)
-    var lastError: String? = null
+    var lastError: String? = null,
+
+    // 수집기(Python)만 쓰는 값. 여기서는 읽기만 함
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "detail", columnDefinition = "jsonb", updatable = false)
+    val detail: Map<String, Any?>? = null
 
 ) : BaseEntity() {
 
@@ -56,7 +63,8 @@ class CrawlCandidate protected constructor(
             url: String,
             platform: String,
             brandName: String,
-            positionName: String
+            positionName: String,
+            detail: Map<String, Any?>? = null
         ): CrawlCandidate {
             require(url.isNotBlank()) { "url must not be blank" }
             require(platform.isNotBlank()) { "platform must not be blank" }
@@ -67,7 +75,8 @@ class CrawlCandidate protected constructor(
                 url = url,
                 platform = platform,
                 brandName = brandName,
-                positionName = positionName
+                positionName = positionName,
+                detail = detail
             )
         }
     }

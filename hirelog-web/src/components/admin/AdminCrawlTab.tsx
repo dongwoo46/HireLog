@@ -39,9 +39,9 @@ export default function AdminCrawlTab() {
 
             <div className="rounded-xl border border-gray-100 p-6 space-y-4">
                 <div>
-                    <p className="font-semibold text-gray-900">원티드 개발 직군 (신입~3년차)</p>
+                    <p className="font-semibold text-gray-900">원티드 개발·기획·AX 공고</p>
                     <p className="mt-1 text-sm text-gray-500">
-                        수집한 공고는 후보로 쌓이고, 10분마다 기존 분석 흐름으로 투입됩니다. 매일 06:00, 18:00 에는 자동으로도 수집합니다.
+                        새 공고의 본문을 읽어 조건에 맞는 공고를 10분마다 저장합니다. 매일 06:00, 18:00 에는 자동으로도 수집합니다.
                     </p>
                 </div>
 

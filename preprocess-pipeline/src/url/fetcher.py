@@ -2,11 +2,67 @@ import os
 import requests
 import logging
 from typing import Optional
+from urllib.parse import urljoin
+
+from url.public_proxy import requests_proxies
 
 logger = logging.getLogger(__name__)
 
 # 기본 timeout (환경 변수로 오버라이드 가능)
 DEFAULT_URL_FETCH_TIMEOUT = 10
+MAX_BODY_BYTES = 10 * 1024 * 1024
+MAX_REDIRECTS = 5
+CHUNK_BYTES = 65536
+
+
+class BodyTooLargeError(requests.RequestException):
+    """응답 본문이 MAX_BODY_BYTES 를 넘음"""
+
+
+class _ManualRedirectSession(requests.Session):
+    """requests 는 allow_redirects=False 여도 다음 주소를 구하며 3xx 본문을 상한 없이 풀어 읽음"""
+
+    def get_redirect_target(self, resp: requests.Response) -> None:
+        return None
+
+
+def download_public(url: str, headers: dict[str, str], timeout: float) -> tuple[requests.Response, bytes]:
+    """공개 주소만, 크기 상한까지만 읽음. 전체 시간은 중계기(public_proxy)가 끊음"""
+    with _ManualRedirectSession() as session:
+        for _ in range(MAX_REDIRECTS + 1):
+            with session.get(url, headers=headers, timeout=timeout, proxies=requests_proxies(), stream=True) as response:
+                if not response.is_redirect:
+                    response.raise_for_status()
+                    return response, _read_limited(response)
+                url = urljoin(response.url, _location_of(response))
+    raise requests.TooManyRedirects(f"{MAX_REDIRECTS}번 넘게 다른 주소로 넘김")
+
+
+def _location_of(response: requests.Response) -> str:
+    # http.client 는 헤더를 latin-1 로 읽음. 한글이 든 주소는 UTF-8 로 되돌려야 맞음
+    return response.headers["location"].encode("latin-1").decode("utf-8", errors="replace")
+
+
+def _read_limited(response: requests.Response) -> bytes:
+    body = bytearray()
+    # 압축을 푼 크기로 셈
+    for chunk in response.iter_content(CHUNK_BYTES):
+        body += chunk
+        require_body_size(len(body))
+    return bytes(body)
+
+
+def require_body_size(size: int) -> None:
+    if size > MAX_BODY_BYTES:
+        raise BodyTooLargeError(f"응답이 너무 큼: {MAX_BODY_BYTES}바이트 초과")
+
+
+def _decode(body: bytes, encoding: str) -> str:
+    try:
+        return body.decode(encoding, errors="replace")
+    except LookupError:
+        logger.warning("Unknown charset, decoding as UTF-8", extra={"encoding": encoding})
+        return body.decode("utf-8", errors="replace")
 
 
 class UrlFetcher:
@@ -37,8 +93,7 @@ class UrlFetcher:
         현재는 정적 요청 시도 후 실패하거나 특정 조건에서 JS 렌더링(미구현)을 고려하는 구조.
         """
         try:
-            response = requests.get(url, headers=self.headers, timeout=self.timeout)
-            response.raise_for_status()
+            response, raw = download_public(url, self.headers, self.timeout)
 
             # requests는 charset 미지정 응답에 ISO-8859-1을 기본 적용할 수 있어
             # 한글 페이지가 깨질 수 있다.
@@ -50,17 +105,16 @@ class UrlFetcher:
                 or declared_encoding in {"iso-8859-1", "latin-1"}
                 or "8859-1" in declared_encoding
             ):
-                raw = response.content
                 for enc in ("utf-8", "euc-kr", "cp949"):
                     try:
                         html_content = raw.decode(enc)
                         break
-                    except (UnicodeDecodeError, LookupError):
-                        continue
+                    except UnicodeDecodeError:
+                        logger.debug("Decode failed, trying next encoding", extra={"encoding": enc}, exc_info=True)
                 else:
                     html_content = raw.decode("utf-8", errors="replace")
             else:
-                html_content = response.text
+                html_content = _decode(raw, declared_encoding)
             
             # JS 렌더링 필요 여부 판단 (단순 휴리스틱)
             if self._needs_js_rendering(html_content):
@@ -69,8 +123,8 @@ class UrlFetcher:
 
             return html_content
 
-        except requests.RequestException as e:
-            logger.error("URL fetch failed", extra={"url": url, "error": str(e)})
+        except requests.RequestException:
+            logger.exception("URL fetch failed", extra={"url": url})
             raise
 
     def _needs_js_rendering(self, html: str) -> bool:

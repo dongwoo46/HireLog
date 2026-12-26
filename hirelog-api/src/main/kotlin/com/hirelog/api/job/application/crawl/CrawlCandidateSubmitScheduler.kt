@@ -6,14 +6,14 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
 /**
- * 크롤링 후보 투입 스케줄러
+ * 수집한 공고 저장 스케줄러
  *
  * 책임:
- * - PENDING 후보를 배치 한도만큼 intake 로 투입
+ * - 상세 원본이 채워진 PENDING 후보를 배치 한도만큼 공고로 저장
  *
  * 정책:
- * - 멀티 인스턴스: 후보별 FOR UPDATE SKIP LOCKED 로 중복 투입 방지 (분산 락 불필요)
- * - 배치 한도: 인스턴스·주기당 상한이다 (인스턴스 수만큼 배수로 늘어난다)
+ * - 멀티 인스턴스: 후보별 FOR UPDATE SKIP LOCKED 로 중복 저장 방지 (분산 락 불필요)
+ * - 배치 한도: 인스턴스·주기당 상한 (인스턴스 수만큼 배수로 증가)
  */
 @Component
 class CrawlCandidateSubmitScheduler(
@@ -53,14 +53,17 @@ class CrawlCandidateSubmitScheduler(
 
     /**
      * 실패 기록 자체가 실패해도 남은 후보 처리를 멈추지 않는다
+     *
+     * 메시지에는 접속 정보나 SQL 이 실릴 수 있어 DB 와 장애 기록에는 예외 종류만 남김
      */
     private fun recordFailureSafely(id: Long, cause: Exception) {
+        log.error("[CRAWL_CANDIDATE_SUBMIT_ERROR] id={}", id, cause)
         try {
-            submitService.recordFailure(id, cause.message)
+            submitService.recordFailure(id, cause.javaClass.simpleName)
         } catch (e: Exception) {
             log.error(
                 "[CRAWL_CANDIDATE_RECORD_FAILURE_FAILED] id={}, cause={}, error={}",
-                id, cause.message, e.message, e
+                id, cause.javaClass.simpleName, e.message, e
             )
         }
     }

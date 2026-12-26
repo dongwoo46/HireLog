@@ -19,13 +19,12 @@ import logging
 from typing import Optional
 from urllib.parse import urljoin
 
-import requests as http_requests
 from bs4 import BeautifulSoup
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from domain.job_platform import JobPlatform
-from url.fetcher import UrlFetcher
+from url.fetcher import UrlFetcher, download_public
 from url.fetchers.saramin_playwright_fetcher import SaraminPlaywrightFetcher
 from url.parsers.jobkorea_parser import JobKoreaUrlParser
 from url.parsers.parser import UrlParser
@@ -203,13 +202,13 @@ def _should_ignore(url: str) -> bool:
 
 def _download_encode(url: str, fetcher: UrlFetcher) -> Optional[str]:
     try:
-        resp = http_requests.get(url, timeout=10, headers=fetcher.headers)
-        if resp.status_code != 200 or len(resp.content) < MIN_IMAGE_BYTES:
+        resp, content = download_public(url, fetcher.headers, timeout=10)
+        if resp.status_code != 200 or len(content) < MIN_IMAGE_BYTES:
             return None
         mime = resp.headers.get("content-type", "image/jpeg").split(";")[0].strip()
         if not mime.startswith("image/"):
             return None
-        b64 = base64.b64encode(resp.content).decode("utf-8")
+        b64 = base64.b64encode(content).decode("utf-8")
         return f"data:{mime};base64,{b64}"
     except Exception as e:
         logger.debug("[ADMIN_IMAGE_DOWNLOAD_FAILED] url=%s, error=%s", url, str(e))

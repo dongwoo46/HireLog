@@ -2,6 +2,7 @@ package com.hirelog.api.member.application.port
 
 import com.hirelog.api.member.application.view.MemberDetailView
 import com.hirelog.api.member.application.view.MemberSummaryView
+import com.hirelog.api.member.domain.MemberRole
 import com.hirelog.api.member.domain.MemberStatus
 import com.hirelog.api.common.application.port.PagedResult
 
@@ -15,6 +16,8 @@ import com.hirelog.api.common.application.port.PagedResult
 interface MemberQuery {
 
     fun findAllPaged(page: Int, size: Int): PagedResult<MemberSummaryView>
+
+    fun findActiveByRole(role: MemberRole): List<MemberSummaryView>
 
     fun findDetailById(id: Long): MemberDetailView?
 
