@@ -47,7 +47,9 @@ class RuleBasedJobSummarizerTest {
                     "preferred" to listOf("Kafka 경험"),
                     "summary" to listOf("팀 소개"),
                     "process" to listOf("서류 → 면접"),
-                    "benefits" to listOf("재택근무", "식대")
+                    "benefits" to listOf("재택근무", "식대"),
+                    "tech_stack" to listOf("Kotlin, Kafka 를 씁니다"),
+                    "etc" to listOf("서울 강남구")
                 ),
                 skills = listOf("kotlin", "kafka")
             )
@@ -60,6 +62,7 @@ class RuleBasedJobSummarizerTest {
         assertThat(result.requiredQualifications).isEqualTo("Kotlin 경험")
         assertThat(result.preferredQualifications).isEqualTo("Kafka 경험")
         assertThat(result.benefits).isEqualTo("재택근무\n식대")
+        assertThat(result.additionalInfo).isEqualTo("Kotlin, Kafka 를 씁니다\n서울 강남구")
         assertThat(result.summary).isEqualTo("팀 소개")
         assertThat(result.recruitmentProcess).isEqualTo("서류 → 면접")
         assertThat(result.techStack).isEqualTo("kotlin, kafka")

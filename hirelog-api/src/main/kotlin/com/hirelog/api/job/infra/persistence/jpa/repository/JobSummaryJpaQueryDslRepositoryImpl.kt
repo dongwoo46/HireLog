@@ -154,6 +154,7 @@ class JobSummaryJpaQueryDslRepositoryImpl(
                     q.techStack,
                     q.recruitmentProcess,
                     q.benefits,
+                    q.additionalInfo,
 
                     // Insight (flat)
                     q.insight.idealCandidate,
@@ -219,6 +220,7 @@ class JobSummaryJpaQueryDslRepositoryImpl(
                     q.techStack,
                     q.recruitmentProcess,
                     q.benefits,
+                    q.additionalInfo,
 
                     q.insight.idealCandidate,
                     q.insight.mustHaveSignals,

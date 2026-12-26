@@ -220,6 +220,12 @@ class JobSummary protected constructor(
     @Column(name = "benefits", updatable = false, columnDefinition = "TEXT")
     val benefits: String? = null,
 
+    /**
+     * 정해진 구역에 들지 않는 본문
+     */
+    @Column(name = "additional_info", updatable = false, columnDefinition = "TEXT")
+    val additionalInfo: String? = null,
+
     // =========================
     // Insight (Embedded VO)
     // =========================
@@ -334,7 +340,8 @@ class JobSummary protected constructor(
             llmProvider: LlmProvider,
             llmModel: String,
             sourceUrl: String? = null,
-            benefits: String? = null
+            benefits: String? = null,
+            additionalInfo: String? = null
         ): JobSummary {
             return JobSummary(
                 jobSnapshotId = jobSnapshotId,
@@ -359,6 +366,7 @@ class JobSummary protected constructor(
                 techStack = techStack,
                 recruitmentProcess = recruitmentProcess,
                 benefits = benefits,
+                additionalInfo = additionalInfo,
                 insight = insight,
                 llmProvider = llmProvider,
                 llmModel = llmModel,

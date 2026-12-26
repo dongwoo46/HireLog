@@ -48,6 +48,7 @@ data class JobSummaryDetailView(
     val techStack: String? = null,
     val recruitmentProcess: String? = null,
     val benefits: String? = null,
+    val additionalInfo: String? = null,
 
     // Insight (flat)
     val idealCandidate: String? = null,

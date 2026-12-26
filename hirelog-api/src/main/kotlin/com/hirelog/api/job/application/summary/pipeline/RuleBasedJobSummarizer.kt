@@ -55,6 +55,7 @@ class RuleBasedJobSummarizer {
             techStack = joinTechStack(command.skills),
             recruitmentProcess = joinSections(sections, "recruitment_process", "process"),
             benefits = joinSections(sections, "benefits"),
+            additionalInfo = joinSections(sections, "tech_stack", "etc"),
             insight = EMPTY_INSIGHT
         )
     }

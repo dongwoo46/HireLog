@@ -48,7 +48,9 @@ class CanonicalSectionPipeline:
 
     def to_jobsummary_canonical_map(self, canonical_map: dict[str, list[str]]) -> dict[str, list[str]]:
         """
-        JdIntakePolicy 입력 계약에 맞게 canonical_map을 축약한다.
+        JdIntakePolicy 입력 계약에 맞게 canonical_map의 구역 이름을 바꾼다.
+
+        LLM 없이 이 결과를 그대로 저장하므로 겹친 줄 말고는 버리지 않는다.
 
         target keys:
         - responsibilities
@@ -58,6 +60,7 @@ class CanonicalSectionPipeline:
         - summary
         - tech_stack
         - recruitment_process
+        - benefits
         - etc
         """
         if not canonical_map:
@@ -82,7 +85,7 @@ class CanonicalSectionPipeline:
         result: dict[str, list[str]] = {}
         used_lines: set[str] = set()
 
-        def consume(target_key: str, source_keys: tuple[str, ...], limit: int | None = None) -> None:
+        def consume(target_key: str, source_keys: tuple[str, ...]) -> None:
             merged: list[str] = []
             for key in source_keys:
                 lines = canonical_map.get(key)
@@ -99,8 +102,6 @@ class CanonicalSectionPipeline:
                     continue
                 used_lines.add(lk)
                 cleaned.append(line)
-                if limit is not None and len(cleaned) >= limit:
-                    break
 
             if cleaned:
                 result[target_key] = cleaned
@@ -108,10 +109,11 @@ class CanonicalSectionPipeline:
         consume("responsibilities", ("responsibilities",))
         consume("requirements", ("requirements",))
         consume("preferred", ("preferred",))
-        consume("process", ("process", "application_guide"), limit=20)
-        consume("summary", ("summary", "company", "intro"), limit=12)
-        consume("tech_stack", ("tech_stack", "skills"), limit=20)
-        consume("recruitment_process", ("recruitment_process",), limit=20)
+        consume("process", ("process", "application_guide"))
+        consume("summary", ("summary", "company", "intro"))
+        consume("tech_stack", ("tech_stack", "skills"))
+        consume("recruitment_process", ("recruitment_process",))
+        consume("benefits", ("benefits",))
 
         # Structural/header 분리가 약할 때 required/preferred를 복구한다.
         self._recover_required_sections(canonical_map, result, used_lines)
@@ -126,9 +128,9 @@ class CanonicalSectionPipeline:
             "intro",
             "tech_stack",
             "skills",
-            "experience",
             "recruitment_process",
             "application_guide",
+            "benefits",
             "etc",
         }
 
@@ -153,8 +155,6 @@ class CanonicalSectionPipeline:
                     continue
                 used_lines.add(lk)
                 etc_cleaned.append(line)
-                if len(etc_cleaned) >= 20:
-                    break
             if etc_cleaned:
                 result["etc"] = etc_cleaned
 
@@ -217,14 +217,12 @@ class CanonicalSectionPipeline:
             result["requirements"] = self._dedupe_for_result(
                 reparsed["requirements"],
                 used_lines,
-                limit=20,
             )
 
         if need_preferred and reparsed["preferred"]:
             result["preferred"] = self._dedupe_for_result(
                 reparsed["preferred"],
                 used_lines,
-                limit=20,
             )
 
     def _detect_header_marker(self, header_line: str) -> str | None:
@@ -284,7 +282,7 @@ class CanonicalSectionPipeline:
         return s
 
     @staticmethod
-    def _dedupe_for_result(lines: list[str], used_lines: set[str], limit: int) -> list[str]:
+    def _dedupe_for_result(lines: list[str], used_lines: set[str]) -> list[str]:
         out: list[str] = []
         seen: set[str] = set()
         for line in lines:
@@ -297,6 +295,4 @@ class CanonicalSectionPipeline:
             seen.add(key)
             used_lines.add(key)
             out.append(s)
-            if len(out) >= limit:
-                break
         return out
