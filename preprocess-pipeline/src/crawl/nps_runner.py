@@ -80,7 +80,9 @@ class NpsResult:
     def looks_changed(self) -> bool:
         """끝까지 읽은 회사가 없고 항목이 빠진 회사가 더 많음. «이름 없음» 은 항목이 그대로라는 근거가 아님"""
         has_read = bool(self.saved or self.unchanged)
-        return not has_read and self.schema_failed > sum(self.no_match.values())
+        other_failures = sum(self.failures.values()) - self.schema_failed
+        others = sum(self.no_match.values()) + other_failures
+        return not has_read and self.schema_failed > others
 
     def metrics(self) -> Dict[str, Any]:
         return dict(vars(self))

@@ -34,9 +34,9 @@
 | C6 | hirelog-web/src/hooks/useCompanies.ts:35 | 표준 | AE24 | 다시 해도 같은 오류까지 자동 재시도 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 코드 | 고침 |
 | C7 | hirelog-web/src/hooks/useNotifications.ts:14 | 유지보수성 | CS17 | 쓰이지 않는 매개변수 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 코드 | 고침 |
 | C8 | preprocess-pipeline/tests/crawl_tests/test_nps_client.py:52 | 표준 | TT7 | 가짜 서버가 아니라 목으로 시험 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 코드 | 열림 |
-| S8 | docs/features/running/job-recommendation/company-info.md:62 | 명세 | label:spec-consistency | ESTIMATE 와 판별 상한이 명세에 없음 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 정합성+정합성(S9) | 고침 |
-| Q11 | hirelog-web/src/pages/CompanyListPage.tsx:11 | QA | label:page-boundary | 끝을 넘은 쪽과 소수 쪽의 문구가 틀림 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 고침 |
-| Q12 | hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jdbc/CompanyInfoJdbcQuery.kt:58 | QA | label:input-boundary | 검색어에 NUL 글자가 있으면 DB 예외 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 고침 |
-| Q13 | preprocess-pipeline/src/crawl/run_repository.py:41 | QA | label:contract-narrowed | 한 회차에 같은 종류의 장애가 두 번 오면 실패. 지금 판정 코드는 한 번만 냄 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |
-| Q14 | preprocess-pipeline/src/crawl/nps_match.py:10 | QA | label:same-company-match | 겹친 괄호 이름은 확인 못 함으로 끝남 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |
-| Q15 | preprocess-pipeline/src/crawl/nps_runner.py:69 | QA | label:run-status | 모두 실패한 회차도 성공으로 기록. 장애는 열림 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |
+| S8 | docs/features/running/job-recommendation/company-info.md:62 | 명세 | label:doc-claim-contradicts-code | ESTIMATE 와 판별 상한이 명세에 없음 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | 정합성+정합성(S9) | 고침 |
+| Q11 | hirelog-web/src/pages/CompanyListPage.tsx:11 | QA | label:missing-input-validation | 끝을 넘은 쪽과 소수 쪽의 문구가 틀림 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 고침 |
+| Q12 | hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/persistence/jdbc/CompanyInfoJdbcQuery.kt:58 | QA | label:missing-input-validation | 검색어에 NUL 글자가 있으면 DB 예외 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 고침 |
+| Q13 | preprocess-pipeline/src/crawl/run_repository.py:41 | QA | label:precondition-check-missing | 한 회차에 같은 종류의 장애가 두 번 오면 실패. 지금 판정 코드는 한 번만 냄 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |
+| Q14 | preprocess-pipeline/src/crawl/nps_match.py:10 | QA | label:output-format-assumption-wrong | 겹친 괄호 이름은 확인 못 함으로 끝남 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |
+| Q15 | preprocess-pipeline/src/crawl/nps_runner.py:69 | QA | label:failure-or-absence-reported-as-value | 모두 실패한 회차도 성공으로 기록. 장애는 열림 | 사소 | 동작 무관 | 이 변경 | 아니오 | 높음 | — | QA | 열림 |

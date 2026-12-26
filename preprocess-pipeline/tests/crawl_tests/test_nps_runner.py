@@ -353,6 +353,18 @@ class RunNpsTest(unittest.TestCase):
 
         self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
 
+    def test_다른_실패가_더_많으면_구조_변경이_아니라_조회_실패로_알린다(self):
+        changed = GovSchemaChangedError("missing: adptDt")
+        for other in (GovApiError("HTTP 500"), ValueError("x"), psycopg.DataError("x")):
+            with self.subTest(type(other).__name__):
+                self.targets.return_value = [target(str(n)) for n in range(4)]
+                self.lookup.side_effect = [other, other, other, changed]
+
+                with self.assertLogs("crawl.nps_runner", level="WARNING"):
+                    status, _, found = self.run_nps()
+
+                self.assertEqual((status, found), (RunStatus.SUCCEEDED, ["NPS_FAILED"]))
+
     def test_키가_없으면_조용히_넘어가지_않는다(self):
         del os.environ["DATA_GO_KR_KEY"]
 
