@@ -29,6 +29,7 @@ object PositionClassifier {
             "Mobile App Engineer",
         rule("""데브옵스|dev\s*ops""") to "DevOps Engineer",
         rule("""(?<![a-z])sre(?![a-z])|site\s*reliability""") to "Site Reliability Engineer",
+        rule("""로봇|로보틱스|robot|자율\s*주행|autonomous\s*driving""") to "Robotics Engineer",
         rule("""데이터\s*엔지니어|data\s*engineer""") to "Data Engineer",
         rule("""데이터\s*분석|data\s*analyst""") to "Data Analyst",
         rule("""데이터\s*사이언|data\s*scien""") to "Data Scientist",
@@ -36,7 +37,8 @@ object PositionClassifier {
         rule("""(?<![a-z])(ai|llm)(?![a-z])|인공지능""") to "AI Engineer",
         rule("""클라우드|cloud""") to "Cloud Engineer",
         rule("""플랫폼\s*엔지니어|platform\s*engineer""") to "Platform Engineer",
-        rule("""보안|security""") to "Security Engineer"
+        rule("""보안|security""") to "Security Engineer",
+        rule("""시스템\s*엔지니어|systems?\s*engineer""") to "System Engineer"
     )
 
     /**

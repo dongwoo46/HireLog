@@ -31,7 +31,12 @@ class PositionClassifierTest {
         "AX 컨설턴트, AX Consultant",
         "AI 전환 전략가 (Echo FDE), AX Consultant",
         "Forward Deployed Engineer, Solutions Engineer",
-        "JavaScript 프론트엔드 개발자, Frontend Engineer"
+        "JavaScript 프론트엔드 개발자, Frontend Engineer",
+        "시스템 엔지니어(시니어), System Engineer",
+        "Robot System Engineer, Robotics Engineer",
+        "로봇AI SW 개발자, Robotics Engineer",
+        "자율주행 소프트웨어 엔지니어, Robotics Engineer",
+        "로봇 관제 백엔드 개발자, Backend Engineer"
     )
     fun classifyByTitle(title: String, expected: String) {
         assertThat(PositionClassifier.classify(listOf(title))).isEqualTo(expected)
@@ -42,6 +47,13 @@ class PositionClassifierTest {
     fun fallsBackToNextClue() {
         assertThat(PositionClassifier.classify(listOf("Software Engineer", "서버 개발자")))
             .isEqualTo("Backend Engineer")
+    }
+
+    @Test
+    @DisplayName("로봇 직무는 직무 태그가 AI 여도 제목을 따른다")
+    fun robotTitleBeatsAiTag() {
+        assertThat(PositionClassifier.classify(listOf("Mobile Robot Engineer", "머신러닝 엔지니어")))
+            .isEqualTo("Robotics Engineer")
     }
 
     @Test
