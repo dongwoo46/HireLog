@@ -63,6 +63,9 @@ hirelog:
   worker:
     job-summary:
       enabled: true
+  # MCP 로 등록한 공고가 담길 회원 번호. 비밀값 아님
+  mcp:
+    member-id: ${HIRELOG_MCP_MEMBER_ID:1}
 
 # application-prod.yml
 app:

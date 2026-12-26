@@ -1,7 +1,7 @@
 package com.hirelog.api.common.config.security
 
 import com.hirelog.api.auth.infra.jwt.JwtAuthenticationFilter
-import com.hirelog.api.auth.infra.mcp.McpServiceKeyFilter
+import com.hirelog.api.auth.infra.mcp.McpClientFilter
 import com.hirelog.api.auth.infra.oauth.handler.OAuth2LoginSuccessHandler
 import com.hirelog.api.auth.infra.oauth.repository.CookieOAuth2AuthorizationRequestRepository
 import com.hirelog.api.auth.infra.oauth.user.CustomOAuth2UserService
@@ -29,7 +29,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 class SecurityConfig(
     private val oAuth2LoginSuccessHandler: OAuth2LoginSuccessHandler,
     private val jwtAuthenticationFilter: JwtAuthenticationFilter,
-    private val mcpServiceKeyFilter: McpServiceKeyFilter,
+    private val mcpClientFilter: McpClientFilter,
     // 중간상태 cookie에 저장
     private val authorizationRequestRepository: CookieOAuth2AuthorizationRequestRepository,
     private val customOAuth2UserService: CustomOAuth2UserService,
@@ -145,7 +145,7 @@ class SecurityConfig(
                 UsernamePasswordAuthenticationFilter::class.java
             )
             .addFilterBefore(
-                mcpServiceKeyFilter,
+                mcpClientFilter,
                 UsernamePasswordAuthenticationFilter::class.java
             )
 

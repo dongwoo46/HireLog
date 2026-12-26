@@ -4,7 +4,7 @@ HireLog MCP 서버입니다. 로컬(`stdio`)과 원격 HTTP(`remote MCP`)를 지
 
 ## 누가 쓸 수 있나
 
-연결만 하면 누구나 로그인이나 토큰 없이 모든 도구를 씁니다. 등록과 내 목록 도구는 API 에 정해 둔 한 계정(`HIRELOG_MCP_MEMBER_ID`)으로 실행됩니다. 관리자 기능은 도구로 제공하지 않고, API 도 이 키에 일반 사용자 권한만 줍니다.
+연결만 하면 누구나 로그인이나 토큰 없이 모든 도구를 씁니다. 등록과 내 목록 도구는 API 에 정해 둔 한 계정(`HIRELOG_MCP_MEMBER_ID`)으로 실행됩니다. 관리자 기능은 도구로 제공하지 않고, API 도 이 요청에 일반 사용자 권한만 줍니다.
 
 ## 도구 목록
 
@@ -20,7 +20,6 @@ HireLog MCP 서버입니다. 로컬(`stdio`)과 원격 HTTP(`remote MCP`)를 지
 
 - `HIRELOG_API_BASE_URL` (기본값: `https://hirelog.kro.kr`)
 - `VITE_API_BASE_URL` (`HIRELOG_API_BASE_URL` 미설정 시 fallback)
-- `HIRELOG_MCP_SERVICE_KEY`: 등록과 내 목록에 필요. API 서버의 같은 이름 값과 맞춰야 함
 
 HTTP:
 
@@ -35,8 +34,8 @@ HTTP:
 
 API 서버:
 
-- `HIRELOG_MCP_SERVICE_KEY`: MCP 서버와 같은 긴 무작위 값
-- `HIRELOG_MCP_MEMBER_ID`: MCP 가 쓸 회원 번호
+- `HIRELOG_MCP_MEMBER_ID`: MCP 가 쓸 회원 번호. 비밀값이 아니고, 비우면 등록과 내 목록만 401
+- 등록은 API 에서도 전체 합계 분당 20건, 하루 200건으로 제한
 
 ## 빠른 로컬 실행
 
@@ -71,7 +70,6 @@ npm run start:http
 
 ```env
 HIRELOG_API_BASE_URL=https://hirelog.kro.kr
-HIRELOG_MCP_SERVICE_KEY=your-random-long-secret
 PORT=8787
 HOST=0.0.0.0
 MCP_PATH=/mcp

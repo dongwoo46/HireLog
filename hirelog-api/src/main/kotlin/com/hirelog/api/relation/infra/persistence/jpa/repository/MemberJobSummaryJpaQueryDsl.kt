@@ -39,6 +39,9 @@ class MemberJobSummaryJpaQueryDsl(
         page: Int,
         size: Int
     ): PagedResult<MemberJobSummaryListView> {
+        require(page >= 0) { "page must be >= 0" }
+        require(size in 1..100) { "size must be between 1 and 100" }
+
         val brandNameCondition = buildBrandNameCondition(brandName)
 
         val stageCondition =

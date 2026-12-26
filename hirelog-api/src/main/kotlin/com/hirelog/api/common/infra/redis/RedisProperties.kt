@@ -1,6 +1,8 @@
 package com.hirelog.api.common.infra.redis
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.time.Duration
+
 /**
  * RedisProperties
  *
@@ -15,5 +17,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class RedisProperties(
     val host: String,
     val port: Int,
-    val password: String
+    val password: String,
+    val timeout: Duration = Duration.ofSeconds(3)
 )

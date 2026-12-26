@@ -16,7 +16,6 @@ function start(port: number, limits: Record<string, string>) {
       HOST: "127.0.0.1",
       // 닿지 않는 주소: 실제 API 로 나가지 않게 함
       HIRELOG_API_BASE_URL: "http://127.0.0.1:1",
-      HIRELOG_MCP_SERVICE_KEY: "test-key",
       ...limits
     },
     stdio: ["ignore", "pipe", "ignore"]
