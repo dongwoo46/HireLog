@@ -84,6 +84,6 @@ class PostingRecheckApplyService(
         val url = checkNotNull(snapshot.sourceUrl) { "sourceUrl is missing. snapshotId=${snapshot.id}" }
         val candidate =
             checkNotNull(crawlCandidateCommand.findByUrl(url)) { "CrawlCandidate not found. url=$url" }
-        return summary.applyContent(contentReader.read(candidate), changedAt)
+        return summary.applyContent(contentReader.read(candidate, summary.closedDate), changedAt)
     }
 }

@@ -146,6 +146,18 @@ class PostingRecheckApplyDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("새 마감일을 읽을 수 없으면 알던 마감일을 지우지 않는다")
+    fun keepsKnownClosedDate() {
+        val snapshotId = storePosting()
+        jdbc.update("UPDATE job_summary SET closed_date = '2027-03-31'")
+        recheck(snapshotId, newDetail = detail.replace("\"due_time\": null", "\"due_time\": \"채용 시\""))
+
+        apply(snapshotId)
+
+        assertThat(summary()["closed_date"].toString()).isEqualTo("2027-03-31")
+    }
+
+    @Test
     @DisplayName("숨긴 공고는 고쳐도 색인하지 않는다")
     fun doesNotIndexHiddenPosting() {
         val snapshotId = storePosting()
