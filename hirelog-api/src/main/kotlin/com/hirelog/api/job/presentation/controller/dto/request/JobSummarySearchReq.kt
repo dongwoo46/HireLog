@@ -2,6 +2,7 @@ package com.hirelog.api.job.presentation.controller.dto.request
 
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.domain.type.CareerType
+import java.time.LocalDate
 
 data class JobSummarySearchReq(
     val keyword: String? = null,
@@ -33,7 +34,11 @@ data class JobSummarySearchReq(
     val companySizes: List<String>? = null,
     val cursor: String? = null,
     val size: Int = 20,
-    val sortBy: String = "CREATED_AT_DESC"
+    val sortBy: String = "CREATED_AT_DESC",
+
+    /** 등록일 범위(yyyy-MM-dd). 두 날짜 모두 포함한다 */
+    val createdFrom: LocalDate? = null,
+    val createdTo: LocalDate? = null
 ) {
     private fun <T> merge(single: T?, multiple: List<T>?): List<T>? {
         val merged = buildList {
@@ -79,7 +84,9 @@ data class JobSummarySearchReq(
             size = size.coerceIn(1, 100),
             sortBy = runCatching {
                 JobSummarySearchQuery.SortBy.valueOf(sortBy)
-            }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC)
+            }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
+            createdFrom = createdFrom,
+            createdTo = createdTo
         )
     }
 }

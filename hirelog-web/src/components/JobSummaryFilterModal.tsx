@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { TbBriefcase, TbBuilding, TbCategory, TbSearch, TbUsers, TbWorld } from 'react-icons/tb';
+import { TbBriefcase, TbBuilding, TbCalendar, TbCategory, TbSearch, TbUsers, TbWorld } from 'react-icons/tb';
 import { jdSummaryService, type SearchOptionItem } from '../services/jdSummaryService';
 import { COMPANY_SIZE_LABELS } from '../types/jobSummary';
 import type { JobSummarySearchReq, CompanySizeType } from '../types/jobSummary';
@@ -205,7 +205,13 @@ export const JobSummaryFilterModal: React.FC<JobSummaryFilterModalProps> = ({
     });
   };
 
+  // yyyy-MM-dd 는 문자열 비교가 날짜 순서와 같다
+  const isDateRangeInvalid =
+    !!localFilters.createdFrom && !!localFilters.createdTo && localFilters.createdFrom > localFilters.createdTo;
+
   const handleApply = () => {
+    if (isDateRangeInvalid) return;
+
     const payload: JobSummarySearchReq = {
       ...localFilters,
       brandName: undefined,
@@ -302,6 +308,29 @@ export const JobSummaryFilterModal: React.FC<JobSummaryFilterModalProps> = ({
             onToggle={(value) => toggleStringList('companySizes', value)}
           />
         </FilterSection>
+
+        <FilterSection title="등록일" icon={<TbCalendar />}>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              aria-label="등록일 시작"
+              value={localFilters.createdFrom || ''}
+              max={localFilters.createdTo || undefined}
+              onChange={(e) => setLocalFilters((prev) => ({ ...prev, createdFrom: e.target.value || undefined }))}
+              className="h-10 min-w-0 flex-1 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:border-[#4CDFD5]"
+            />
+            <span className="text-gray-400">~</span>
+            <input
+              type="date"
+              aria-label="등록일 종료"
+              value={localFilters.createdTo || ''}
+              min={localFilters.createdFrom || undefined}
+              onChange={(e) => setLocalFilters((prev) => ({ ...prev, createdTo: e.target.value || undefined }))}
+              className="h-10 min-w-0 flex-1 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:border-[#4CDFD5]"
+            />
+          </div>
+          {isDateRangeInvalid && <p className="text-xs text-rose-500">시작일이 종료일보다 늦습니다.</p>}
+        </FilterSection>
       </div>
 
       <div className="mt-8 border-t border-gray-100 pt-5">
@@ -340,7 +369,8 @@ export const JobSummaryFilterModal: React.FC<JobSummaryFilterModalProps> = ({
           <button
             type="button"
             onClick={handleApply}
-            className="h-10 rounded-lg bg-[#4CDFD5] px-3 text-sm font-semibold text-white transition hover:bg-[#3CCFC5] sm:px-4"
+            disabled={isDateRangeInvalid}
+            className="h-10 rounded-lg bg-[#4CDFD5] px-3 text-sm font-semibold text-white transition hover:bg-[#3CCFC5] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
           >
             필터 적용
           </button>
