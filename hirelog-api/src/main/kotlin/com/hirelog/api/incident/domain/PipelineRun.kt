@@ -40,7 +40,10 @@ class PipelineRun protected constructor(
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "metrics", nullable = false, columnDefinition = "jsonb")
-    val metrics: Map<String, Any?>
+    val metrics: Map<String, Any?>,
+
+    @Column(name = "notified_at")
+    val notifiedAt: LocalDateTime? = null
 ) {
 
     companion object {

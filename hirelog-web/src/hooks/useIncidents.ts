@@ -21,6 +21,13 @@ export function useIncidents() {
         placeholderData: keepPreviousData,
     });
 
+    const [runPage, setRunPage] = useState(0);
+    const runs = useQuery({
+        queryKey: [QUERY_KEY, 'runs', runPage],
+        queryFn: () => adminService.getCrawlRuns(runPage),
+        placeholderData: keepPreviousData,
+    });
+
     const refresh = () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
 
     const changeStatus = (next: IncidentStatus | undefined) => {
@@ -46,7 +53,10 @@ export function useIncidents() {
         setPage,
         overview: overview.data,
         incidents: incidents.data,
-        hasLoadFailed: overview.isError || incidents.isError,
+        runs: runs.data,
+        runPage,
+        setRunPage,
+        hasLoadFailed: overview.isError || incidents.isError || runs.isError,
         refresh,
         resolve: resolve.mutate,
     };

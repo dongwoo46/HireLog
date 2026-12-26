@@ -1,6 +1,9 @@
 package com.hirelog.api.incident.infra.persistence.jpa
 
+import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.incident.application.port.PipelineRunCommand
 import com.hirelog.api.incident.application.port.PipelineRunQuery
+import org.springframework.data.domain.PageRequest
 import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.incident.domain.PipelineRunStatus
 import org.springframework.stereotype.Component
@@ -8,7 +11,18 @@ import org.springframework.stereotype.Component
 @Component
 class PipelineRunJpaAdapter(
     private val repository: PipelineRunJpaRepository
-) : PipelineRunQuery {
+) : PipelineRunQuery, PipelineRunCommand {
+
+    override fun findPage(jobName: String, page: Int, size: Int): PagedResult<PipelineRun> {
+        val result = repository.findByJobNameOrderByStartedAtDesc(jobName, PageRequest.of(page, size))
+        return PagedResult.of(result.content, page, size, result.totalElements)
+    }
+
+    override fun lockNextUnnotifiedSuccess(jobName: String): PipelineRun? =
+        repository.lockNextUnnotifiedSuccess(jobName)
+
+    override fun markNotified(id: Long) = repository.markNotified(id)
+
 
     override fun findLast(jobName: String): PipelineRun? =
         repository.findFirstByJobNameOrderByStartedAtDesc(jobName)

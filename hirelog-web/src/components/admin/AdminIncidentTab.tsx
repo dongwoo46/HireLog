@@ -1,5 +1,5 @@
 import { useIncidents } from '../../hooks/useIncidents';
-import type { AdminIncident, AdminIncidentOverview, IncidentStatus } from '../../types/admin';
+import type { AdminCrawlRun, AdminIncident, AdminIncidentOverview, IncidentStatus } from '../../types/admin';
 import { Pagination } from '../common/Pagination';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -52,6 +52,42 @@ function Overview({ overview }: { overview: AdminIncidentOverview }) {
     );
 }
 
+const RUN_COLORS: Record<AdminCrawlRun['status'], string> = {
+    RUNNING: 'text-gray-500',
+    SUCCEEDED: 'text-green-600',
+    FAILED: 'text-red-500',
+    BLOCKED: 'text-red-500',
+};
+
+function RunTable({ runs }: { runs: AdminCrawlRun[] }) {
+    return (
+        <div className="overflow-x-auto rounded-xl border border-gray-100">
+            <table className="w-full whitespace-nowrap text-sm">
+                <thead className="bg-gray-50 text-left text-xs text-gray-400">
+                    <tr>
+                        <th className="px-4 py-2">시작 시각</th>
+                        <th className="px-4 py-2">결과</th>
+                        <th className="px-4 py-2">저장</th>
+                        <th className="px-4 py-2">조건 제외</th>
+                        <th className="px-4 py-2">읽기 실패</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {runs.map((run) => (
+                        <tr key={run.startedAt} className="border-t border-gray-100">
+                            <td className="px-4 py-2 text-gray-900">{formatTime(run.startedAt)}</td>
+                            <td className={`px-4 py-2 font-semibold ${RUN_COLORS[run.status]}`}>{RUN_LABELS[run.status]}</td>
+                            <td className="px-4 py-2">{run.metrics.details?.saved ?? '-'}</td>
+                            <td className="px-4 py-2">{run.metrics.details?.excluded ?? '-'}</td>
+                            <td className="px-4 py-2">{run.metrics.details?.failed ?? '-'}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
 function IncidentCard({ incident, onResolve }: { incident: AdminIncident; onResolve: (id: number) => void }) {
     const isOpen = incident.status === 'OPEN';
     return (
@@ -88,11 +124,14 @@ function IncidentCard({ incident, onResolve }: { incident: AdminIncident; onReso
 }
 
 export default function AdminIncidentTab() {
-    const { status, changeStatus, page, setPage, overview, incidents, hasLoadFailed, refresh, resolve } = useIncidents();
+    const {
+        status, changeStatus, page, setPage, overview, incidents,
+        runs, runPage, setRunPage, hasLoadFailed, refresh, resolve,
+    } = useIncidents();
 
     return (
         <div className="space-y-6">
-            <h2 className="text-xl font-bold text-gray-900">장애 기록</h2>
+            <h2 className="text-xl font-bold text-gray-900">수집 기록·장애</h2>
 
             {hasLoadFailed && (
                 <div className="flex items-center gap-3 text-sm text-red-500">
@@ -104,6 +143,15 @@ export default function AdminIncidentTab() {
             )}
             {overview && <Overview overview={overview} />}
 
+            {runs && (
+                <section className="space-y-3">
+                    <h3 className="text-sm font-bold text-gray-900">수집 실행 기록</h3>
+                    <RunTable runs={runs.items} />
+                    <Pagination currentPage={runPage} totalPages={runs.totalPages} onPageChange={setRunPage} />
+                </section>
+            )}
+
+            <h3 className="text-sm font-bold text-gray-900">장애</h3>
             <div className="flex gap-2">
                 {FILTERS.map((filter) => (
                     <button
