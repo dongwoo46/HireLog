@@ -79,19 +79,21 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_ACTOR: ${{ github.actor }}
           CRAWL_RELAYS: ${{ secrets.CRAWL_RELAYS }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         with:
           host: ${{ secrets.SERVER_API_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: GHCR_TOKEN,GH_ACTOR,CRAWL_RELAYS
+          envs: GHCR_TOKEN,GH_ACTOR,CRAWL_RELAYS,DATA_GO_KR_KEY
           script: |
             set -e
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
 
-            export CRAWL_RELAYS
+            export CRAWL_RELAYS DATA_GO_KR_KEY
             export GITHUB_USERNAME=${{ github.repository_owner }}
-            export PREPROCESS_IMAGE=ghcr.io/dongwoo46/hirelog-preprocess:${{ needs.build.outputs.image_tag }}
+            IMAGE_NAME=ghcr.io/dongwoo46/hirelog-preprocess
+            export PREPROCESS_IMAGE=$IMAGE_NAME:${{ needs.build.outputs.image_tag }}
             WORKDIR=/home/hirelog
             COMPOSE="docker compose --env-file $WORKDIR/.env.prod -f $WORKDIR/docker-compose.prod.yml"
 
@@ -107,7 +109,7 @@ jobs:
               echo "⚠️ Disk usage > 80%, running docker cleanup..."
 
               # 안전한 순서
-              docker image prune -af
+              docker image prune -f --filter "until=72h"
               docker builder prune -af
 
               # 필요할 때만 system prune
@@ -118,7 +120,10 @@ jobs:
               echo "✅ Disk usage OK, skip cleanup"
             fi
 
-            docker image prune -af
+            # -a 는 같은 서버에서 도는 API 시험의 이미지까지 지움(2026-12-27 API 배포 실패)
+            docker image prune -f --filter "until=72h"
+            # 태그가 남은 옛 수집기 이미지. 실행 중인 것은 docker 가 거부해 남음
+            docker image ls -q "$IMAGE_NAME" | sort -u | xargs -r docker image rm || true
             docker builder prune -af
 
             docker pull $PREPROCESS_IMAGE

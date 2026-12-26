@@ -108,6 +108,7 @@ export interface JobSummarySearchResult {
 export type CompanyMetricType =
   | "SALES"
   | "AVERAGE_SALARY"
+  | "ESTIMATED_SALARY"
   | "EMPLOYEES"
   | "HIRED"
   | "LEFT";
@@ -132,6 +133,10 @@ export interface CompanyInfoView {
   tags: string[];
   metrics: CompanyMetricView[];
   collectedAt: string;
+  /** 회사 상세 화면의 번호 */
+  companyId?: number | null;
+  /** 항목마다 한 출처만 고른 대표값 */
+  summary?: CompanyMetricView[];
 }
 
 export interface JobSummaryDetailView extends JobSummaryView {

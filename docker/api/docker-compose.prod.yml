@@ -210,6 +210,8 @@ services:
       CRAWL_SCHEDULE_ENABLED: 'true'
       # 원티드 접속을 내보낼 집 중계기. 비우면 서버에서 직접 접속
       CRAWL_RELAYS: ${CRAWL_RELAYS:-}
+      # 회사 정보의 정부 출처(국민연금) 조회 키. 비우면 장애로 알림
+      DATA_GO_KR_KEY: ${DATA_GO_KR_KEY:-}
     expose:
       - '8000'
     networks:
