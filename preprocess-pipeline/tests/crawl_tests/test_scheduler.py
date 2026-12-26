@@ -8,40 +8,40 @@ from crawl.scheduler import next_run_after, run_forever
 
 class NextRunAfterTest(unittest.TestCase):
 
-    def test_새벽이면_같은_날_06시다(self):
+    def test_새벽이면_같은_날_08시다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 5, 59, 59)),
-            datetime(2026, 12, 16, 6, 0),
+            next_run_after(datetime(2026, 12, 16, 7, 59, 59)),
+            datetime(2026, 12, 16, 8, 0),
         )
 
-    def test_06시_정각이면_같은_날_18시다(self):
+    def test_08시_정각이면_같은_날_20시다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 6, 0, 0)),
-            datetime(2026, 12, 16, 18, 0),
+            next_run_after(datetime(2026, 12, 16, 8, 0, 0)),
+            datetime(2026, 12, 16, 20, 0),
         )
 
-    def test_낮이면_같은_날_18시다(self):
+    def test_낮이면_같은_날_20시다(self):
         self.assertEqual(
             next_run_after(datetime(2026, 12, 16, 12, 30)),
-            datetime(2026, 12, 16, 18, 0),
+            datetime(2026, 12, 16, 20, 0),
         )
 
-    def test_18시_정각이면_다음_날_06시다(self):
+    def test_20시_정각이면_다음_날_08시다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 16, 18, 0, 0)),
-            datetime(2026, 12, 17, 6, 0),
+            next_run_after(datetime(2026, 12, 16, 20, 0, 0)),
+            datetime(2026, 12, 17, 8, 0),
         )
 
-    def test_자정_직전이면_다음_날_06시다(self):
+    def test_자정_직전이면_다음_날_08시다(self):
         self.assertEqual(
             next_run_after(datetime(2026, 12, 16, 23, 59, 59)),
-            datetime(2026, 12, 17, 6, 0),
+            datetime(2026, 12, 17, 8, 0),
         )
 
-    def test_월말을_넘겨도_다음_날_06시다(self):
+    def test_월말을_넘겨도_다음_날_08시다(self):
         self.assertEqual(
-            next_run_after(datetime(2026, 12, 31, 20, 0)),
-            datetime(2027, 1, 1, 6, 0),
+            next_run_after(datetime(2026, 12, 31, 21, 0)),
+            datetime(2027, 1, 1, 8, 0),
         )
 
 
@@ -80,7 +80,7 @@ class _FakeStop:
 
 class RunForeverTest(unittest.TestCase):
 
-    def test_06시와_18시에_한_번씩_실행한다(self):
+    def test_08시와_20시에_한_번씩_실행한다(self):
         clock = _Clock(datetime(2026, 12, 16, 5, 0))
         calls = []
 
@@ -92,7 +92,7 @@ class RunForeverTest(unittest.TestCase):
 
         self.assertEqual(
             calls,
-            [datetime(2026, 12, 16, 6, 0), datetime(2026, 12, 16, 18, 0)],
+            [datetime(2026, 12, 16, 8, 0), datetime(2026, 12, 16, 20, 0)],
         )
 
     def test_예정보다_일찍_깨면_실행하지_않고_다시_기다린다(self):
@@ -105,8 +105,8 @@ class RunForeverTest(unittest.TestCase):
             now_fn=clock,
         )
 
-        # 첫 깨움은 05:59:59 라 건너뛰고, 둘째 깨움에 06:00 한 번만 실행한다
-        self.assertEqual(calls, [datetime(2026, 12, 16, 6, 0)])
+        # 첫 깨움은 07:59:59 라 건너뛰고, 둘째 깨움에 08:00 한 번만 실행한다
+        self.assertEqual(calls, [datetime(2026, 12, 16, 8, 0)])
 
     def test_작업이_예외를_던져도_다음_주기에_다시_실행한다(self):
         clock = _Clock(datetime(2026, 12, 16, 5, 0))

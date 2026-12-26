@@ -1,13 +1,13 @@
 # src/crawl/scheduler.py
 #
-# 원티드 수집을 매일 06:00, 18:00 (KST) 에 실행하는 상주 스케줄러.
+# 원티드 수집을 매일 08:00, 20:00 (KST) 에 실행하는 상주 스케줄러.
 # preprocess 컨테이너의 별도 프로세스로 돈다 (main_kafka.py 가 CRAWL_SCHEDULE_ENABLED=true 일 때 띄움).
 #
 # 정책:
 # - 컨테이너 인스턴스는 1개여야 한다. 둘 이상이면 같은 시각에 원티드를 중복 요청한다
 #   (후보는 DB UNIQUE 로 중복 저장되지 않는다).
 # - 시각은 naive KST. 이 프로세스의 시간대를 Asia/Seoul 로 고정하고, 고정에 실패하면 시작하지 않는다
-#   (UTC 로 조용히 돌면 06:00 이 15:00 이 된다).
+#   (UTC 로 조용히 돌면 08:00 이 17:00 이 된다).
 
 import logging
 import os
@@ -19,7 +19,7 @@ from crawl.main import run
 
 logger = logging.getLogger(__name__)
 
-SCHEDULE_HOURS = (6, 18)
+SCHEDULE_HOURS = (8, 20)
 KST_TZ_NAME = "Asia/Seoul"
 KST_UTC_OFFSET = "+0900"
 

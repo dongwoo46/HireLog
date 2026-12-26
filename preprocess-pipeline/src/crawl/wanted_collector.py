@@ -208,7 +208,7 @@ def _new_page(browser, blocked_urls: List[str]):
     page = context.new_page()
     page.on(
         "response",
-        lambda response: blocked_urls.append(response.url)
+        lambda response: blocked_urls.append(f"{response.status} {response.url}")
         if is_block_response(
             response.url, response.status, response.request.resource_type
         )

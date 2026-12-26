@@ -75,10 +75,11 @@ class RunReportTest(unittest.TestCase):
             self.assertNotIn(kind, healthy)
 
     def test_차단되면_나머지는_판정하지_않는다(self):
-        report = RunReport(status=RunStatus.BLOCKED)
+        report = RunReport(status=RunStatus.BLOCKED, block_reason="403 https://x")
         result = judge(report)
 
         self.assertEqual([i.type for i in result.found], ["BLOCKED"])
+        self.assertIn("403 https://x", result.found[0].message)
         self.assertEqual(result.healthy, ["RUN_INTERRUPTED"])
 
     def test_실행_오류는_예외_종류만_남긴다(self):

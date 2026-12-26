@@ -1,7 +1,7 @@
 # src/crawl/main.py
 #
 # 원티드 새 공고를 수집해 상세 원본을 crawl_candidate 에 넣는다.
-# 실행 주기: 매일 06:00, 18:00 (KST) 하루 두 번.
+# 실행 주기: 매일 08:00, 20:00 (KST) 하루 두 번.
 # 실행: python -m crawl.main
 #
 # 환경변수:
@@ -236,6 +236,7 @@ def _collect(settings: _Settings, run: StartedRun, report: RunReport) -> int:
         # 차단은 우회하지 않고 이번 회차 종료
         logger.error("[CRAWL_WANTED_BLOCKED]", exc_info=exc)
         report.status = RunStatus.BLOCKED
+        report.block_reason = str(exc)
         return EXIT_BLOCKED
     except Exception as exc:
         # DSN 비밀번호가 메시지에 실릴 수 있어 종류만 기록
