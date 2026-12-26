@@ -26,6 +26,8 @@ def read_dsn() -> str:
         return dsn
     if not jdbc_url.startswith(_JDBC_PREFIX):
         raise ValueError("DB_URL must start with " + _JDBC_PREFIX)
+    if not os.environ.get("DB_USERNAME") or not os.environ.get("DB_PASSWORD"):
+        raise ValueError("DB_USERNAME and DB_PASSWORD are required with DB_URL")
 
     parts = urlsplit(jdbc_url[len("jdbc:"):])
     sslmode = parse_qs(parts.query).get("sslmode", [None])[0]
@@ -33,7 +35,7 @@ def read_dsn() -> str:
         host=parts.hostname,
         port=parts.port,
         dbname=parts.path.lstrip("/"),
-        user=os.environ.get("DB_USERNAME"),
-        password=os.environ.get("DB_PASSWORD"),
+        user=os.environ["DB_USERNAME"],
+        password=os.environ["DB_PASSWORD"],
         sslmode=sslmode,
     )

@@ -82,7 +82,7 @@ def _read_settings() -> Optional[_Settings]:
         dsn = read_dsn()
     except ValueError:
         # 예외 메시지에 접속 정보가 실릴 수 있음
-        logger.error("[CRAWL_CONFIG_ERROR] DB_URL is invalid")
+        logger.error("[CRAWL_CONFIG_ERROR] DB_URL, DB_USERNAME or DB_PASSWORD is invalid")
         return None
     if not dsn:
         logger.error("[CRAWL_CONFIG_ERROR] CRAWL_DB_DSN or DB_URL is required")
