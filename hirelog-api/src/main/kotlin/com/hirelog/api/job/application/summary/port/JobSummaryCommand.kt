@@ -15,7 +15,6 @@ import com.hirelog.api.job.domain.model.JobSummary
  * - 영속화만 담당
  */
 interface JobSummaryCommand {
-
     /**
      * JobSummary 저장
      *
@@ -52,5 +51,8 @@ interface JobSummaryCommand {
      * @param lastId 마지막으로 처리한 ID (0이면 처음부터)
      * @param size 조회할 건수
      */
-    fun findAllForReindex(lastId: Long, size: Int): List<JobSummary>
+    fun findAllForReindex(
+        lastId: Long,
+        size: Int,
+    ): List<JobSummary>
 }

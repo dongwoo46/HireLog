@@ -13,7 +13,7 @@ data class JobSummarySearchResult(
     val items: List<JobSummarySearchItem>,
     val size: Int,
     val hasNext: Boolean,
-    val nextCursor: String?
+    val nextCursor: String?,
 )
 
 /**
@@ -37,8 +37,7 @@ data class JobSummarySearchItem(
     val summaryText: String,
     val techStackParsed: List<String>?,
     val createdAt: LocalDateTime,
-
     val isSaved: Boolean = false,
     val memberJobSummaryId: Long? = null,
-    val memberSaveType: String? = null
+    val memberSaveType: String? = null,
 )

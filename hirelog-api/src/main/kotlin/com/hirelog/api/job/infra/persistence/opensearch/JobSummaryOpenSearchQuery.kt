@@ -24,6 +24,7 @@ import org.opensearch.client.opensearch._types.query_dsl.RangeQuery
 import org.opensearch.client.opensearch._types.query_dsl.TermsQuery
 import org.opensearch.client.opensearch._types.query_dsl.TextQueryType
 import org.opensearch.client.opensearch.core.SearchRequest
+import org.opensearch.client.opensearch.core.SearchResponse
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,41 +48,45 @@ import java.time.format.DateTimeFormatter
 @Component
 class JobSummaryOpenSearchQuery(
     private val openSearchClient: OpenSearchClient,
-    private val memberJobSummaryQuery: MemberJobSummaryQuery
+    private val memberJobSummaryQuery: MemberJobSummaryQuery,
 ) {
-
     companion object {
         private const val POPULAR_CANDIDATE_LIMIT = 800
-        private val SEARCH_FIELDS = listOf(
-            Fields.POSITION_NAME,
-            "${Fields.POSITION_NAME}.${Fields.ENGLISH_SUFFIX}",
-            Fields.BRAND_NAME,
-            "${Fields.BRAND_NAME}.${Fields.ENGLISH_SUFFIX}",
-            Fields.COMPANY_NAME,
-            "${Fields.COMPANY_NAME}.${Fields.ENGLISH_SUFFIX}",
-            Fields.BRAND_POSITION_NAME,
-            "${Fields.BRAND_POSITION_NAME}.${Fields.ENGLISH_SUFFIX}",
-            Fields.POSITION_CATEGORY_NAME,
-            "${Fields.POSITION_CATEGORY_NAME}.${Fields.ENGLISH_SUFFIX}",
-            Fields.SUMMARY_TEXT,
-            "${Fields.SUMMARY_TEXT}.${Fields.ENGLISH_SUFFIX}",
-            Fields.RESPONSIBILITIES,
-            Fields.REQUIRED_QUALIFICATIONS,
-            Fields.PREFERRED_QUALIFICATIONS,
-            Fields.TECH_STACK,
-            "${Fields.TECH_STACK}.${Fields.ENGLISH_SUFFIX}",
-            Fields.IDEAL_CANDIDATE,
-            Fields.KEY_CHALLENGES,
-            Fields.TECHNICAL_CONTEXT
-        )
+        private const val TECH_STACK_CANDIDATE_LIMIT = 300
+        private val EMPTY_RESULT =
+            JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
+        private val SEARCH_FIELDS =
+            listOf(
+                Fields.POSITION_NAME,
+                "${Fields.POSITION_NAME}.${Fields.ENGLISH_SUFFIX}",
+                Fields.BRAND_NAME,
+                "${Fields.BRAND_NAME}.${Fields.ENGLISH_SUFFIX}",
+                Fields.COMPANY_NAME,
+                "${Fields.COMPANY_NAME}.${Fields.ENGLISH_SUFFIX}",
+                Fields.BRAND_POSITION_NAME,
+                "${Fields.BRAND_POSITION_NAME}.${Fields.ENGLISH_SUFFIX}",
+                Fields.POSITION_CATEGORY_NAME,
+                "${Fields.POSITION_CATEGORY_NAME}.${Fields.ENGLISH_SUFFIX}",
+                Fields.SUMMARY_TEXT,
+                "${Fields.SUMMARY_TEXT}.${Fields.ENGLISH_SUFFIX}",
+                Fields.RESPONSIBILITIES,
+                Fields.REQUIRED_QUALIFICATIONS,
+                Fields.PREFERRED_QUALIFICATIONS,
+                Fields.TECH_STACK,
+                "${Fields.TECH_STACK}.${Fields.ENGLISH_SUFFIX}",
+                Fields.IDEAL_CANDIDATE,
+                Fields.KEY_CHALLENGES,
+                Fields.TECHNICAL_CONTEXT,
+            )
     }
 
     fun search(query: JobSummarySearchQuery): JobSummarySearchResult {
         // cursor 존재 시 decode (실패 → InvalidCursorException)
         // sortBy 불일치 시 InvalidCursorException
-        val cursor = query.cursor?.let { encoded ->
-            SearchCursor.decode(encoded).also { validateCursorCompatibility(it, query.sortBy) }
-        }
+        val cursor =
+            query.cursor?.let { encoded ->
+                SearchCursor.decode(encoded).also { validateCursorCompatibility(it, query.sortBy) }
+            }
 
         if (query.sortBy == SortBy.SAVE_COUNT_DESC) {
             return searchBySaveCount(query, cursor as? SearchCursor.Popular)
@@ -89,34 +94,30 @@ class JobSummaryOpenSearchQuery(
 
         val searchRequest = buildSearchRequest(query, cursor)
 
-        val response = try {
-            openSearchClient.search(searchRequest, Map::class.java)
-        } catch (e: OpenSearchException) {
-            if (e.error().type() == "index_not_found_exception") {
-                log.warn("[OPENSEARCH_INDEX_NOT_FOUND] index={}", INDEX_NAME)
-                return JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
-            }
-            throw e
-        }
+        val response = searchOrNull(searchRequest) ?: return EMPTY_RESULT
         val hits = response.hits().hits()
 
         val hasNext = hits.size > query.size
         val pageHits = if (hasNext) hits.dropLast(1) else hits
 
-        val items = pageHits.mapNotNull { hit ->
-            @Suppress("UNCHECKED_CAST")
-            mapToSearchItem(hit.source() as? Map<String, Any?>)
-        }
+        val items =
+            pageHits.mapNotNull { hit ->
+                @Suppress("UNCHECKED_CAST")
+                mapToSearchItem(hit.source() as? Map<String, Any?>)
+            }
 
-        val nextCursor = if (hasNext && pageHits.isNotEmpty()) {
-            generateNextCursor(pageHits.last().sort(), query.sortBy)
-        } else null
+        val nextCursor =
+            if (hasNext && pageHits.isNotEmpty()) {
+                generateNextCursor(pageHits.last().sort(), query.sortBy)
+            } else {
+                null
+            }
 
         return JobSummarySearchResult(
             items = items,
             size = items.size,
             hasNext = hasNext,
-            nextCursor = nextCursor
+            nextCursor = nextCursor,
         )
     }
 
@@ -128,29 +129,44 @@ class JobSummaryOpenSearchQuery(
      *
      * 불일치 시 InvalidCursorException (400)
      */
-    private fun validateCursorCompatibility(cursor: SearchCursor, sortBy: SortBy) {
-        when {
-            cursor is SearchCursor.Popular && sortBy != SortBy.SAVE_COUNT_DESC ->
-                throw InvalidCursorException(
-                    "Cursor type 'popular' is incompatible with sortBy=$sortBy. Expected sortBy=SAVE_COUNT_DESC"
-                )
-            cursor is SearchCursor.Relevance && sortBy != SortBy.RELEVANCE ->
-                throw InvalidCursorException(
-                    "Cursor type 'relevance' is incompatible with sortBy=$sortBy. Expected sortBy=RELEVANCE"
-                )
-            cursor is SearchCursor.CreatedAt && sortBy !in setOf(SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC) ->
-                throw InvalidCursorException(
-                    "Cursor type 'createdAt' is incompatible with sortBy=$sortBy. Expected sortBy=CREATED_AT_DESC or CREATED_AT_ASC"
-                )
+    private fun validateCursorCompatibility(
+        cursor: SearchCursor,
+        sortBy: SortBy,
+    ) {
+        val (type, expected) =
+            when (cursor) {
+                is SearchCursor.Popular -> "popular" to setOf(SortBy.SAVE_COUNT_DESC)
+                is SearchCursor.Relevance -> "relevance" to setOf(SortBy.RELEVANCE)
+                is SearchCursor.CreatedAt -> "createdAt" to setOf(SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC)
+            }
+        if (sortBy !in expected) {
+            throw InvalidCursorException(
+                "Cursor type '$type' is incompatible with sortBy=$sortBy. Expected sortBy=${expected.joinToString(" or ")}",
+            )
         }
     }
 
-    private fun buildSearchRequest(query: JobSummarySearchQuery, cursor: SearchCursor?): SearchRequest {
-        val builder = SearchRequest.Builder()
-            .index(INDEX_NAME)
-            .query(buildQuery(query))
-            .size(query.size + 1)
-            .sort(buildSort(query))
+    /** 색인이 아직 없으면 null */
+    private fun searchOrNull(request: SearchRequest): SearchResponse<Map<*, *>>? =
+        try {
+            openSearchClient.search(request, Map::class.java)
+        } catch (e: OpenSearchException) {
+            if (e.error().type() != "index_not_found_exception") throw e
+            log.warn("[OPENSEARCH_INDEX_NOT_FOUND] index={}", INDEX_NAME, e)
+            null
+        }
+
+    private fun buildSearchRequest(
+        query: JobSummarySearchQuery,
+        cursor: SearchCursor?,
+    ): SearchRequest {
+        val builder =
+            SearchRequest
+                .Builder()
+                .index(INDEX_NAME)
+                .query(buildQuery(query))
+                .size(query.size + 1)
+                .sort(buildSort(query))
 
         if (cursor != null) {
             builder.searchAfter(buildSearchAfterValues(cursor))
@@ -166,20 +182,27 @@ class JobSummaryOpenSearchQuery(
      * - 숫자 필드: 문자열 표현 그대로 전달 (OpenSearch가 타입 강제)
      * - date 필드: epoch millis 문자열 → OpenSearch가 Long으로 해석
      */
-    private fun buildSearchAfterValues(cursor: SearchCursor): List<String> {
-        return when (cursor) {
-            is SearchCursor.CreatedAt -> listOf(
-                cursor.createdAtMillis.toString(),
-                cursor.id.toString()
-            )
-            is SearchCursor.Relevance -> listOf(
-                cursor.score.toString(),
-                cursor.createdAtMillis.toString(),
-                cursor.id.toString()
-            )
-            is SearchCursor.Popular -> emptyList()
+    private fun buildSearchAfterValues(cursor: SearchCursor): List<String> =
+        when (cursor) {
+            is SearchCursor.CreatedAt -> {
+                listOf(
+                    cursor.createdAtMillis.toString(),
+                    cursor.id.toString(),
+                )
+            }
+
+            is SearchCursor.Relevance -> {
+                listOf(
+                    cursor.score.toString(),
+                    cursor.createdAtMillis.toString(),
+                    cursor.id.toString(),
+                )
+            }
+
+            is SearchCursor.Popular -> {
+                emptyList()
+            }
         }
-    }
 
     internal fun buildQuery(query: JobSummarySearchQuery): Query {
         val boolQuery = BoolQuery.Builder()
@@ -262,7 +285,10 @@ class JobSummaryOpenSearchQuery(
      * 등록일 범위 필터. 종료일은 그날을 포함하도록 다음날 0시 미만으로 건다.
      * 색인된 createdAt 과 같이 시간대 없는 값으로 비교한다.
      */
-    private fun buildCreatedAtRangeQuery(from: LocalDate?, to: LocalDate?): Query? {
+    private fun buildCreatedAtRangeQuery(
+        from: LocalDate?,
+        to: LocalDate?,
+    ): Query? {
         if (from == null && to == null) return null
 
         val range = RangeQuery.Builder().field(Fields.CREATED_AT)
@@ -272,53 +298,69 @@ class JobSummaryOpenSearchQuery(
         return Query.of { q -> q.range(range.build()) }
     }
 
-    private fun buildStringTermsQuery(field: String, values: List<String>): Query {
-        return Query.of { q ->
-            q.terms(TermsQuery.Builder()
-                .field(field)
-                .terms { t ->
-                    t.value(values.map { FieldValue.of(it) })
-                }
-                .build())
+    private fun buildStringTermsQuery(
+        field: String,
+        values: List<String>,
+    ): Query =
+        Query.of { q ->
+            q.terms(
+                TermsQuery
+                    .Builder()
+                    .field(field)
+                    .terms { t ->
+                        t.value(values.map { FieldValue.of(it) })
+                    }.build(),
+            )
         }
-    }
 
-    private fun buildLongTermsQuery(field: String, values: List<Long>): Query {
-        return Query.of { q ->
-            q.terms(TermsQuery.Builder()
-                .field(field)
-                .terms { t ->
-                    t.value(values.map { FieldValue.of(it) })
-                }
-                .build())
+    private fun buildLongTermsQuery(
+        field: String,
+        values: List<Long>,
+    ): Query =
+        Query.of { q ->
+            q.terms(
+                TermsQuery
+                    .Builder()
+                    .field(field)
+                    .terms { t ->
+                        t.value(values.map { FieldValue.of(it) })
+                    }.build(),
+            )
         }
-    }
 
-    private fun buildOrMatchQuery(field: String, values: List<String>): Query {
+    private fun buildOrMatchQuery(
+        field: String,
+        values: List<String>,
+    ): Query {
         val builder = BoolQuery.Builder()
         values.forEach { value ->
             builder.should(
                 Query.of { q ->
-                    q.match(MatchQuery.Builder()
-                        .field(field)
-                        .query(FieldValue.of(value))
-                        .build())
-                }
+                    q.match(
+                        MatchQuery
+                            .Builder()
+                            .field(field)
+                            .query(FieldValue.of(value))
+                            .build(),
+                    )
+                },
             )
         }
         builder.minimumShouldMatch("1")
         return Query.of { q -> q.bool(builder.build()) }
     }
 
-    private fun buildKeywordQuery(keyword: String): Query {
-        return Query.of { q ->
-            q.multiMatch(MultiMatchQuery.Builder()
-                .query(keyword)
-                .fields(SEARCH_FIELDS)
-                .type(TextQueryType.BestFields)
-                .build())
+    private fun buildKeywordQuery(keyword: String): Query =
+        Query.of { q ->
+            q.multiMatch(
+                MultiMatchQuery
+                    .Builder()
+                    .query(keyword)
+                    .fields(SEARCH_FIELDS)
+                    .type(TextQueryType.BestFields)
+                    .build(),
+            )
         }
-    }
 
     /**
      * 정렬 옵션
@@ -326,28 +368,40 @@ class JobSummaryOpenSearchQuery(
      * id DESC tiebreaker: 동일 createdAt/score에서 중복 없는 커서 보장
      */
     private fun buildSort(query: JobSummarySearchQuery): List<SortOptions> {
-        val idTiebreaker = SortOptions.of { s ->
-            s.field { f -> f.field(Fields.ID).order(SortOrder.Desc) }
-        }
+        val idTiebreaker =
+            SortOptions.of { s ->
+                s.field { f -> f.field(Fields.ID).order(SortOrder.Desc) }
+            }
 
         return when (query.sortBy) {
-            SortBy.SAVE_COUNT_DESC -> listOf(
-                SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
-                idTiebreaker
-            )
-            SortBy.CREATED_AT_DESC -> listOf(
-                SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
-                idTiebreaker
-            )
-            SortBy.CREATED_AT_ASC -> listOf(
-                SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Asc) } },
-                idTiebreaker
-            )
-            SortBy.RELEVANCE -> listOf(
-                SortOptions.of { s -> s.score { sc -> sc.order(SortOrder.Desc) } },
-                SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
-                idTiebreaker
-            )
+            SortBy.SAVE_COUNT_DESC -> {
+                listOf(
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
+                    idTiebreaker,
+                )
+            }
+
+            SortBy.CREATED_AT_DESC -> {
+                listOf(
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
+                    idTiebreaker,
+                )
+            }
+
+            SortBy.CREATED_AT_ASC -> {
+                listOf(
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Asc) } },
+                    idTiebreaker,
+                )
+            }
+
+            SortBy.RELEVANCE -> {
+                listOf(
+                    SortOptions.of { s -> s.score { sc -> sc.order(SortOrder.Desc) } },
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
+                    idTiebreaker,
+                )
+            }
         }
     }
 
@@ -358,16 +412,23 @@ class JobSummaryOpenSearchQuery(
      * - 파싱 실패(NumberFormatException, IndexOutOfBoundsException)는 try/catch 없이 전파
      * - 예상 외 응답 → 500으로 fail-fast (OpenSearch 매핑 오류 조기 감지)
      */
-    private fun generateNextCursor(sortValues: List<String>, sortBy: SortBy): String? {
+    private fun generateNextCursor(
+        sortValues: List<String>,
+        sortBy: SortBy,
+    ): String? {
         if (sortValues.isEmpty()) return null
 
         return when (sortBy) {
-            SortBy.SAVE_COUNT_DESC -> null
+            SortBy.SAVE_COUNT_DESC -> {
+                null
+            }
+
             SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC -> {
                 val createdAtMillis = sortValues[0].toLong()
                 val id = sortValues[1].toLong()
                 SearchCursor.encode(SearchCursor.CreatedAt(createdAtMillis, id))
             }
+
             SortBy.RELEVANCE -> {
                 val score = sortValues[0].toDouble()
                 val createdAtMillis = sortValues[1].toLong()
@@ -377,121 +438,67 @@ class JobSummaryOpenSearchQuery(
         }
     }
 
-    fun searchTechStacks(keyword: String?, size: Int): List<String> {
-        val normalizedKeyword = keyword?.trim()?.takeIf { it.isNotEmpty() }
-        val limitedSize = size.coerceIn(1, 100)
+    fun searchTechStacks(
+        keyword: String?,
+        size: Int,
+    ): List<String> {
+        val normalized = keyword?.trim()?.takeIf { it.isNotEmpty() }
+        val query = normalized?.let(::buildTechStackQuery) ?: Query.of { q -> q.matchAll { it } }
+        val hits = searchOrNull(newestFirst(query, TECH_STACK_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
 
-        val query = if (normalizedKeyword == null) {
-            Query.of { q -> q.matchAll { it } }
-        } else {
-            Query.of { q ->
-                q.bool { b ->
-                    b.should {
-                        it.match(
-                            MatchQuery.Builder()
-                                .field(Fields.TECH_STACK_PARSED)
-                                .query(FieldValue.of(normalizedKeyword))
-                                .build()
-                        )
-                    }
-                    b.should {
-                        it.match(
-                            MatchQuery.Builder()
-                                .field(Fields.TECH_STACK)
-                                .query(FieldValue.of(normalizedKeyword))
-                                .build()
-                        )
-                    }
-                    b.minimumShouldMatch("1")
-                }
-            }
+        return hits
+            .flatMap { (it.source()?.get(Fields.TECH_STACK_PARSED) as? List<*>).orEmpty() }
+            .filterIsInstance<String>()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && (normalized == null || it.contains(normalized, ignoreCase = true)) }
+            .distinct()
+            .take(size.coerceIn(1, 100))
+    }
+
+    private fun buildTechStackQuery(keyword: String): Query {
+        val builder = BoolQuery.Builder().minimumShouldMatch("1")
+        listOf(Fields.TECH_STACK_PARSED, Fields.TECH_STACK).forEach { field ->
+            builder.should { q -> q.match { m -> m.field(field).query(FieldValue.of(keyword)) } }
         }
+        return Query.of { q -> q.bool(builder.build()) }
+    }
 
-        val request = SearchRequest.Builder()
+    private fun newestFirst(
+        query: Query,
+        size: Int,
+    ): SearchRequest =
+        SearchRequest
+            .Builder()
             .index(INDEX_NAME)
             .query(query)
-            .size(300)
+            .size(size)
             .sort(
                 listOf(
                     SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
-                    SortOptions.of { s -> s.field { f -> f.field(Fields.ID).order(SortOrder.Desc) } }
-                )
-            )
-            .build()
-
-        val response = try {
-            openSearchClient.search(request, Map::class.java)
-        } catch (e: OpenSearchException) {
-            if (e.error().type() == "index_not_found_exception") {
-                log.warn("[OPENSEARCH_INDEX_NOT_FOUND] index={}", INDEX_NAME)
-                return emptyList()
-            }
-            throw e
-        }
-        val stacks = response.hits().hits()
-            .mapNotNull { hit -> hit.source() as? Map<String, Any?> }
-            .flatMap { source ->
-                @Suppress("UNCHECKED_CAST")
-                (source[Fields.TECH_STACK_PARSED] as? List<String>).orEmpty()
-            }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .filter { stack ->
-                normalizedKeyword == null || stack.contains(normalizedKeyword, ignoreCase = true)
-            }
-            .distinct()
-
-        return stacks.take(limitedSize)
-    }
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.ID).order(SortOrder.Desc) } },
+                ),
+            ).build()
 
     private fun searchBySaveCount(
         query: JobSummarySearchQuery,
-        cursor: SearchCursor.Popular?
+        cursor: SearchCursor.Popular?,
     ): JobSummarySearchResult {
-        val candidateRequest = SearchRequest.Builder()
-            .index(INDEX_NAME)
-            .query(buildQuery(query))
-            .size(POPULAR_CANDIDATE_LIMIT)
-            .sort(
-                listOf(
-                    SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
-                    SortOptions.of { s -> s.field { f -> f.field(Fields.ID).order(SortOrder.Desc) } }
-                )
-            )
-            .build()
-
-        val response = try {
-            openSearchClient.search(candidateRequest, Map::class.java)
-        } catch (e: OpenSearchException) {
-            if (e.error().type() == "index_not_found_exception") {
-                log.warn("[OPENSEARCH_INDEX_NOT_FOUND] index={}", INDEX_NAME)
-                return JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
-            }
-            throw e
-        }
-        val candidates = response.hits().hits()
-            .mapNotNull { hit ->
+        val hits = searchOrNull(newestFirst(buildQuery(query), POPULAR_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
+        val candidates =
+            hits.mapNotNull { hit ->
                 @Suppress("UNCHECKED_CAST")
                 mapToSearchItem(hit.source() as? Map<String, Any?>)
             }
 
         val saveCounts = memberJobSummaryQuery.countSavedByJobSummaryIds(candidates.map { it.id }.toSet())
-        val sorted = candidates.sortedWith(
-            compareByDescending<JobSummarySearchItem> { saveCounts[it.id] ?: 0L }
-                .thenByDescending { it.createdAt }
-                .thenByDescending { it.id }
-        )
+        val sorted =
+            candidates.sortedWith(
+                compareByDescending<JobSummarySearchItem> { saveCounts[it.id] ?: 0L }
+                    .thenByDescending { it.createdAt }
+                    .thenByDescending { it.id },
+            )
 
         val offset = cursor?.offset ?: 0
-        if (offset >= sorted.size) {
-            return JobSummarySearchResult(
-                items = emptyList(),
-                size = 0,
-                hasNext = false,
-                nextCursor = null
-            )
-        }
-
         val items = sorted.drop(offset).take(query.size)
         val nextOffset = offset + items.size
         val hasNext = nextOffset < sorted.size
@@ -500,7 +507,7 @@ class JobSummaryOpenSearchQuery(
             items = items,
             size = items.size,
             hasNext = hasNext,
-            nextCursor = if (hasNext) SearchCursor.encode(SearchCursor.Popular(nextOffset)) else null
+            nextCursor = if (hasNext) SearchCursor.encode(SearchCursor.Popular(nextOffset)) else null,
         )
     }
 
@@ -519,7 +526,7 @@ class JobSummaryOpenSearchQuery(
                 companySize = source[Fields.COMPANY_SIZE] as? String,
                 summaryText = source[Fields.SUMMARY_TEXT] as? String ?: "",
                 techStackParsed = source[Fields.TECH_STACK_PARSED] as? List<String>,
-                createdAt = parseDateTime(source[Fields.CREATED_AT])
+                createdAt = parseDateTime(source[Fields.CREATED_AT]),
             )
         } catch (e: Exception) {
             log.warn("[OPENSEARCH_MAPPING_ERROR] Failed to map source: {}", e.message)
@@ -527,11 +534,10 @@ class JobSummaryOpenSearchQuery(
         }
     }
 
-    private fun parseDateTime(value: Any?): LocalDateTime {
-        return when (value) {
+    private fun parseDateTime(value: Any?): LocalDateTime =
+        when (value) {
             is String -> LocalDateTime.parse(value, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             is Number -> LocalDateTime.ofEpochSecond(value.toLong() / 1000, 0, java.time.ZoneOffset.UTC)
             else -> LocalDateTime.now()
         }
-    }
 }

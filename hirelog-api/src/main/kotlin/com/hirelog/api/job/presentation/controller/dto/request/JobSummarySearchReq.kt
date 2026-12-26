@@ -8,7 +8,6 @@ data class JobSummarySearchReq(
     val keyword: String? = null,
     val careerType: String? = null,
     val careerTypes: List<String>? = null,
-
     val brandId: Long? = null,
     val companyId: Long? = null,
     val positionId: Long? = null,
@@ -19,7 +18,6 @@ data class JobSummarySearchReq(
     val positionIds: List<Long>? = null,
     val brandPositionIds: List<Long>? = null,
     val positionCategoryIds: List<Long>? = null,
-
     val brandName: String? = null,
     val positionName: String? = null,
     val brandPositionName: String? = null,
@@ -28,42 +26,46 @@ data class JobSummarySearchReq(
     val positionNames: List<String>? = null,
     val brandPositionNames: List<String>? = null,
     val positionCategoryNames: List<String>? = null,
-
     val techStacks: List<String>? = null,
     val companyDomains: List<String>? = null,
     val companySizes: List<String>? = null,
     val cursor: String? = null,
     val size: Int = 20,
     val sortBy: String = "CREATED_AT_DESC",
-
     /** 등록일 범위(yyyy-MM-dd). 두 날짜 모두 포함한다 */
     val createdFrom: LocalDate? = null,
-    val createdTo: LocalDate? = null
+    val createdTo: LocalDate? = null,
 ) {
-    private fun <T> merge(single: T?, multiple: List<T>?): List<T>? {
-        val merged = buildList {
-            if (single != null) add(single)
-            multiple?.forEach { add(it) }
-        }.distinct()
+    private fun <T> merge(
+        single: T?,
+        multiple: List<T>?,
+    ): List<T>? {
+        val merged =
+            buildList {
+                if (single != null) add(single)
+                multiple?.forEach { add(it) }
+            }.distinct()
         return merged.takeIf { it.isNotEmpty() }
     }
 
-    private fun normalizeStrings(values: List<String>?): List<String>? {
-        return values
+    private fun normalizeStrings(values: List<String>?): List<String>? =
+        values
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
             ?.distinct()
             ?.takeIf { it.isNotEmpty() }
-    }
 
     fun toQuery(): JobSummarySearchQuery {
-        val mergedCareerTypes = merge(careerType, careerTypes)
-            ?.mapNotNull {
-                if (it.equals("ANY", ignoreCase = true)) null
-                else runCatching { CareerType.valueOf(it) }.getOrNull()
-            }
-            ?.distinct()
-            ?.takeIf { it.isNotEmpty() }
+        val mergedCareerTypes =
+            merge(careerType, careerTypes)
+                ?.mapNotNull {
+                    if (it.equals("ANY", ignoreCase = true)) {
+                        null
+                    } else {
+                        runCatching { CareerType.valueOf(it) }.getOrNull()
+                    }
+                }?.distinct()
+                ?.takeIf { it.isNotEmpty() }
 
         return JobSummarySearchQuery(
             keyword = keyword?.takeIf { it.isNotBlank() },
@@ -82,11 +84,12 @@ data class JobSummarySearchReq(
             companySizes = normalizeStrings(companySizes),
             cursor = cursor,
             size = size.coerceIn(1, 100),
-            sortBy = runCatching {
-                JobSummarySearchQuery.SortBy.valueOf(sortBy)
-            }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
+            sortBy =
+                runCatching {
+                    JobSummarySearchQuery.SortBy.valueOf(sortBy)
+                }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
             createdFrom = createdFrom,
-            createdTo = createdTo
+            createdTo = createdTo,
         )
     }
 }

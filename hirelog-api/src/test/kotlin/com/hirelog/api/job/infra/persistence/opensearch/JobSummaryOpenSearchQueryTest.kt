@@ -10,7 +10,6 @@ import java.io.StringWriter
 import java.time.LocalDate
 
 class JobSummaryOpenSearchQueryTest {
-
     private val searchQuery = JobSummaryOpenSearchQuery(mockk(relaxed = true), mockk(relaxed = true))
 
     // Query.toString() 은 JSON 이 아니므로 매퍼로 직렬화해서 본다
@@ -52,12 +51,13 @@ class JobSummaryOpenSearchQueryTest {
 
     @Test
     fun `시작일과 종료일이 함께 있으면 한 범위로 거른다`() {
-        val rendered = render(
-            JobSummarySearchQuery(
-                createdFrom = LocalDate.of(2026, 12, 1),
-                createdTo = LocalDate.of(2026, 12, 15)
+        val rendered =
+            render(
+                JobSummarySearchQuery(
+                    createdFrom = LocalDate.of(2026, 12, 1),
+                    createdTo = LocalDate.of(2026, 12, 15),
+                ),
             )
-        )
 
         assertTrue(rendered.contains("\"gte\":\"2026-12-01T00:00:00\""))
         assertTrue(rendered.contains("\"lt\":\"2026-12-16T00:00:00\""))
@@ -65,12 +65,13 @@ class JobSummaryOpenSearchQueryTest {
 
     @Test
     fun `키워드와 함께 써도 날짜 필터가 유지된다`() {
-        val rendered = render(
-            JobSummarySearchQuery(
-                keyword = "백엔드",
-                createdFrom = LocalDate.of(2026, 12, 1)
+        val rendered =
+            render(
+                JobSummarySearchQuery(
+                    keyword = "백엔드",
+                    createdFrom = LocalDate.of(2026, 12, 1),
+                ),
             )
-        )
 
         assertTrue(rendered.contains("\"range\""))
         assertTrue(rendered.contains("백엔드"))

@@ -2,6 +2,7 @@ package com.hirelog.api.job.application.summary.pipeline
 
 import com.hirelog.api.brand.application.BrandWriteService
 import com.hirelog.api.brand.domain.Brand
+import com.hirelog.api.common.domain.LlmProvider
 import com.hirelog.api.common.utils.Normalizer
 import com.hirelog.api.company.application.CompanyCandidateWriteService
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
@@ -14,20 +15,26 @@ import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.CompanySize
 import com.hirelog.api.job.domain.type.JobSourceType
 import com.hirelog.api.job.domain.type.RecruitmentPeriodType
-import com.hirelog.api.common.domain.LlmProvider
 import com.hirelog.api.position.application.port.PositionCommand
 import com.hirelog.api.position.domain.Position
 import com.hirelog.api.relation.application.brandposition.BrandPositionWriteService
 import com.hirelog.api.relation.domain.model.BrandPosition
-import io.mockk.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.jupiter.api.*
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import java.util.UUID
 
 @DisplayName("PostLlmProcessor 테스트")
 class PostLlmProcessorTest {
-
     private lateinit var processor: PostLlmProcessor
     private lateinit var brandWriteService: BrandWriteService
     private lateinit var brandPositionWriteService: BrandPositionWriteService
@@ -37,30 +44,38 @@ class PostLlmProcessorTest {
 
     private val processingId = UUID.randomUUID()
 
-    private val insightResult = JobSummaryInsightResult(
-        idealCandidate = null, mustHaveSignals = null, preparationFocus = null,
-        transferableStrengthsAndGapPlan = null, proofPointsAndMetrics = null,
-        storyAngles = null, keyChallenges = null, technicalContext = null,
-        questionsToAsk = null, considerations = null
-    )
+    private val insightResult =
+        JobSummaryInsightResult(
+            idealCandidate = null,
+            mustHaveSignals = null,
+            preparationFocus = null,
+            transferableStrengthsAndGapPlan = null,
+            proofPointsAndMetrics = null,
+            storyAngles = null,
+            keyChallenges = null,
+            technicalContext = null,
+            questionsToAsk = null,
+            considerations = null,
+        )
 
-    private fun makeLlmResult(companyCandidate: String? = null) = JobSummaryLlmResult(
-        llmProvider = LlmProvider.GEMINI,
-        brandName = "Toss",
-        positionName = "Backend Engineer",
-        companyCandidate = companyCandidate,
-        companyDomain = CompanyDomain.OTHER,
-        companySize = CompanySize.UNKNOWN,
-        careerType = CareerType.EXPERIENCED,
-        careerYears = "3년 이상",
-        summary = "요약",
-        responsibilities = "업무",
-        requiredQualifications = "자격",
-        preferredQualifications = null,
-        techStack = null,
-        recruitmentProcess = null,
-        insight = insightResult
-    )
+    private fun makeLlmResult(companyCandidate: String? = null) =
+        JobSummaryLlmResult(
+            llmProvider = LlmProvider.GEMINI,
+            brandName = "Toss",
+            positionName = "Backend Engineer",
+            companyCandidate = companyCandidate,
+            companyDomain = CompanyDomain.OTHER,
+            companySize = CompanySize.UNKNOWN,
+            careerType = CareerType.EXPERIENCED,
+            careerYears = "3년 이상",
+            summary = "요약",
+            responsibilities = "업무",
+            requiredQualifications = "자격",
+            preferredQualifications = null,
+            techStack = null,
+            recruitmentProcess = null,
+            insight = insightResult,
+        )
 
     @BeforeEach
     fun setUp() {
@@ -69,10 +84,14 @@ class PostLlmProcessorTest {
         positionCommand = mockk()
         companyCandidateWriteService = mockk(relaxed = true)
         summaryWriteService = mockk(relaxed = true)
-        processor = PostLlmProcessor(
-            brandWriteService, brandPositionWriteService, positionCommand,
-            companyCandidateWriteService, summaryWriteService
-        )
+        processor =
+            PostLlmProcessor(
+                brandWriteService,
+                brandPositionWriteService,
+                positionCommand,
+                companyCandidateWriteService,
+                summaryWriteService,
+            )
         mockkObject(Normalizer)
     }
 
@@ -84,7 +103,6 @@ class PostLlmProcessorTest {
     @Nested
     @DisplayName("resolve 메서드는")
     inner class ResolveTest {
-
         @Test
         @DisplayName("Brand, Position, BrandPosition을 정상 조회하고 반환한다")
         fun shouldResolveEntitiesSuccessfully() {
@@ -113,9 +131,11 @@ class PostLlmProcessorTest {
             every { positionCommand.findByNormalizedName("unknown") } returns position
             every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns mockk(relaxed = true)
 
-            val result = processor.resolve(
-                makeLlmResult().copy(llmProvider = LlmProvider.NONE, positionName = "UNKNOWN"), "신규 멤버"
-            )
+            val result =
+                processor.resolve(
+                    makeLlmResult().copy(llmProvider = LlmProvider.NONE, positionName = "UNKNOWN"),
+                    "신규 멤버",
+                )
 
             assertThat(result.position).isEqualTo(position)
         }
@@ -160,20 +180,20 @@ class PostLlmProcessorTest {
     @Nested
     @DisplayName("execute 메서드는")
     inner class ExecuteTest {
-
-        private val command = JobSummaryGenerateCommand(
-            requestId = processingId.toString(),
-            brandName = "Toss",
-            positionName = "Backend Engineer",
-            source = JobSourceType.TEXT,
-            sourceUrl = null,
-            canonicalMap = emptyMap(),
-            recruitmentPeriodType = RecruitmentPeriodType.UNKNOWN,
-            openedDate = null,
-            closedDate = null,
-            skills = emptyList(),
-            occurredAt = System.currentTimeMillis()
-        )
+        private val command =
+            JobSummaryGenerateCommand(
+                requestId = processingId.toString(),
+                brandName = "Toss",
+                positionName = "Backend Engineer",
+                source = JobSourceType.TEXT,
+                sourceUrl = null,
+                canonicalMap = emptyMap(),
+                recruitmentPeriodType = RecruitmentPeriodType.UNKNOWN,
+                openedDate = null,
+                closedDate = null,
+                skills = emptyList(),
+                occurredAt = System.currentTimeMillis(),
+            )
 
         @Test
         @DisplayName("정상 흐름에서 createWithOutbox를 호출한다")
@@ -187,16 +207,16 @@ class PostLlmProcessorTest {
             every { brandWriteService.getOrCreate(any(), any(), any()) } returns brand
             every { positionCommand.findByNormalizedName(any()) } returns position
             every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns brandPosition
-            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns savedSummary
+            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any()) } returns savedSummary
 
             processor.execute(
                 snapshotId = 10L,
                 llmResult = makeLlmResult(companyCandidate = null),
                 processingId = processingId,
-                command = command
+                command = command,
             )
 
-            verify { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+            verify { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any()) }
             verify(exactly = 0) { companyCandidateWriteService.createCandidate(any(), any(), any(), any(), any()) }
         }
 
@@ -215,12 +235,19 @@ class PostLlmProcessorTest {
 
             verify {
                 summaryWriteService.createWithOutbox(
-                    any(), any(), any(), any(), any(), any(), "둘째 공고 제목", any(), any(), any(), any()
+                    any(),
+                    any(),
+                    match { it.title == "둘째 공고 제목" },
+                    any(),
+                    any(),
                 )
             }
             verify {
                 summaryWriteService.createAllForAdmin(
-                    any(), any(), any(), any(), any(), any(), "셋째 공고 제목", any(), any(), any()
+                    any(),
+                    match { it.title == "셋째 공고 제목" },
+                    any(),
+                    any(),
                 )
             }
         }
@@ -237,13 +264,13 @@ class PostLlmProcessorTest {
             every { brandWriteService.getOrCreate(any(), any(), any()) } returns brand
             every { positionCommand.findByNormalizedName(any()) } returns position
             every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns brandPosition
-            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns savedSummary
+            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any()) } returns savedSummary
 
             processor.execute(
                 snapshotId = 10L,
                 llmResult = makeLlmResult(companyCandidate = "(주)비바리퍼블리카"),
                 processingId = processingId,
-                command = command
+                command = command,
             )
 
             verify { companyCandidateWriteService.createCandidate(any(), any(), eq("(주)비바리퍼블리카"), any(), any()) }
@@ -261,7 +288,7 @@ class PostLlmProcessorTest {
             every { brandWriteService.getOrCreate(any(), any(), any()) } returns brand
             every { positionCommand.findByNormalizedName(any()) } returns position
             every { brandPositionWriteService.getOrCreate(any(), any(), any(), any()) } returns brandPosition
-            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns savedSummary
+            every { summaryWriteService.createWithOutbox(any(), any(), any(), any(), any()) } returns savedSummary
             every { companyCandidateWriteService.createCandidate(any(), any(), any(), any(), any()) } throws RuntimeException("duplicate")
 
             // 예외 없이 완료되어야 함
@@ -269,7 +296,7 @@ class PostLlmProcessorTest {
                 snapshotId = 10L,
                 llmResult = makeLlmResult(companyCandidate = "비바리퍼블리카"),
                 processingId = processingId,
-                command = command
+                command = command,
             )
         }
     }

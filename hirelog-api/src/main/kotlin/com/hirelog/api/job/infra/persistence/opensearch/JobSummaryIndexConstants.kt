@@ -4,7 +4,6 @@ package com.hirelog.api.job.infra.persistence.opensearch
  * JobSummary OpenSearch 인덱스 상수
  */
 object JobSummaryIndexConstants {
-
     const val INDEX_NAME = "job_summary"
 
     object Fields {

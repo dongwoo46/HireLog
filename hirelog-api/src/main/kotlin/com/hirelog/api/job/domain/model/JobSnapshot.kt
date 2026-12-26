@@ -3,10 +3,18 @@ package com.hirelog.api.job.domain.model
 import com.hirelog.api.common.infra.jpa.entity.BaseEntity
 import com.hirelog.api.job.domain.type.JobSourceType
 import com.hirelog.api.job.domain.type.RecruitmentPeriodType
-import jakarta.persistence.*
-import java.time.LocalDate
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Index
+import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.time.LocalDate
 
 @Entity
 @Table(
@@ -15,58 +23,52 @@ import org.hibernate.type.SqlTypes
         // 조회용 FK 인덱스
         Index(
             name = "idx_job_snapshot_brand_id",
-            columnList = "brand_id"
+            columnList = "brand_id",
         ),
         Index(
             name = "idx_job_snapshot_position_id",
-            columnList = "position_id"
+            columnList = "position_id",
         ),
 
         // 완전 동일 JD 중복 방지 (핵심)
         Index(
             name = "uk_job_snapshot_canonical_hash",
             columnList = "canonical_hash",
-            unique = true
+            unique = true,
         ),
 
         // 유사도 판정 보조 인덱스
         Index(
             name = "idx_job_snapshot_sim_hash",
-            columnList = "sim_hash"
-        )
-    ]
+            columnList = "sim_hash",
+        ),
+    ],
 )
 class JobSnapshot protected constructor(
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0L,
-
     /**
      * 분석 완료 후 연결되는 브랜드 ID
      */
     @Column(name = "brand_id", updatable = false)
     var brandId: Long? = null,
-
     /**
      * 분석 완료 후 연결되는 포지션 ID
      */
     @Column(name = "position_id", updatable = false)
     var positionId: Long? = null,
-
     /**
      * 입력 소스 유형 (TEXT / OCR / URL)
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "source_type", nullable = false, updatable = false)
     val sourceType: JobSourceType,
-
     /**
      * URL 입력일 경우 원본 URL
      */
     @Column(name = "source_url", length = 1000, updatable = false)
     val sourceUrl: String? = null,
-
     /**
      * 공고를 가져온 채용 사이트와 그 사이트의 공고 ID
      *
@@ -75,10 +77,8 @@ class JobSnapshot protected constructor(
      */
     @Column(name = "platform", length = 30, updatable = false)
     val platform: String? = null,
-
     @Column(name = "external_id", length = 100, updatable = false)
     val externalId: String? = null,
-
     /**
      * 전처리된 JD 섹션 구조
      *
@@ -98,10 +98,9 @@ class JobSnapshot protected constructor(
         name = "canonical_sections",
         columnDefinition = "jsonb",
         nullable = false,
-        updatable = false
+        updatable = false,
     )
     val canonicalSections: Map<String, List<String>>,
-
     /**
      * pg_trgm 비교용 핵심 텍스트
      *
@@ -119,10 +118,9 @@ class JobSnapshot protected constructor(
         name = "core_text",
         columnDefinition = "text",
         nullable = false,
-        updatable = false
+        updatable = false,
     )
     val coreText: String,
-
     /**
      * 채용 기간 유형
      *
@@ -132,7 +130,6 @@ class JobSnapshot protected constructor(
     @Enumerated(EnumType.STRING)
     @Column(name = "recruitment_period_type", nullable = false, updatable = false)
     val recruitmentPeriodType: RecruitmentPeriodType,
-
     /**
      * 채용 지원 시작일
      *
@@ -141,7 +138,6 @@ class JobSnapshot protected constructor(
      */
     @Column(name = "opened_date", updatable = false)
     val openedDate: LocalDate?,
-
     /**
      * 채용 지원 마감일
      *
@@ -149,7 +145,6 @@ class JobSnapshot protected constructor(
      */
     @Column(name = "closed_date", updatable = false)
     val closedDate: LocalDate?,
-
     /**
      * 완전 동일 JD 식별자
      *
@@ -164,10 +159,9 @@ class JobSnapshot protected constructor(
         name = "canonical_hash",
         nullable = false,
         length = 64,
-        updatable = false
+        updatable = false,
     )
     val canonicalHash: String,
-
     /**
      * 의미적 유사성 판정용 해시 (SimHash)
      *
@@ -181,14 +175,11 @@ class JobSnapshot protected constructor(
     @Column(
         name = "sim_hash",
         nullable = false,
-        updatable = false
+        updatable = false,
     )
-    val simHash: Long
-
+    val simHash: Long,
 ) : BaseEntity() {
-
     companion object {
-
         fun create(
             sourceType: JobSourceType,
             sourceUrl: String?,
@@ -200,10 +191,9 @@ class JobSnapshot protected constructor(
             canonicalHash: String,
             simHash: Long,
             platform: String? = null,
-            externalId: String? = null
-        ): JobSnapshot {
-
-            return JobSnapshot(
+            externalId: String? = null,
+        ): JobSnapshot =
+            JobSnapshot(
                 sourceType = sourceType,
                 sourceUrl = sourceUrl,
                 platform = platform,
@@ -214,9 +204,8 @@ class JobSnapshot protected constructor(
                 openedDate = openedDate,
                 closedDate = closedDate,
                 canonicalHash = canonicalHash,
-                simHash = simHash
+                simHash = simHash,
             )
-        }
     }
 
     /**
@@ -227,7 +216,7 @@ class JobSnapshot protected constructor(
      */
     fun attachAnalysisResult(
         brandId: Long,
-        positionId: Long
+        positionId: Long,
     ) {
         require(this.brandId == null && this.positionId == null) {
             "Snapshot already linked to brand/position"

@@ -5,7 +5,16 @@ import com.hirelog.api.common.infra.jpa.entity.VersionedEntity
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.CompanySize
-import jakarta.persistence.*
+import jakarta.persistence.Column
+import jakarta.persistence.Embedded
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Index
+import jakarta.persistence.Table
 
 /**
  * Job Description 요약 엔티티 (Read Model)
@@ -29,24 +38,22 @@ import jakarta.persistence.*
         Index(
             name = "uk_job_summary_snapshot_id",
             columnList = "job_snapshot_id",
-            unique = true
+            unique = true,
         ),
         Index(
             name = "idx_job_summary_source_url",
-            columnList = "source_url"
+            columnList = "source_url",
         ),
         Index(
             name = "idx_job_summary_is_active",
-            columnList = "is_active"
-        )
-    ]
+            columnList = "is_active",
+        ),
+    ],
 )
 class JobSummary protected constructor(
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0L,
-
     /**
      * 요약 대상 JobSnapshot 식별자
      *
@@ -56,38 +63,29 @@ class JobSummary protected constructor(
      */
     @Column(name = "job_snapshot_id", nullable = false, updatable = false)
     val jobSnapshotId: Long,
-
-    // =========================
-    // 비정규화 필드
-    // =========================
-
     /**
      * JD 기준 브랜드 식별자
      * 조회 조건 최적화를 위해 중복 저장
      */
     @Column(name = "brand_id", nullable = false, updatable = false)
     val brandId: Long,
-
     /**
      * 브랜드명
      * Snapshot 이후 변경되어도 Summary는 고정
      */
     @Column(name = "brand_name", nullable = false, length = 200, updatable = false)
     val brandName: String,
-
     /**
      * 법적 회사 식별자
      * 없는 경우 null
      */
     @Column(name = "company_id", updatable = false)
     var companyId: Long? = null,
-
     /**
      * 회사명
      */
     @Column(name = "company_name", length = 200, updatable = false)
     var companyName: String? = null,
-
     /**
      * 회사 도메인 (LLM 추출)
      * RAG aggregation/필터링용 keyword 필드
@@ -96,7 +94,6 @@ class JobSummary protected constructor(
     @Enumerated(EnumType.STRING)
     @Column(name = "company_domain", nullable = false, length = 30, updatable = false)
     val companyDomain: CompanyDomain = CompanyDomain.OTHER,
-
     /**
      * 회사 규모 (LLM 추출)
      * 스타트업 단계 세분화 포함
@@ -105,54 +102,46 @@ class JobSummary protected constructor(
     @Enumerated(EnumType.STRING)
     @Column(name = "company_size", nullable = false, length = 20, updatable = false)
     val companySize: CompanySize = CompanySize.UNKNOWN,
-
     /**
      * 브랜드 기준 포지션 식별자
      */
     @Column(name = "position_id", nullable = false, updatable = false)
     val positionId: Long,
-
     /**
      * 포지션명 (시스템 정규화된 이름)
      */
     @Column(name = "position_name", nullable = false, length = 200, updatable = false)
     val positionName: String,
-
     /**
      * BrandPosition 식별자
      * Brand-Position 매핑 엔티티 참조
      */
     @Column(name = "brand_position_id", nullable = false, updatable = false)
     val brandPositionId: Long,
-
     /**
      * 브랜드 내부 포지션명 (JD에 명시된 원본)
      * 예: "서버 개발자 (결제팀)"
      */
     @Column(name = "brand_position_name", length = 300, nullable = false, updatable = false)
     val brandPositionName: String,
-
     /**
      * 포지션 카테고리 식별자 (비정규화)
      * 검색 필터링 최적화용
      */
     @Column(name = "position_category_id", nullable = false, updatable = false)
     val positionCategoryId: Long,
-
     /**
      * 포지션 카테고리명 (비정규화)
      * 검색/조회 최적화용
      */
     @Column(name = "position_category_name", nullable = false, length = 100, updatable = false)
     val positionCategoryName: String,
-
     /**
      * 채용 경력 유형
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "career_type", nullable = false, length = 20, updatable = false)
     val careerType: CareerType,
-
     /**
      * 경력 연차 원문
      * 예: "3년 이상", "5~7년", "신입"
@@ -160,7 +149,6 @@ class JobSummary protected constructor(
      */
     @Column(name = "career_years", length = 50, updatable = false)
     val careerYears: String? = null,
-
     /**
      * JD 전체 요약
      * 2~3줄 분량
@@ -169,10 +157,9 @@ class JobSummary protected constructor(
         name = "summary_text",
         nullable = false,
         updatable = false,
-        columnDefinition = "TEXT"
+        columnDefinition = "TEXT",
     )
     val summaryText: String,
-
     /**
      * 핵심 역할 / 담당 업무 요약
      */
@@ -180,10 +167,9 @@ class JobSummary protected constructor(
         name = "responsibilities",
         nullable = false,
         updatable = false,
-        columnDefinition = "TEXT"
+        columnDefinition = "TEXT",
     )
     val responsibilities: String,
-
     /**
      * 필수 자격 요건
      */
@@ -191,79 +177,57 @@ class JobSummary protected constructor(
         name = "required_qualifications",
         nullable = false,
         updatable = false,
-        columnDefinition = "TEXT"
+        columnDefinition = "TEXT",
     )
     val requiredQualifications: String,
-
     /**
      * 우대 사항
      */
     @Column(name = "preferred_qualifications", updatable = false, columnDefinition = "TEXT")
     val preferredQualifications: String? = null,
-
     /**
      * 주요 기술 스택
      * CSV 형태, 정규화된 영문명
      */
     @Column(name = "tech_stack", length = 1000, updatable = false)
     val techStack: String? = null,
-
     /**
      * 채용 과정 요약
      */
     @Column(name = "recruitment_process", updatable = false, columnDefinition = "TEXT")
     val recruitmentProcess: String? = null,
-
     /**
      * 혜택·복지 본문
      */
     @Column(name = "benefits", updatable = false, columnDefinition = "TEXT")
     val benefits: String? = null,
-
     /**
      * 정해진 구역에 들지 않는 본문
      */
     @Column(name = "additional_info", updatable = false, columnDefinition = "TEXT")
     val additionalInfo: String? = null,
-
-    // =========================
-    // Insight (Embedded VO)
-    // =========================
-
     /**
      * JD 분석 기반 인사이트
      */
     @Embedded
     val insight: JobSummaryInsight,
-
-    // =========================
-    // LLM 메타 정보
-    // =========================
-
     /**
      * 요약 생성에 사용된 LLM Provider
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "llm_provider", nullable = false, length = 30, updatable = false)
     val llmProvider: LlmProvider,
-
     /**
      * 요약 생성에 사용된 LLM 모델
      */
     @Column(name = "llm_model", nullable = false, length = 50, updatable = false)
     val llmModel: String,
-
     /**
      * 원본 JD URL (URL 소스인 경우만)
      * TEXT/OCR 소스는 null
      */
     @Column(name = "source_url", length = 2000, updatable = false)
     val sourceUrl: String? = null,
-
-    // =========================
-    // 상태 관리
-    // =========================
-
     /**
      * 활성화 상태
      *
@@ -273,10 +237,8 @@ class JobSummary protected constructor(
      * - Admin 조회에서는 모두 표시 가능
      */
     @Column(name = "is_active", nullable = false)
-    var isActive: Boolean = true
-
+    var isActive: Boolean = true,
 ) : VersionedEntity() {
-
     /**
      * 비활성화 처리
      *
@@ -303,9 +265,9 @@ class JobSummary protected constructor(
 
     fun applyCompany(
         companyId: Long,
-        companyName: String
+        companyName: String,
     ) {
-        if (this.companyId != null) return  // 이미 반영된 경우 무시
+        if (this.companyId != null) return // 이미 반영된 경우 무시
         this.companyId = companyId
         this.companyName = companyName
     }
@@ -341,9 +303,9 @@ class JobSummary protected constructor(
             llmModel: String,
             sourceUrl: String? = null,
             benefits: String? = null,
-            additionalInfo: String? = null
-        ): JobSummary {
-            return JobSummary(
+            additionalInfo: String? = null,
+        ): JobSummary =
+            JobSummary(
                 jobSnapshotId = jobSnapshotId,
                 brandId = brandId,
                 brandName = brandName,
@@ -371,8 +333,7 @@ class JobSummary protected constructor(
                 llmProvider = llmProvider,
                 llmModel = llmModel,
                 sourceUrl = sourceUrl,
-                isActive = true
+                isActive = true,
             )
-        }
     }
 }

@@ -16,16 +16,13 @@ import java.time.LocalDateTime
  * - Review는 별도 API로 분리
  */
 data class JobSummaryDetailView(
-
     val summaryId: Long = 0L,
     val snapshotId: Long = 0L,
-
     // 브랜드
     val brandId: Long = 0L,
     val brandName: String = "",
     val companyId: Long? = null,
     val companyName: String? = null,
-
     // 포지션
     val positionId: Long = 0L,
     val positionName: String = "",
@@ -33,13 +30,11 @@ data class JobSummaryDetailView(
     val brandPositionName: String = "",
     val positionCategoryId: Long = 0L,
     val positionCategoryName: String = "",
-
     // 경력
     val careerType: CareerType = CareerType.UNKNOWN,
     val careerYears: String? = null,
     val companyDomain: String? = null,
     val companySize: String? = null,
-
     // JD 요약
     val summaryText: String = "",
     val responsibilities: String = "",
@@ -49,7 +44,6 @@ data class JobSummaryDetailView(
     val recruitmentProcess: String? = null,
     val benefits: String? = null,
     val additionalInfo: String? = null,
-
     // Insight (flat)
     val idealCandidate: String? = null,
     val mustHaveSignals: String? = null,
@@ -61,16 +55,12 @@ data class JobSummaryDetailView(
     val technicalContext: String? = null,
     val questionsToAsk: String? = null,
     val considerations: String? = null,
-
     // 원본 URL
     val sourceUrl: String? = null,
-
     // 활성화 여부 (Admin 조회 시 실제 값, 일반 조회 시 항상 true)
     val isActive: Boolean = true,
-
     // 현재 사용자의 저장 상태
     val memberJobSummaryId: Long? = null,
     val memberSaveType: String? = null,
-
-    val createdAt: LocalDateTime = LocalDateTime.now()
+    val createdAt: LocalDateTime = LocalDateTime.now(),
 )
