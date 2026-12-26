@@ -1,26 +1,26 @@
-﻿export type CareerType = 'NEW' | 'EXPERIENCED' | 'ANY';
+﻿export type CareerType = "NEW" | "EXPERIENCED" | "ANY";
 
 export type CompanySizeType =
-  | 'SEED'
-  | 'EARLY_STARTUP'
-  | 'GROWTH_STARTUP'
-  | 'SCALE_UP'
-  | 'MID_SIZED'
-  | 'LARGE_CORP'
-  | 'FOREIGN_CORP'
-  | 'UNKNOWN';
+  | "SEED"
+  | "EARLY_STARTUP"
+  | "GROWTH_STARTUP"
+  | "SCALE_UP"
+  | "MID_SIZED"
+  | "LARGE_CORP"
+  | "FOREIGN_CORP"
+  | "UNKNOWN";
 
 export const COMPANY_SIZE_LABELS: Record<CompanySizeType, string> = {
-  SEED: '시드 스타트업',
-  EARLY_STARTUP: '초기 스타트업',
-  GROWTH_STARTUP: '성장 스타트업',
-  SCALE_UP: '스케일업',
-  MID_SIZED: '중소/중견기업',
-  LARGE_CORP: '대기업',
-  FOREIGN_CORP: '외국계',
-  UNKNOWN: '확인 불가',
+  SEED: "시드 스타트업",
+  EARLY_STARTUP: "초기 스타트업",
+  GROWTH_STARTUP: "성장 스타트업",
+  SCALE_UP: "스케일업",
+  MID_SIZED: "중소/중견기업",
+  LARGE_CORP: "대기업",
+  FOREIGN_CORP: "외국계",
+  UNKNOWN: "확인 불가",
 };
-export type MemberJobSummarySaveType = 'SAVED' | 'APPLY' | 'UNSAVED';
+export type MemberJobSummarySaveType = "SAVED" | "APPLY" | "UNSAVED";
 
 export interface JobSummarySearchReq {
   keyword?: string;
@@ -65,7 +65,7 @@ export interface JobSummarySearchReq {
 
 /** LLM 없이 수집한 공고의 빈 값(OTHER, UNKNOWN)은 표시하지 않음 */
 export const isKnownValue = (value?: string): value is string =>
-  !!value && value !== 'OTHER' && value !== 'UNKNOWN';
+  !!value && value !== "OTHER" && value !== "UNKNOWN";
 
 export interface JobSummaryView {
   id: number;
@@ -93,7 +93,12 @@ export interface JobSummarySearchResult {
   nextCursor: string | null;
 }
 
-export type CompanyMetricType = 'SALES' | 'AVERAGE_SALARY' | 'EMPLOYEES' | 'HIRED' | 'LEFT';
+export type CompanyMetricType =
+  | "SALES"
+  | "AVERAGE_SALARY"
+  | "EMPLOYEES"
+  | "HIRED"
+  | "LEFT";
 
 export interface CompanyMetricView {
   type: CompanyMetricType;
@@ -130,7 +135,7 @@ export interface JobSummaryDetailView extends JobSummaryView {
   memberJobSummaryId?: number;
   memberSaveType?: MemberJobSummarySaveType;
   insights?: string;
-  reviews?: any[];
+  reviews?: unknown[];
   preparationFocus?: string;
   proofPointsAndMetrics?: string;
   questionsToAsk?: string;
@@ -157,24 +162,24 @@ export interface JobSummaryUrlReq {
 }
 
 export type HiringStage =
-  | 'DOCUMENT'
-  | 'CODING_TEST'
-  | 'ASSIGNMENT'
-  | 'INTERVIEW_1'
-  | 'INTERVIEW_2'
-  | 'INTERVIEW_3'
-  | 'FINAL_INTERVIEW'
-  | 'COFFEE_CHAT';
+  | "DOCUMENT"
+  | "CODING_TEST"
+  | "ASSIGNMENT"
+  | "INTERVIEW_1"
+  | "INTERVIEW_2"
+  | "INTERVIEW_3"
+  | "FINAL_INTERVIEW"
+  | "COFFEE_CHAT";
 
 export const HIRING_STAGE_LABELS: Record<HiringStage, string> = {
-  DOCUMENT: '서류 전형',
-  CODING_TEST: '코딩 테스트',
-  ASSIGNMENT: '과제 전형',
-  INTERVIEW_1: '1차 면접',
-  INTERVIEW_2: '2차 면접',
-  INTERVIEW_3: '3차 면접',
-  FINAL_INTERVIEW: '최종 면접',
-  COFFEE_CHAT: '커피챗',
+  DOCUMENT: "서류 전형",
+  CODING_TEST: "코딩 테스트",
+  ASSIGNMENT: "과제 전형",
+  INTERVIEW_1: "1차 면접",
+  INTERVIEW_2: "2차 면접",
+  INTERVIEW_3: "3차 면접",
+  FINAL_INTERVIEW: "최종 면접",
+  COFFEE_CHAT: "커피챗",
 };
 
 export interface ReviewWriteReq {
@@ -187,7 +192,12 @@ export interface ReviewWriteReq {
   tip?: string;
 }
 
-export type ReviewSortType = 'LATEST' | 'LIKES' | 'RATING' | 'DIFFICULTY' | 'SATISFACTION';
+export type ReviewSortType =
+  | "LATEST"
+  | "LIKES"
+  | "RATING"
+  | "DIFFICULTY"
+  | "SATISFACTION";
 
 export interface JobSummaryReviewView {
   id: number;
@@ -252,12 +262,12 @@ export interface MemberJobSummaryListItem {
   createdAt: string;
 }
 
-export type HiringStageResult = 'PASSED' | 'FAILED' | 'PENDING';
+export type HiringStageResult = "PASSED" | "FAILED" | "PENDING";
 
 export const HIRING_STAGE_RESULT_LABELS: Record<HiringStageResult, string> = {
-  PASSED: '합격',
-  FAILED: '불합격',
-  PENDING: '대기중',
+  PASSED: "합격",
+  FAILED: "불합격",
+  PENDING: "대기중",
 };
 
 export interface HiringStageView {
