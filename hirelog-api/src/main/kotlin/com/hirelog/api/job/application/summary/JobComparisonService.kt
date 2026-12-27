@@ -4,6 +4,7 @@ import com.hirelog.api.common.exception.EntityNotFoundException
 import com.hirelog.api.company.application.CompanyComparisonReader
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyBriefView
+import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.ComparedCompanyView
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
@@ -58,7 +59,9 @@ class JobComparisonService(
         val mine = preference.currentCompanyProfileId?.let(companyQuery::findById)?.let(comparisonReader::read)
         val theirs = posting.sourceUrl?.let(companyQuery::findByPostingUrl)?.let(comparisonReader::read)
         val current = currentCompanyService.get(memberId)
-        return view(posting, preference, mine, theirs).copy(waiting = current != null && current.companyProfileId == null)
+        // 고른 사업장은 프로필이 먼저 생겨, 값이 하나도 없는 동안도 모으는 중
+        val waiting = current != null && current.sources.none { it.status == CompanySourceStatus.FETCHED }
+        return view(posting, preference, mine, theirs).copy(waiting = waiting)
     }
 
     /** 차이는 공고 카드와 같은 JobJudge 가 계산 */

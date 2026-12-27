@@ -51,4 +51,34 @@ class CurrentCompanyChoiceTest {
         assertThat(CurrentCompanyChoice.of(1, null, "  ").formerName).isNull()
         assertThat(CurrentCompanyChoice.of(1, null, " 옛회사 ").formerName).isEqualTo("옛회사")
     }
+
+    private val workplace = ChosenWorkplace("(주)가나", "111111", "서울특별시 관악구 관악로")
+
+    @Test
+    @DisplayName("국민연금 사업장은 이름과 주소로 번호를 만들어, 같은 사업장이면 같고 지점이면 다르다")
+    fun keysWorkplace() {
+        val key = CurrentCompanyChoice.of(null, null, null, workplace).externalId
+
+        assertThat(key).matches("111111-[0-9a-f]{16}")
+        assertThat(CurrentCompanyChoice.of(null, null, null, workplace.copy()).externalId).isEqualTo(key)
+        assertThat(CurrentCompanyChoice.of(null, null, null, workplace.copy(address = "부산광역시 중구")).externalId)
+            .isNotEqualTo(key)
+    }
+
+    @Test
+    @DisplayName("이름이 없거나 번호가 6자리가 아닌 사업장, 다른 값과 함께 온 사업장은 거절한다")
+    fun rejectsWorkplace() {
+        val broken =
+            listOf(
+                workplace.copy(name = " "),
+                workplace.copy(name = "가".repeat(201)),
+                workplace.copy(businessNo = "11111"),
+                workplace.copy(businessNo = "11111a"),
+                workplace.copy(address = "가".repeat(301)),
+            )
+        broken.forEach {
+            assertThatThrownBy { CurrentCompanyChoice.of(null, null, null, it) }.isInstanceOf(IllegalArgumentException::class.java)
+        }
+        assertThatThrownBy { CurrentCompanyChoice.of(1, null, null, workplace) }.isInstanceOf(IllegalArgumentException::class.java)
+    }
 }

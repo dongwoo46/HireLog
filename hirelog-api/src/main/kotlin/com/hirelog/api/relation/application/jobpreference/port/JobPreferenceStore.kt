@@ -1,5 +1,6 @@
 package com.hirelog.api.relation.application.jobpreference.port
 
+import com.hirelog.api.relation.application.jobpreference.ChosenWorkplace
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyChoice
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 
@@ -37,4 +38,6 @@ data class CurrentCompanyRecord(
     val formerName: String?,
     /** 원티드 수집 상태. 아직 읽지 않았으면 null */
     val wantedStatus: String?,
+    /** 국민연금에서 골라 등록한 회사만 */
+    val workplace: ChosenWorkplace? = null,
 )

@@ -178,6 +178,49 @@ class CurrentCompanyDbTest : PostgresJpaTestBase() {
         assertThat(preferences.get(memberId).skills).containsExactly("Java")
     }
 
+    private val workplace = ChosenWorkplace("(주)가나", "111111", "서울특별시 관악구 관악로")
+
+    private fun choose() = companies.change(memberId, CurrentCompanyChoice.of(null, null, null, workplace))
+
+    @Test
+    @DisplayName("국민연금 사업장은 바로 이름이 보이고, 수집기가 만든 프로필에 저절로 이어진다")
+    fun registersWorkplace() {
+        choose()
+        choose()
+
+        assertThat(current().name).isEqualTo("(주)가나")
+        assertThat(current().address).isEqualTo(workplace.address)
+        assertThat(current().externalId).isNull()
+        assertThat(current().companyProfileId).isNull()
+        assertThat(statuses())
+            .containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
+            .containsEntry(CompanyDataSource.NPS, CompanySourceStatus.PENDING)
+
+        val key = CurrentCompanyChoice.of(null, null, null, workplace).externalId
+        val companyId =
+            idOf("INSERT INTO company_profile (platform, external_id, name) VALUES ('NPS', ?, ?) RETURNING id", key!!, "(주)가나")
+        addSource(companyId, "CHOSEN", "FETCHED")
+
+        assertThat(current().companyProfileId).isEqualTo(companyId)
+        assertThat(statuses())
+            .containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
+            .containsEntry(CompanyDataSource.NPS, CompanySourceStatus.PENDING)
+        assertThat(preferences.get(memberId).currentCompanyProfileId).isEqualTo(companyId)
+    }
+
+    @Test
+    @DisplayName("사업장 대신 원티드 주소로 다시 등록하면 사업장이 남지 않는다")
+    fun replacesWorkplace() {
+        choose()
+        register()
+        assertThat(current().address).isNull()
+        assertThat(current().externalId).isEqualTo("77")
+
+        choose()
+        companies.clear(memberId)
+        assertThat(companies.get(memberId)).isNull()
+    }
+
     @Test
     @DisplayName("다른 회원에게는 보이지 않는다")
     fun hidesFromOthers() {

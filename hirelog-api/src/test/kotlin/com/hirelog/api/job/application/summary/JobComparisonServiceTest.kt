@@ -11,15 +11,18 @@ import com.hirelog.api.company.application.CompanyPensionReader
 import com.hirelog.api.company.application.CompanySummaryReader
 import com.hirelog.api.company.application.CompanyVentureReader
 import com.hirelog.api.company.application.WantedCompanyReader
+import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.port.CompanySourceRecord
 import com.hirelog.api.company.application.view.CompanyMetricType
+import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.VentureMark
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.job.domain.type.TechPractice
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyService
+import com.hirelog.api.relation.application.jobpreference.CurrentCompanySourceView
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyView
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
@@ -93,7 +96,8 @@ class JobComparisonServiceTest {
         every { companies.findById(1) } returns mine
         every { preferences.get(7) } returns
             JobPreference(skills = listOf("kotlin"), currentCompanyProfileId = 1, currentTechPractices = setOf(TechPractice.CI_CD))
-        every { currentCompanies.get(7) } returns CurrentCompanyView(1, null, "지금회사", null, emptyList())
+        val collected = CurrentCompanySourceView(CompanyDataSource.WANTED, CompanySourceStatus.FETCHED)
+        every { currentCompanies.get(7) } returns CurrentCompanyView(1, null, "지금회사", null, listOf(collected))
     }
 
     @Test
@@ -166,6 +170,16 @@ class JobComparisonServiceTest {
         assertThat(result.theirs!!.name).isEqualTo("공고회사")
         assertThat(result.salaryDiff).isNull()
         assertThat(result.employeesRatio).isNull()
+    }
+
+    @Test
+    @DisplayName("고른 사업장은 프로필이 있어도 읽은 출처가 없으면 기다리는 중이다")
+    fun waitsForChosenWorkplace() {
+        every { companies.findById(1) } returns mine.copy(sources = emptyList())
+        val pending = CurrentCompanySourceView(CompanyDataSource.NPS, CompanySourceStatus.PENDING)
+        every { currentCompanies.get(7) } returns CurrentCompanyView(1, null, "지금회사", null, listOf(pending))
+
+        assertThat(service.compare(9, 7).waiting).isTrue()
     }
 
     @Test

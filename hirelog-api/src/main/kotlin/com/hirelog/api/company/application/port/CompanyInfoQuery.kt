@@ -6,6 +6,7 @@ interface CompanyInfoQuery {
     /** 공고 주소로 찾은 회사. 원티드 정보를 아직 모으지 않았으면 null */
     fun findByPostingUrl(postingUrl: String): CompanyRecord?
 
+    /** 원티드 정보를 모았거나 국민연금에서 고른 회사 */
     fun findById(id: Long): CompanyRecord?
 
     /** 원티드 정보를 모은 회사. 이름 순서 */

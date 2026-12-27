@@ -58,6 +58,17 @@ class WebClientConfig(
             userAgent = "HireLog-OpenAI/1.0"
         )
 
+    @Bean("dataGoKrWebClient")
+    fun dataGoKrWebClient(): WebClient =
+        WebClientFactory.create(
+            baseUrl = "https://apis.data.go.kr",
+            poolName = "data-go-kr-pool",
+            maxConnections = 5,
+            responseTimeoutSec = 10,
+            maxInMemorySizeMb = 2,
+            userAgent = "HireLog-DataGoKr/1.0",
+        )
+
     @Bean("embeddingWebClient")
     fun embeddingWebClient(): WebClient =
         WebClientFactory.create(
@@ -66,6 +77,6 @@ class WebClientConfig(
             maxConnections = 20,
             responseTimeoutSec = embeddingProps.timeoutMs / 1000,
             maxInMemorySizeMb = 1,
-            userAgent = "HireLog-Embedding/1.0"
+            userAgent = "HireLog-Embedding/1.0",
         )
 }
