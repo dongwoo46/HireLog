@@ -12,6 +12,7 @@ import java.util.Base64
     JsonSubTypes.Type(value = SearchCursor.CreatedAt::class, name = "createdAt"),
     JsonSubTypes.Type(value = SearchCursor.Relevance::class, name = "relevance"),
     JsonSubTypes.Type(value = SearchCursor.Popular::class, name = "popular"),
+    JsonSubTypes.Type(value = SearchCursor.Deadline::class, name = "deadline"),
 )
 sealed class SearchCursor {
     data class CreatedAt(
@@ -27,6 +28,11 @@ sealed class SearchCursor {
 
     data class Popular(
         val offset: Int,
+    ) : SearchCursor()
+
+    data class Deadline(
+        val closedDateMillis: Long,
+        val id: Long,
     ) : SearchCursor()
 
     companion object {

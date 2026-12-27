@@ -3,9 +3,15 @@ package com.hirelog.api.job.infra.persistence.opensearch
 import com.hirelog.api.common.infra.opensearch.OpenSearchConfig
 import com.hirelog.api.incident.application.IncidentWriteService
 import com.hirelog.api.incident.domain.IncidentKind
+import com.hirelog.api.job.application.summary.payload.JobSummaryOutboxPayload.Companion.INDEX_VERSION
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
+import com.hirelog.api.job.application.summary.query.DeadlineFilter
+import com.hirelog.api.job.application.summary.query.JobGroup
+import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.domain.model.JobSummary
+import com.hirelog.api.job.domain.model.PostingConditions
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.INDEX_NAME
 import io.mockk.every
@@ -94,6 +100,7 @@ class JobSummaryPostingFieldsIndexTest {
             every { this@mockk.id } returns id
             every { postingStatus } returns status
             every { this@mockk.closedDate } returns closedDate
+            every { conditions } returns PostingConditions(minYears = 3, location = "서울 서초구", isRemote = true)
         }
 
     private fun idsOf(status: PostingStatus?): List<Long> =
@@ -111,7 +118,7 @@ class JobSummaryPostingFieldsIndexTest {
     @DisplayName("값이 없는 옛 문서만 DB 값으로 채우고 모집 중과 마감을 나눠 찾는다")
     fun fillsOldDocuments() {
         (1L..4L).forEach(::putDocument)
-        putDocument(5, mapOf("postingStatus" to "CLOSED"))
+        putDocument(5, mapOf("postingStatus" to "CLOSED", "indexVersion" to INDEX_VERSION))
         every { summaryCommand.findAllByIds(listOf(1L, 2L, 3L, 4L)) } returns
             listOf(
                 summary(1, PostingStatus.OPEN, null),
@@ -169,8 +176,11 @@ class JobSummaryPostingFieldsIndexTest {
     @Test
     @DisplayName("새 메시지가 초기화보다 먼저 색인돼도 마감 공고를 가려낸다")
     fun filtersWhenDocumentCameFirst() {
-        putDocument(1, mapOf("postingStatus" to "CLOSED"))
-        putDocument(2, mapOf("postingStatus" to "OPEN", "closedDate" to today.minusDays(1).toString()))
+        putDocument(1, mapOf("postingStatus" to "CLOSED", "indexVersion" to INDEX_VERSION))
+        putDocument(
+            2,
+            mapOf("postingStatus" to "OPEN", "closedDate" to today.minusDays(1).toString(), "indexVersion" to INDEX_VERSION),
+        )
         putDocument(3)
         every { summaryCommand.findAllByIds(listOf(3L)) } returns listOf(summary(3, PostingStatus.OPEN, null))
 
@@ -194,6 +204,68 @@ class JobSummaryPostingFieldsIndexTest {
                 .properties()
         assertThat(properties["postingStatus"]!!.isKeyword).isTrue()
         assertThat(properties["closedDate"]!!.isDate).isTrue()
+        assertThat(properties["minYears"]!!.isInteger).isTrue()
+        assertThat(properties["location"]!!.isKeyword).isTrue()
+        assertThat(properties["isRemote"]!!.isBoolean).isTrue()
+    }
+
+    private fun find(query: JobSummarySearchQuery) = JobSummaryOpenSearchQuery(client, mockk()).search(query)
+
+    @Test
+    @DisplayName("연차, 지역, 원격, 마감 임박, 기술 겹침으로 실제 색인에서 찾는다")
+    fun searchesByConditions() {
+        initialize()
+        val soon = today.plusDays(2).toString()
+        putDocument(1, mapOf("minYears" to 3, "maxYears" to 7, "location" to "서울 강남구", "closedDate" to soon))
+        putDocument(2, mapOf("minYears" to 5, "location" to "경기 성남시", "isRemote" to true, "closedDate" to today.plusDays(9).toString()))
+        putDocument(3, mapOf("closedDate" to today.minusDays(1).toString()))
+        putDocument(4)
+
+        fun ids(query: JobSummarySearchQuery) = find(query).items.map { it.id }
+
+        assertThat(ids(JobSummarySearchQuery(years = 3))).containsExactlyInAnyOrder(1, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(years = 8))).containsExactlyInAnyOrder(2, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(regions = listOf(JobRegion.SEOUL)))).containsExactly(1)
+        assertThat(ids(JobSummarySearchQuery(regions = listOf(JobRegion.SEOUL, JobRegion.REMOTE)))).containsExactlyInAnyOrder(1, 2)
+        assertThat(ids(JobSummarySearchQuery(deadline = DeadlineFilter.WITHIN_7_DAYS))).containsExactly(1)
+        assertThat(ids(JobSummarySearchQuery(deadline = DeadlineFilter.OPEN_ENDED))).containsExactly(4)
+        assertThat(ids(JobSummarySearchQuery(postingIds = PostingIdFilter(setOf(1, 2, 3), setOf(2))))).containsExactlyInAnyOrder(1, 3)
+    }
+
+    @Test
+    @DisplayName("직무는 이름이 똑같은 것만, 직군은 개발과 기획을 나눠 찾는다")
+    fun searchesByPosition() {
+        initialize()
+        putDocument(1, mapOf("positionName" to "Backend Engineer", "positionCategoryName" to "IT / Software"))
+        putDocument(2, mapOf("positionName" to "Data Engineer", "positionCategoryName" to "Data / AI"))
+        putDocument(3, mapOf("positionName" to "Product Manager", "positionCategoryName" to "Product / Planning"))
+        putDocument(4, mapOf("positionName" to "Solutions Engineer", "positionCategoryName" to "IT Planning / Support"))
+        putDocument(5, mapOf("positionName" to "UNKNOWN", "positionCategoryName" to "UNKNOWN"))
+
+        fun ids(query: JobSummarySearchQuery) = find(query).items.map { it.id }
+
+        assertThat(ids(JobSummarySearchQuery(positionNames = listOf("Backend Engineer")))).containsExactly(1)
+        assertThat(ids(JobSummarySearchQuery(jobGroup = JobGroup.DEVELOPMENT))).containsExactlyInAnyOrder(1, 2, 4)
+        assertThat(ids(JobSummarySearchQuery(jobGroup = JobGroup.PLANNING))).containsExactly(3)
+        assertThat(ids(JobSummarySearchQuery(jobGroup = JobGroup.PLANNING, positionNames = listOf("Data Engineer")))).isEmpty()
+    }
+
+    @Test
+    @DisplayName("마감 임박순은 지나지 않은 공고를 가까운 순서로, 쪽을 넘겨도 겹치지 않게 준다")
+    fun sortsByDeadline() {
+        initialize()
+        listOf(5L, 1L, 1L, -1L).forEachIndexed { index, days ->
+            putDocument(index + 1L, mapOf("closedDate" to today.plusDays(days).toString()))
+        }
+        putDocument(5)
+        val query = JobSummarySearchQuery(sortBy = JobSummarySearchQuery.SortBy.DEADLINE_ASC, size = 2)
+
+        val first = find(query)
+        val second = find(query.copy(cursor = first.nextCursor))
+
+        assertThat(first.items.map { it.id }).containsExactly(3, 2)
+        assertThat(second.items.map { it.id }).containsExactly(1)
+        assertThat(second.hasNext).isFalse()
     }
 
     @Test

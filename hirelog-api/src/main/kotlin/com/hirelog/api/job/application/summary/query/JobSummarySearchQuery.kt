@@ -27,15 +27,33 @@ data class JobSummarySearchQuery(
     val createdTo: LocalDate? = null,
     /** 모집 중 또는 마감만 찾기. 비우면 전체 */
     val postingStatus: PostingStatus? = null,
+    /** 이 연차로 지원할 수 있는 공고. 연차를 모르는 공고도 남김 */
+    val years: Int? = null,
+    val jobGroup: JobGroup? = null,
+    val regions: List<JobRegion>? = null,
+    val deadline: DeadlineFilter? = null,
+    val conditions: JobCardConditions = JobCardConditions(),
+    /** conditions 를 DB 에서 푼 결과 */
+    val postingIds: PostingIdFilter = PostingIdFilter(),
+    /** 이 기술과 MIN_SKILL_MATCHES 개 이상 겹치는 공고 */
+    val skills: List<String>? = null,
 ) {
     enum class SortBy {
         CREATED_AT_DESC,
         CREATED_AT_ASC,
         RELEVANCE,
         SAVE_COUNT_DESC,
+
+        /** 마감일이 있고 지나지 않은 공고만, 가까운 순서 */
+        DEADLINE_ASC,
+    }
+
+    companion object {
+        const val MIN_SKILL_MATCHES = 3
     }
 
     init {
+        require(years == null || years >= 0) { "years must be >= 0" }
         require(size in 1..100) { "size must be between 1 and 100" }
         require(createdFrom == null || createdTo == null || !createdFrom.isAfter(createdTo)) {
             "createdFrom must not be after createdTo"

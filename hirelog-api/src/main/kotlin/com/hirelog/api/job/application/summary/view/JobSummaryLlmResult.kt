@@ -1,6 +1,7 @@
 package com.hirelog.api.job.application.summary.view
 
 import com.hirelog.api.common.domain.LlmProvider
+import com.hirelog.api.job.domain.model.PostingConditions
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.CompanySize
@@ -42,6 +43,7 @@ data class JobSummaryLlmResult(
     val recruitmentProcess: String?,
     val benefits: String? = null,
     val additionalInfo: String? = null,
+    val conditions: PostingConditions = PostingConditions(),
     // === Insight ===
     val insight: JobSummaryInsightResult,
 )

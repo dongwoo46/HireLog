@@ -1,7 +1,11 @@
 package com.hirelog.api.job.application.summary.query
 
 import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.relation.domain.model.JobRating
+import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -46,6 +50,22 @@ data class JobSummarySearchItem(
     @JsonIgnore
     val postingStatus: PostingStatus = PostingStatus.OPEN,
     val closedDate: LocalDate? = null,
+    val positionName: String? = null,
+    val careerYears: String? = null,
+    val minYears: Int? = null,
+    val maxYears: Int? = null,
+    val location: String? = null,
+    // JSON 이름에서 is 가 빠지지 않게 고정
+    @get:JsonProperty("isRemote")
+    val isRemote: Boolean? = null,
+    /** 주요 업무와 자격 요건의 앞 몇 줄 */
+    val responsibilityLines: List<String> = emptyList(),
+    val requirementLines: List<String> = emptyList(),
+    /** 아래는 로그인한 회원에게만 채움 */
+    val rating: JobRating? = null,
+    val company: CompanyBriefView? = null,
+    val interestLevel: CompanyInterestLevel? = null,
+    val judgement: JobJudgement? = null,
 ) {
     /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
     val closed: Boolean

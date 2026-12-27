@@ -361,7 +361,7 @@
     <ID>ReturnCount:JdIntakePolicy.kt$JdIntakePolicy$private fun findTrgmDuplicate( coreText: String, threshold: Double = 0.75 ): DuplicateDecision?</ID>
     <ID>ReturnCount:JdSummaryGenerationFacade.kt$JdSummaryGenerationFacade$fun execute(command: JobSummaryGenerateCommand): CompletableFuture&lt;Void&gt;</ID>
     <ID>ReturnCount:JobSummaryOpenSearchQuery.kt$JobSummaryOpenSearchQuery$@Suppress("UNCHECKED_CAST") private fun mapToSearchItem(source: Map&lt;String, Any?&gt;?): JobSummarySearchItem?</ID>
-    <ID>ReturnCount:JobSummaryOpenSearchQuery.kt$JobSummaryOpenSearchQuery$fun search(query: JobSummarySearchQuery): JobSummarySearchResult</ID>
+    <ID>ReturnCount:JobSummaryOpenSearchQuery.kt$JobSummaryOpenSearchQuery$override fun search(query: JobSummarySearchQuery): JobSummarySearchResult</ID>
     <ID>ReturnCount:JobSummaryOutboxPayload.kt$JobSummaryOutboxPayload.Companion$private fun parseTechStack(techStack: String?): List&lt;String&gt;?</ID>
     <ID>ReturnCount:JobSummaryReadService.kt$JobSummaryReadService$fun search( query: JobSummarySearchQuery, memberId: Long?, ): JobSummarySearchResult</ID>
     <ID>ReturnCount:MemberJobSummaryWriteService.kt$MemberJobSummaryWriteService$private fun getOrCreateForSaveType( memberId: Long, jobSummaryId: Long, saveType: MemberJobSummarySaveType ): MemberJobSummary?</ID>
@@ -421,7 +421,7 @@
     <ID>TooManyFunctions:GlobalExceptionHandler.kt$GlobalExceptionHandler</ID>
     <ID>TooManyFunctions:JdIntakePolicy.kt$JdIntakePolicy</ID>
     <ID>TooManyFunctions:JobSummaryIndexManager.kt$JobSummaryIndexManager</ID>
-    <ID>TooManyFunctions:JobSummaryOpenSearchQuery.kt$JobSummaryOpenSearchQuery</ID>
+    <ID>TooManyFunctions:JobSummaryOpenSearchQuery.kt$JobSummaryOpenSearchQuery : JobSearchPort</ID>
     <ID>TooManyFunctions:MemberJobSummary.kt$MemberJobSummary : BaseEntity</ID>
     <ID>TooManyFunctions:MemberJobSummaryController.kt$MemberJobSummaryController</ID>
     <ID>TooManyFunctions:MemberJobSummaryWriteService.kt$MemberJobSummaryWriteService</ID>

@@ -1,31 +1,45 @@
 package com.hirelog.api.job.application.summary
 
+import com.hirelog.api.common.exception.BusinessException
+import com.hirelog.api.job.application.summary.port.JobSearchPort
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
+import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
-import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryOpenSearchQuery
-import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
-import com.hirelog.api.relation.application.memberjobsummary.view.JobSummarySavedStateView
-import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
-import io.mockk.*
+import com.hirelog.api.job.application.summary.query.PostingIdFilter
+import com.hirelog.api.job.application.summary.query.RatingFilter
+import com.hirelog.api.relation.application.jobpreference.JobPreference
+import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.*
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 
 @DisplayName("JobSummaryReadService 테스트")
 class JobSummaryReadServiceTest {
     private lateinit var service: JobSummaryReadService
     private lateinit var jobSummaryQuery: JobSummaryQuery
-    private lateinit var openSearchQuery: JobSummaryOpenSearchQuery
-    private lateinit var memberJobSummaryQuery: MemberJobSummaryQuery
+    private lateinit var searchPort: JobSearchPort
+    private lateinit var idResolver: PostingIdResolver
+    private lateinit var cardReader: JobCardReader
+    private lateinit var preferences: JobPreferenceService
 
     @BeforeEach
     fun setUp() {
         jobSummaryQuery = mockk()
-        openSearchQuery = mockk()
-        memberJobSummaryQuery = mockk()
-        service = JobSummaryReadService(jobSummaryQuery, openSearchQuery, memberJobSummaryQuery)
+        searchPort = mockk()
+        idResolver = mockk()
+        cardReader = mockk()
+        preferences = mockk()
+        service = JobSummaryReadService(jobSummaryQuery, searchPort, idResolver, cardReader, preferences)
     }
 
     private fun searchItem(id: Long) =
@@ -50,126 +64,52 @@ class JobSummaryReadServiceTest {
             nextCursor = null,
         )
 
-    private fun savedStateOf(
-        jobSummaryId: Long,
-        memberJobSummaryId: Long,
-        saveType: MemberJobSummarySaveType,
-    ) = JobSummarySavedStateView(
-        jobSummaryId = jobSummaryId,
-        memberJobSummaryId = memberJobSummaryId,
-        saveType = saveType,
-    )
-
     @Nested
     @DisplayName("search 메서드는")
     inner class SearchTest {
         @Test
-        @DisplayName("검색 결과가 비어있으면 memberJobSummaryQuery를 호출하지 않고 즉시 반환한다")
-        fun shouldSkipEnrichmentWhenEmpty() {
+        @DisplayName("로그인한 회원에게만 회원별 값을 붙이고 쪽 정보는 그대로 둔다")
+        fun attachesMemberValues() {
             val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns
-                JobSummarySearchResult(
-                    items = emptyList(),
-                    size = 0,
-                    hasNext = false,
-                    nextCursor = null,
-                )
+            val found = searchResultOf(searchItem(1L)).copy(hasNext = true, nextCursor = "encodedCursor")
+            val hidden = PostingIdFilter(exclude = setOf(9L))
+            every { searchPort.search(query) } returns found
+            every { idResolver.resolve(query.conditions, 7L) } returns hidden
+            every { searchPort.search(query.copy(postingIds = hidden)) } returns found
+            every { cardReader.attach(found.items, 7L) } returns listOf(searchItem(1L).copy(isSaved = true))
 
-            val result = service.search(query, memberId = 1L)
+            assertThat(service.search(query, memberId = null)).isEqualTo(found)
+            val result = service.search(query, memberId = 7L)
 
-            assertThat(result.items).isEmpty()
-            verify(exactly = 0) { memberJobSummaryQuery.findSavedStatesByJobSummaryIds(any(), any()) }
-        }
-
-        @Test
-        @DisplayName("저장된 항목에는 isSaved=true와 memberJobSummaryId, memberSaveType이 채워진다")
-        fun shouldEnrichSavedItems() {
-            val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns searchResultOf(searchItem(10L))
-            every {
-                memberJobSummaryQuery.findSavedStatesByJobSummaryIds(1L, setOf(10L))
-            } returns mapOf(10L to savedStateOf(10L, 999L, MemberJobSummarySaveType.SAVED))
-
-            val result = service.search(query, memberId = 1L)
-
-            with(result.items[0]) {
-                assertThat(isSaved).isTrue()
-                assertThat(memberJobSummaryId).isEqualTo(999L)
-                assertThat(memberSaveType).isEqualTo("SAVED")
-            }
-        }
-
-        @Test
-        @DisplayName("저장되지 않은 항목에는 isSaved=false이고 memberJobSummaryId는 null이다")
-        fun shouldMarkUnsavedItemsCorrectly() {
-            val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns searchResultOf(searchItem(20L))
-            every {
-                memberJobSummaryQuery.findSavedStatesByJobSummaryIds(1L, setOf(20L))
-            } returns emptyMap()
-
-            val result = service.search(query, memberId = 1L)
-
-            with(result.items[0]) {
-                assertThat(isSaved).isFalse()
-                assertThat(memberJobSummaryId).isNull()
-                assertThat(memberSaveType).isNull()
-            }
-        }
-
-        @Test
-        @DisplayName("여러 항목 중 일부만 저장된 경우 각 항목의 저장 상태가 독립적으로 반영된다")
-        fun shouldEnrichMixedItems() {
-            val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns searchResultOf(searchItem(1L), searchItem(2L))
-            every {
-                memberJobSummaryQuery.findSavedStatesByJobSummaryIds(1L, setOf(1L, 2L))
-            } returns mapOf(1L to savedStateOf(1L, 100L, MemberJobSummarySaveType.APPLY))
-
-            val result = service.search(query, memberId = 1L)
-
-            assertThat(result.items[0].isSaved).isTrue()
-            assertThat(result.items[0].memberSaveType).isEqualTo("APPLY")
-            assertThat(result.items[1].isSaved).isFalse()
-            assertThat(result.items[1].memberJobSummaryId).isNull()
-        }
-
-        @Test
-        @DisplayName("hasNext와 nextCursor는 OpenSearch 결과를 그대로 전달한다")
-        fun shouldPreservePaginationMetadata() {
-            val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns
-                JobSummarySearchResult(
-                    items = listOf(searchItem(1L)),
-                    size = 1,
-                    hasNext = true,
-                    nextCursor = "encodedCursor",
-                )
-            every { memberJobSummaryQuery.findSavedStatesByJobSummaryIds(any(), any()) } returns emptyMap()
-
-            val result = service.search(query, memberId = 1L)
-
-            assertThat(result.hasNext).isTrue()
+            assertThat(result.items.single().isSaved).isTrue()
             assertThat(result.nextCursor).isEqualTo("encodedCursor")
         }
 
         @Test
-        @DisplayName("memberId별로 올바른 jobSummaryIds를 전달하여 저장 상태를 조회한다")
-        fun shouldPassCorrectMemberIdAndJobSummaryIds() {
-            val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns
-                searchResultOf(
-                    searchItem(10L),
-                    searchItem(20L),
-                    searchItem(30L),
-                )
-            every {
-                memberJobSummaryQuery.findSavedStatesByJobSummaryIds(7L, setOf(10L, 20L, 30L))
-            } returns emptyMap()
+        @DisplayName("회원 조건은 로그인하지 않으면 거절한다")
+        fun rejectsMemberConditionWithoutLogin() {
+            val conditions = JobCardConditions(ratings = setOf(RatingFilter.UNRATED))
 
-            service.search(query, memberId = 7L)
+            assertThatThrownBy { service.search(JobSummarySearchQuery(conditions = conditions), memberId = null) }
+                .isInstanceOf(BusinessException::class.java)
+            verify(exactly = 0) { searchPort.search(any()) }
+        }
 
-            verify { memberJobSummaryQuery.findSavedStatesByJobSummaryIds(7L, setOf(10L, 20L, 30L)) }
+        @Test
+        @DisplayName("DB 에서 찾은 번호와 내 기술을 검색에 넘긴다")
+        fun passesResolvedConditions() {
+            val conditions = JobCardConditions(minSalary = 1, matchesMySkills = true)
+            val ids = PostingIdFilter(include = setOf(1L))
+            val searched = slot<JobSummarySearchQuery>()
+            every { idResolver.resolve(conditions, 7L) } returns ids
+            every { preferences.get(7L) } returns JobPreference(skills = listOf("Kotlin"))
+            every { searchPort.search(capture(searched)) } returns searchResultOf()
+            every { cardReader.attach(emptyList(), 7L) } returns emptyList()
+
+            service.search(JobSummarySearchQuery(conditions = conditions), memberId = 7L)
+
+            assertThat(searched.captured.postingIds).isEqualTo(ids)
+            assertThat(searched.captured.skills).containsExactly("Kotlin")
         }
     }
 

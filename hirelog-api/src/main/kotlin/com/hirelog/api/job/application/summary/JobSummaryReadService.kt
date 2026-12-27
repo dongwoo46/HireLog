@@ -1,13 +1,15 @@
 package com.hirelog.api.job.application.summary
 
+import com.hirelog.api.common.exception.BusinessErrorCode
+import com.hirelog.api.common.exception.BusinessException
+import com.hirelog.api.job.application.summary.port.JobSearchPort
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
+import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.view.JobSummaryAdminView
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
-import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryOpenSearchQuery
-import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
-import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
+import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -24,47 +26,43 @@ import org.springframework.stereotype.Service
  * - getDetail: JPA 단건 조회 (저장 상태 포함 이미 처리됨)
  *
  * Cross-domain 참조:
- * - MemberJobSummaryQuery(relation 도메인)를 read-only 목적으로 참조
+ * - 회원별 값과 회사 값은 JobCardReader 가 읽어 붙임
  */
 @Service
 class JobSummaryReadService(
     private val jobSummaryQuery: JobSummaryQuery,
-    private val openSearchQuery: JobSummaryOpenSearchQuery,
-    private val memberJobSummaryQuery: MemberJobSummaryQuery,
+    private val searchPort: JobSearchPort,
+    private val idResolver: PostingIdResolver,
+    private val cardReader: JobCardReader,
+    private val preferenceService: JobPreferenceService,
 ) {
     fun search(
         query: JobSummarySearchQuery,
         memberId: Long?,
     ): JobSummarySearchResult {
-        val result = openSearchQuery.search(query)
+        if (query.conditions.needsMember && memberId == null) {
+            throw BusinessException(BusinessErrorCode.LOGIN_REQUIRED)
+        }
+        val result = searchPort.search(resolve(query, memberId))
+        return if (memberId == null) result else result.copy(items = cardReader.attach(result.items, memberId))
+    }
 
-        if (result.items.isEmpty()) return result
-        if (memberId == null) return result
-
-        val jobSummaryIds = result.items.map { it.id }.toSet()
-        val savedStates =
-            memberJobSummaryQuery.findSavedStatesByJobSummaryIds(
-                memberId = memberId,
-                jobSummaryIds = jobSummaryIds,
-            )
-
-        val enrichedItems =
-            result.items.map { item ->
-                val state = savedStates[item.id]
-                item.copy(
-                    isSaved = state != null && state.saveType != MemberJobSummarySaveType.UNSAVED,
-                    memberJobSummaryId = state?.memberJobSummaryId,
-                    memberSaveType = state?.saveType?.name,
-                )
-            }
-
-        return result.copy(items = enrichedItems)
+    private fun resolve(
+        query: JobSummarySearchQuery,
+        memberId: Long?,
+    ): JobSummarySearchQuery {
+        val conditions = query.conditions
+        if (conditions == JobCardConditions() && memberId == null) return query
+        return query.copy(
+            postingIds = idResolver.resolve(conditions, memberId),
+            skills = if (conditions.matchesMySkills) preferenceService.get(checkNotNull(memberId)).skills else null,
+        )
     }
 
     fun searchTechStacks(
         keyword: String?,
         size: Int,
-    ): List<String> = openSearchQuery.searchTechStacks(keyword, size)
+    ): List<String> = searchPort.searchTechStacks(keyword, size)
 
     fun getDetail(
         jobSummaryId: Long,

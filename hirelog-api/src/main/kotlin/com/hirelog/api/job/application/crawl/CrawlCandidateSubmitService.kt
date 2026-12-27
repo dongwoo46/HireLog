@@ -79,6 +79,7 @@ class CrawlCandidateSubmitService(
                 positionName = PositionClassifier.classify(listOf(command.positionName) + posting.jobTags),
                 careerType = posting.careerType,
                 careerYears = posting.careerYears,
+                conditions = posting.conditions,
             )
         postProcessor.executeForAdmin(
             snapshotCommand =

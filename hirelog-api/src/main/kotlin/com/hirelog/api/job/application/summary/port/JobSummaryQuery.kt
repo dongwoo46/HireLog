@@ -4,6 +4,7 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchCondition
 import com.hirelog.api.job.application.summary.view.JobSummaryAdminView
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.job.application.summary.view.JobSummaryView
+import com.hirelog.api.job.domain.type.CompanyDomain
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 
@@ -91,4 +92,7 @@ interface JobSummaryQuery {
         brandName: String?,
         pageable: Pageable,
     ): Page<JobSummaryAdminView>
+
+    /** 공고에 적힌 회사 도메인으로 찾은 번호 */
+    fun findIdsByCompanyDomains(domains: Set<CompanyDomain>): Set<Long>
 }

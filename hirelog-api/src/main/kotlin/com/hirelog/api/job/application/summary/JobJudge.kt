@@ -1,0 +1,62 @@
+package com.hirelog.api.job.application.summary
+
+import com.hirelog.api.company.application.view.CompanyBriefView
+import com.hirelog.api.company.application.view.CompanyMetricType
+import com.hirelog.api.job.application.summary.query.JobJudgement
+import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.relation.application.jobpreference.JobPreference
+import kotlin.math.roundToInt
+
+/** 한 회원의 기준. 지금 회사를 고르지 않았으면 currentCompany 는 null */
+class JobJudge(
+    private val preference: JobPreference,
+    private val careerYears: Int?,
+    private val currentCompany: CompanyBriefView?,
+) {
+    companion object {
+        private const val ONE_DECIMAL = 10.0
+    }
+
+    private val skills = preference.skills.map(String::lowercase).toSet()
+    private val baseSalary = preference.baseSalary ?: currentCompany?.valueOf(CompanyMetricType.AVERAGE_SALARY)
+
+    fun judge(
+        item: JobSummarySearchItem,
+        company: CompanyBriefView?,
+    ): JobJudgement {
+        val other = company?.takeIf { it.id != currentCompany?.id }
+        return JobJudgement(
+            matchedSkills = item.techStackParsed.orEmpty().filter { it.lowercase() in skills },
+            yearsGap = yearsGap(item),
+            wantedDomain = wantedDomain(company),
+            // 추정 연봉은 상한 때문에 낮게 나와 견주지 않음
+            salaryDiff = other?.valueOf(CompanyMetricType.AVERAGE_SALARY)?.let { salary -> baseSalary?.let { salary - it } },
+            employeesRatio = ratio(other, CompanyMetricType.EMPLOYEES),
+            salesRatio = ratio(other, CompanyMetricType.SALES),
+        )
+    }
+
+    private fun yearsGap(item: JobSummarySearchItem): Int? {
+        val min = item.minYears
+        if (careerYears == null || min == null) return null
+        val max = item.maxYears ?: Int.MAX_VALUE
+        return careerYears - careerYears.coerceIn(min, max.coerceAtLeast(min))
+    }
+
+    private fun wantedDomain(company: CompanyBriefView?): Boolean? =
+        when (company?.domain) {
+            null -> null
+            in preference.wantedDomains -> true
+            in preference.avoidedDomains -> false
+            else -> null
+        }
+
+    private fun ratio(
+        company: CompanyBriefView?,
+        type: CompanyMetricType,
+    ): Double? {
+        val mine = currentCompany?.valueOf(type)?.takeIf { it > 0 }
+        val theirs = company?.valueOf(type)?.takeIf { it > 0 }
+        return if (mine == null || theirs == null) null else (theirs.toDouble() / mine * ONE_DECIMAL).roundToInt() / ONE_DECIMAL
+    }
+}

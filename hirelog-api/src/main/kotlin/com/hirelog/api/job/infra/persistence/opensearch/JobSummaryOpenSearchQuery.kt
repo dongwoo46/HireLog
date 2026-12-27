@@ -2,6 +2,7 @@ package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.common.exception.InvalidCursorException
 import com.hirelog.api.common.logging.log
+import com.hirelog.api.job.application.summary.port.JobSearchPort
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
@@ -50,10 +51,13 @@ import java.time.format.DateTimeFormatter
 class JobSummaryOpenSearchQuery(
     private val openSearchClient: OpenSearchClient,
     private val memberJobSummaryQuery: MemberJobSummaryQuery,
-) {
+) : JobSearchPort {
     companion object {
         private const val POPULAR_CANDIDATE_LIMIT = 800
         private const val TECH_STACK_CANDIDATE_LIMIT = 300
+        private const val PREVIEW_LINES = 2
+        private const val PREVIEW_LENGTH = 120
+        private const val BULLETS = "•-*·ㆍ■●▪✓–"
         private val EMPTY_RESULT =
             JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
         private val SEARCH_FIELDS =
@@ -81,13 +85,15 @@ class JobSummaryOpenSearchQuery(
             )
     }
 
-    fun search(query: JobSummarySearchQuery): JobSummarySearchResult {
+    override fun search(query: JobSummarySearchQuery): JobSummarySearchResult {
         // cursor 존재 시 decode (실패 → InvalidCursorException)
         // sortBy 불일치 시 InvalidCursorException
         val cursor =
             query.cursor?.let { encoded ->
                 SearchCursor.decode(encoded).also { validateCursorCompatibility(it, query.sortBy) }
             }
+
+        if (query.postingIds.include?.isEmpty() == true) return EMPTY_RESULT
 
         if (query.sortBy == SortBy.SAVE_COUNT_DESC) {
             return searchBySaveCount(query, cursor as? SearchCursor.Popular)
@@ -139,6 +145,7 @@ class JobSummaryOpenSearchQuery(
                 is SearchCursor.Popular -> "popular" to setOf(SortBy.SAVE_COUNT_DESC)
                 is SearchCursor.Relevance -> "relevance" to setOf(SortBy.RELEVANCE)
                 is SearchCursor.CreatedAt -> "createdAt" to setOf(SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC)
+                is SearchCursor.Deadline -> "deadline" to setOf(SortBy.DEADLINE_ASC)
             }
         if (sortBy !in expected) {
             throw InvalidCursorException(
@@ -192,6 +199,10 @@ class JobSummaryOpenSearchQuery(
                 )
             }
 
+            is SearchCursor.Deadline -> {
+                listOf(cursor.closedDateMillis.toString(), cursor.id.toString())
+            }
+
             is SearchCursor.Relevance -> {
                 listOf(
                     cursor.score.toString(),
@@ -204,6 +215,15 @@ class JobSummaryOpenSearchQuery(
                 emptyList()
             }
         }
+
+    private fun buildIdQueries(query: JobSummarySearchQuery): List<Query> =
+        listOf(
+            Fields.BRAND_ID to query.brandIds,
+            Fields.COMPANY_ID to query.companyIds,
+            Fields.POSITION_ID to query.positionIds,
+            Fields.BRAND_POSITION_ID to query.brandPositionIds,
+            Fields.POSITION_CATEGORY_ID to query.positionCategoryIds,
+        ).mapNotNull { (field, ids) -> ids?.takeIf { it.isNotEmpty() }?.let { buildLongTermsQuery(field, it) } }
 
     internal fun buildQuery(query: JobSummarySearchQuery): Query {
         val boolQuery = BoolQuery.Builder()
@@ -220,25 +240,7 @@ class JobSummaryOpenSearchQuery(
             ?.takeIf { it.isNotEmpty() }
             ?.let { filterQueries += buildStringTermsQuery(Fields.CAREER_TYPE, it) }
 
-        query.brandIds
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildLongTermsQuery(Fields.BRAND_ID, it) }
-
-        query.companyIds
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildLongTermsQuery(Fields.COMPANY_ID, it) }
-
-        query.positionIds
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildLongTermsQuery(Fields.POSITION_ID, it) }
-
-        query.brandPositionIds
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildLongTermsQuery(Fields.BRAND_POSITION_ID, it) }
-
-        query.positionCategoryIds
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildLongTermsQuery(Fields.POSITION_CATEGORY_ID, it) }
+        filterQueries += buildIdQueries(query)
 
         query.brandNames
             ?.takeIf { it.isNotEmpty() }
@@ -246,15 +248,16 @@ class JobSummaryOpenSearchQuery(
 
         query.positionNames
             ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildOrMatchQuery(Fields.POSITION_NAME, it) }
+            ?.let { filterQueries += buildStringTermsQuery("${Fields.POSITION_NAME}.${Fields.KEYWORD_SUFFIX}", it) }
 
         query.brandPositionNames
             ?.takeIf { it.isNotEmpty() }
             ?.let { filterQueries += buildOrMatchQuery(Fields.BRAND_POSITION_NAME, it) }
 
-        query.positionCategoryNames
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { filterQueries += buildOrMatchQuery(Fields.POSITION_CATEGORY_NAME, it) }
+        // 낱말로 맞추면 Backend Engineer 가 Engineer 직무 전부를 찾음
+        listOfNotNull(query.positionCategoryNames, query.jobGroup?.categoryNames)
+            .filter { it.isNotEmpty() }
+            .forEach { filterQueries += buildStringTermsQuery("${Fields.POSITION_CATEGORY_NAME}.${Fields.KEYWORD_SUFFIX}", it) }
 
         query.techStacks
             ?.takeIf { it.isNotEmpty() }
@@ -272,6 +275,8 @@ class JobSummaryOpenSearchQuery(
             ?.let { filterQueries += it }
 
         query.postingStatus?.let { filterQueries += buildPostingStatusQuery(it) }
+
+        filterQueries += PostingConditionClauses.of(query)
 
         if (filterQueries.isNotEmpty()) {
             filterQueries.forEach { boolQuery.filter(it) }
@@ -417,6 +422,13 @@ class JobSummaryOpenSearchQuery(
                 )
             }
 
+            SortBy.DEADLINE_ASC -> {
+                listOf(
+                    SortOptions.of { s -> s.field { f -> f.field(Fields.CLOSED_DATE).order(SortOrder.Asc) } },
+                    idTiebreaker,
+                )
+            }
+
             SortBy.RELEVANCE -> {
                 listOf(
                     SortOptions.of { s -> s.score { sc -> sc.order(SortOrder.Desc) } },
@@ -451,6 +463,10 @@ class JobSummaryOpenSearchQuery(
                 SearchCursor.encode(SearchCursor.CreatedAt(createdAtMillis, id))
             }
 
+            SortBy.DEADLINE_ASC -> {
+                SearchCursor.encode(SearchCursor.Deadline(sortValues[0].toLong(), sortValues[1].toLong()))
+            }
+
             SortBy.RELEVANCE -> {
                 val score = sortValues[0].toDouble()
                 val createdAtMillis = sortValues[1].toLong()
@@ -460,7 +476,7 @@ class JobSummaryOpenSearchQuery(
         }
     }
 
-    fun searchTechStacks(
+    override fun searchTechStacks(
         keyword: String?,
         size: Int,
     ): List<String> {
@@ -547,7 +563,15 @@ class JobSummaryOpenSearchQuery(
                 companyDomain = source[Fields.COMPANY_DOMAIN] as? String,
                 companySize = source[Fields.COMPANY_SIZE] as? String,
                 summaryText = source[Fields.SUMMARY_TEXT] as? String ?: "",
-                techStackParsed = source[Fields.TECH_STACK_PARSED] as? List<String>,
+                techStackParsed = source[Fields.TECH_STACK_PARSED] as? List<String> ?: singleTech(source[Fields.TECH_STACK]),
+                positionName = source[Fields.POSITION_NAME] as? String,
+                careerYears = source[Fields.CAREER_YEARS] as? String,
+                minYears = (source[Fields.MIN_YEARS] as? Number)?.toInt(),
+                maxYears = (source[Fields.MAX_YEARS] as? Number)?.toInt(),
+                location = source[Fields.LOCATION] as? String,
+                isRemote = source[Fields.IS_REMOTE] as? Boolean,
+                responsibilityLines = firstLines(source[Fields.RESPONSIBILITIES]),
+                requirementLines = firstLines(source[Fields.REQUIRED_QUALIFICATIONS]),
                 createdAt = parseDateTime(source[Fields.CREATED_AT]),
                 postingStatus = (source[Fields.POSTING_STATUS] as? String)?.let(PostingStatus::valueOf) ?: PostingStatus.OPEN,
                 closedDate = (source[Fields.CLOSED_DATE] as? String)?.let(LocalDate::parse),
@@ -557,6 +581,19 @@ class JobSummaryOpenSearchQuery(
             null
         }
     }
+
+    /** 기술이 하나뿐인 공고는 색인에 목록이 없음 */
+    private fun singleTech(value: Any?): List<String>? = (value as? String)?.trim()?.takeIf { it.isNotEmpty() && ',' !in it }?.let(::listOf)
+
+    private fun firstLines(value: Any?): List<String> =
+        (value as? String)
+            .orEmpty()
+            .lineSequence()
+            .map { it.trim().trimStart { it in BULLETS }.trim() }
+            .filter(String::isNotEmpty)
+            .take(PREVIEW_LINES)
+            .map { it.take(PREVIEW_LENGTH) }
+            .toList()
 
     private fun parseDateTime(value: Any?): LocalDateTime =
         when (value) {
