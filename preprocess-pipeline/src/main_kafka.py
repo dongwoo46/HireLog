@@ -24,6 +24,7 @@ import signal
 import threading
 import time
 import uuid
+from multiprocessing.synchronize import Event
 
 from infra.config.kafka_config import (
     load_kafka_config,
@@ -314,11 +315,11 @@ def _run_embedding_server() -> None:
     )
 
 
-def _crawl_schedule_enabled() -> bool:
-    """원티드 수집 스케줄러 사용 여부. 기본은 꺼짐 — 배포만으로 크롤링이 시작되지 않게 한다."""
+def _is_enabled(name: str) -> bool:
+    """스케줄러 사용 여부. 기본은 꺼짐. 배포만으로 시작되지 않게 함"""
     import os
 
-    return os.environ.get("CRAWL_SCHEDULE_ENABLED", "").strip().lower() == "true"
+    return os.environ.get(name, "").strip().lower() == "true"
 
 
 def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
@@ -327,6 +328,43 @@ def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
     from crawl.scheduler import run_scheduler_process
 
     run_scheduler_process(shutdown_event)
+
+
+def _run_recommend_scheduler_process(shutdown_event: Event) -> None:
+    """추천 계산 스케줄러 프로세스 (매시 40분 KST)"""
+    _init_process_logging()
+    from recommend.scheduler import run_scheduler_process
+
+    run_scheduler_process(shutdown_event)
+
+
+# 켜는 환경변수, 프로세스 이름, 진입점
+_SCHEDULERS = (
+    ("CRAWL_SCHEDULE_ENABLED", "crawl-scheduler-process", _run_crawl_scheduler_process),
+    (
+        "RECOMMEND_SCHEDULE_ENABLED",
+        "recommend-scheduler-process",
+        _run_recommend_scheduler_process,
+    ),
+)
+
+
+def _enabled_schedulers(
+    shutdown_event: Event,
+) -> list[multiprocessing.Process]:
+    processes = []
+    for variable, name, target in _SCHEDULERS:
+        if _is_enabled(variable):
+            processes.append(
+                multiprocessing.Process(
+                    target=target, args=(shutdown_event,), name=name, daemon=False
+                )
+            )
+        else:
+            logger.info(
+                "Scheduler disabled", extra={"scheduler": name, "variable": variable}
+            )
+    return processes
 
 
 def main():
@@ -440,20 +478,7 @@ def main():
     processes = [ocr_process, text_url_process, embedding_process]
 
     # 시작과 종료 대기만 하는 보조 프로세스
-    auxiliary_processes = []
-    if _crawl_schedule_enabled():
-        auxiliary_processes.append(
-            multiprocessing.Process(
-                target=_run_crawl_scheduler_process,
-                args=(shutdown_event,),
-                name="crawl-scheduler-process",
-                daemon=False,
-            )
-        )
-    else:
-        logger.info(
-            "Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)"
-        )
+    auxiliary_processes = _enabled_schedulers(shutdown_event)
 
     for p in processes + auxiliary_processes:
         p.start()
