@@ -83,6 +83,25 @@ export interface CompanyDisclosureView {
   collectedAt: string;
 }
 
+/** 벤처 확인 한 번. type 은 벤처투자유형, 혁신성장유형, 연구개발유형, 예비벤처유형 */
+export interface CompanyVentureCertificateView {
+  type?: string | null;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  industry?: string | null;
+  product?: string | null;
+}
+
+/** 벤처기업명단. certificates 는 나중에 받은 것부터 */
+export interface CompanyVentureView {
+  companyName?: string | null;
+  address?: string | null;
+  evidence: string[];
+  certificates: CompanyVentureCertificateView[];
+  listedOn?: string | null;
+  collectedAt: string;
+}
+
 /** 회사 상세. 출처마다 따로 */
 export interface CompanyProfileDetailView {
   id: number;
@@ -92,5 +111,6 @@ export interface CompanyProfileDetailView {
   corporation: CompanySourceView<CompanyCorporationView>;
   /** 웹이 API 보다 먼저 배포되면 없음 */
   disclosure?: CompanySourceView<CompanyDisclosureView>;
+  venture?: CompanySourceView<CompanyVentureView>;
   estimate?: CompanySalaryEstimateView | null;
 }

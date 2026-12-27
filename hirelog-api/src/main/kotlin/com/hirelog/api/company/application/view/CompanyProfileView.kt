@@ -18,6 +18,7 @@ data class CompanyProfileDetailView(
     val pension: CompanySourceView<CompanyPensionView>,
     val corporation: CompanySourceView<CompanyCorporationView>,
     val disclosure: CompanySourceView<CompanyDisclosureView>,
+    val venture: CompanySourceView<CompanyVentureView>,
     val estimate: CompanySalaryEstimateView?,
 )
 
@@ -41,7 +42,7 @@ enum class CompanySourceStatus {
     NO_MATCH,
 }
 
-/** 수집기 nps_lookup.py, fsc_lookup.py, dart_lookup.py 의 이유 값과 같음 */
+/** 수집기 nps_lookup.py, fsc_lookup.py, dart_lookup.py, venture_lookup.py 의 이유 값과 같음 */
 enum class CompanyNoMatchReason {
     NAME_NOT_FOUND,
     NO_EVIDENCE,
@@ -54,6 +55,9 @@ enum class CompanyNoMatchReason {
 
     /** 금융위 자료에 DART 번호가 없음 */
     NO_DART_NUMBER,
+
+    /** 벤처기업명단에 이름이 같은 회사가 없음. 벤처 확인을 받지 않은 회사 대부분 */
+    NOT_LISTED,
 
     /** 대조할 값을 주는 앞 출처에서 확인하지 못해 찾지 않음. 수집기는 저장하지 않고 조회할 때 붙임 */
     BASIS_NOT_MATCHED,
@@ -130,4 +134,27 @@ data class CompanyStaffView(
     val employees: Long,
     /** 1인 평균 급여(원). 표가 일부 비었으면 null */
     val averageSalary: Long?,
+)
+
+/** 중소벤처기업부 벤처기업명단 */
+data class CompanyVentureView(
+    val companyName: String?,
+    /** 시군구까지만 있음 */
+    val address: String?,
+    /** 같은 회사로 본 근거. DISTRICT, REPRESENTATIVE */
+    val evidence: List<String>,
+    /** 나중에 받은 것부터 */
+    val certificates: List<CompanyVentureCertificateView>,
+    /** 이 회사를 찾은 명단의 기준일. 명단은 1년에 한 번 갱신 */
+    val listedOn: LocalDate?,
+    val collectedAt: LocalDate,
+)
+
+data class CompanyVentureCertificateView(
+    /** 예: 벤처투자유형 */
+    val type: String?,
+    val startsOn: LocalDate?,
+    val endsOn: LocalDate?,
+    val industry: String?,
+    val product: String?,
 )

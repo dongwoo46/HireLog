@@ -171,6 +171,28 @@ class GovRepositoryDbTest(unittest.TestCase):
             [("FETCHED", NPS)],
         )
 
+    def test_다른_회사로_드러난_값은_그_출처만_지우고_30일_뒤에_다시_찾는다(self):
+        profile_id, other = self.add("1"), self.add("2")
+        for each in (profile_id, other):
+            repo.save_gov_data(DSN, each, {"NPS": NPS, "FSC": {"a": 1}})
+        self.age("fetched_at", "31 days")
+
+        repo.withdraw_gov_data(DSN, profile_id, "NPS", "NO_EVIDENCE")
+
+        self.assertEqual(
+            self.query(
+                "SELECT source, status, payload, last_error FROM company_source_data"
+                " WHERE company_profile_id = %s ORDER BY source",
+                profile_id,
+            ),
+            [
+                ("FSC", "FETCHED", {"a": 1}, None),
+                ("NPS", "NO_MATCH", None, "NO_EVIDENCE"),
+                ("WANTED", "FETCHED", WANTED, None),
+            ],
+        )
+        self.assertEqual(self.ids(), [other])
+
     def test_실패한_회사는_뒤로_미루고_세_번째부터는_12시간_뒤에_다시_고른다(self):
         first, second = self.add("1"), self.add("2")
 

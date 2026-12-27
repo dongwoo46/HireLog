@@ -9,6 +9,7 @@ import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyPensionMonthView
 import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.CompanySourceView
+import com.hirelog.api.company.application.view.CompanyVentureCertificateView
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import org.assertj.core.api.Assertions.assertThat
@@ -36,6 +37,8 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         CompanyPensionReader::class,
         CompanyCorporationReader::class,
         CompanyDisclosureReader::class,
+        CompanyVentureReader::class,
+        CompanyDetailReader::class,
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
     )
@@ -378,6 +381,65 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
 
         assertThat(service.findDetail(absent)!!.disclosure.reason).isEqualTo(CompanyNoMatchReason.NO_REPORT)
         assertThat(service.findDetail(unmatched)!!.disclosure.reason).isEqualTo(CompanyNoMatchReason.BASIS_NOT_MATCHED)
+    }
+
+    private fun certificate(
+        start: String,
+        end: String,
+        product: String = "소프트웨어",
+    ) = """{"업체명": "㈜예시", "대표자명(익명)": "김**", "벤처확인유형": "벤처투자유형", "주소": "서울특별시 마포구",
+            "업종명(11차)": "응용 소프트웨어 개발 및 공급업", "주생산품": "$product", "벤처유효시작일": "$start",
+            "벤처유효종료일": "$end", "벤처확인기관": "벤처기업확인기관"}"""
+
+    @Test
+    @DisplayName("벤처 확인은 나중에 받은 것부터 기간과 명단 기준일을 함께 보여준다")
+    fun showsVentureCertificates() {
+        val id = insertCompany("1", "가")
+        val certificates =
+            listOf(certificate("2023-06-07", "2026-06-06", product = ""), certificate("2026-06-07", "2029-06-06"))
+        insertSource(
+            id,
+            "VENTURE",
+            """{"listed_on": "2026-05-21", "evidence": ["DISTRICT", "REPRESENTATIVE"], "certificates": $certificates}""",
+        )
+
+        val found = service.findDetail(id)!!.venture
+
+        assertThat(found.status).isEqualTo(CompanySourceStatus.FETCHED)
+        assertThat(found.data!!.listedOn).isEqualTo(LocalDate.of(2026, 5, 21))
+        assertThat(found.data!!.companyName).isEqualTo("㈜예시")
+        assertThat(found.data!!.address).isEqualTo("서울특별시 마포구")
+        assertThat(found.data!!.evidence).containsExactly("DISTRICT", "REPRESENTATIVE")
+        assertThat(found.data!!.collectedAt).isEqualTo(LocalDate.of(2026, 12, 27))
+        val industry = "응용 소프트웨어 개발 및 공급업"
+        assertThat(found.data!!.certificates).containsExactly(
+            CompanyVentureCertificateView(
+                "벤처투자유형",
+                LocalDate.of(2026, 6, 7),
+                LocalDate.of(2029, 6, 6),
+                industry,
+                "소프트웨어",
+            ),
+            CompanyVentureCertificateView(
+                "벤처투자유형",
+                LocalDate.of(2023, 6, 7),
+                LocalDate.of(2026, 6, 6),
+                industry,
+                null,
+            ),
+        )
+    }
+
+    @Test
+    @DisplayName("벤처명단은 앞 출처와 상관없이 찾고, 없으면 명단에 없다고 알려준다")
+    fun showsWhyVentureIsEmpty() {
+        val absent = insertCompany("1", "가")
+        insertSource(absent, "VENTURE", null, status = "NO_MATCH", reason = "NOT_LISTED")
+        val waiting = insertCompany("2", "나")
+        insertSource(waiting, "NPS", null, status = "NO_MATCH", reason = "NO_EVIDENCE")
+
+        assertThat(service.findDetail(absent)!!.venture.reason).isEqualTo(CompanyNoMatchReason.NOT_LISTED)
+        assertThat(service.findDetail(waiting)!!.venture.status).isEqualTo(CompanySourceStatus.PENDING)
     }
 
     @Test
