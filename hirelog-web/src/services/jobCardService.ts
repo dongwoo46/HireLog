@@ -2,6 +2,7 @@ import type {
   CurrentCompanyChoice,
   CurrentCompanyView,
   JobComparisonView,
+  PensionWorkplaceSearch,
 } from "../types/comparison";
 import type {
   CompanyInterestLevel,
@@ -68,6 +69,14 @@ export const jobCardService = {
       "/member-job-preference/current-company",
     );
     return response.status === 204 ? null : response.data;
+  },
+
+  searchWorkplaces: async (name: string): Promise<PensionWorkplaceSearch> => {
+    const response = await apiClient.get<PensionWorkplaceSearch>(
+      "/member-job-preference/current-company/workplaces",
+      { params: { name } },
+    );
+    return response.data;
   },
 
   changeCurrentCompany: async (choice: CurrentCompanyChoice): Promise<void> => {

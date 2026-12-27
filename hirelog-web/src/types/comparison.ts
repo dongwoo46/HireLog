@@ -68,9 +68,25 @@ export interface CurrentCompanyView {
   name?: string | null;
   formerName?: string | null;
   sources: CurrentCompanySourceView[];
+  /** 국민연금에서 고른 사업장의 주소 */
+  address?: string | null;
 }
 
-/** 모은 회사 번호와 원티드 주소 중 하나만 보냄 */
+/** 국민연금 가입 사업장. businessNo 는 공개되는 앞 6자리 */
+export interface PensionWorkplace {
+  name: string;
+  businessNo: string;
+  address: string;
+}
+
+export interface PensionWorkplaceSearch {
+  workplaces: PensionWorkplace[];
+  /** 이름이 흔해 읽지 않음 */
+  tooMany: boolean;
+}
+
+/** 모은 회사 번호, 원티드 주소, 국민연금 사업장 중 하나만 보냄 */
 export type CurrentCompanyChoice =
   | { companyProfileId: number }
-  | { wantedAddress: string; formerName?: string };
+  | { wantedAddress: string; formerName?: string }
+  | { workplace: PensionWorkplace };

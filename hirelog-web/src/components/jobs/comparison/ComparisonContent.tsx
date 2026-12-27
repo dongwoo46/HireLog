@@ -75,7 +75,7 @@ const Gains = ({ view }: { view: JobComparisonView }) => {
 
 /** 우리 회사가 없거나 아직 모으는 중일 때의 안내 */
 const MineNotice = ({ view }: { view: JobComparisonView }) => {
-  if (view.mine) return null;
+  if (view.mine && !view.waiting) return null;
   if (view.waiting) {
     return (
       <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">

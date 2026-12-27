@@ -5,6 +5,7 @@ import { companyService } from "../../services/companyService";
 import type { CurrentCompanyChoice } from "../../types/comparison";
 import { ToggleChip } from "../common/ToggleChip";
 import { CurrentCompanyStatus } from "./CurrentCompanyStatus";
+import { PensionWorkplaces } from "./PensionWorkplaces";
 
 const MAX_OPTIONS = 8;
 const INPUT =
@@ -18,7 +19,7 @@ interface PickerProps {
   onChoose: (choice: CurrentCompanyChoice) => void;
 }
 
-const CompanySearch = ({ onChoose }: PickerProps) => {
+const CompanySearch = ({ disabled, onChoose }: PickerProps) => {
   const { query, setQuery, options, loading } = useSearchPicker(
     searchCompanies,
     "회사",
@@ -35,7 +36,8 @@ const CompanySearch = ({ onChoose }: PickerProps) => {
       />
       {query && !loading && options.length === 0 && (
         <p className="text-xs text-gray-500">
-          모은 회사 중에는 없어요. 아래에서 원티드 주소로 등록해 주세요.
+          모은 회사 중에는 없어요. 국민연금에서 찾거나 원티드 주소로 등록해
+          주세요.
         </p>
       )}
       <div className="flex flex-wrap gap-1.5">
@@ -49,6 +51,13 @@ const CompanySearch = ({ onChoose }: PickerProps) => {
           </ToggleChip>
         ))}
       </div>
+      {query.trim() && (
+        <PensionWorkplaces
+          name={query.trim()}
+          disabled={disabled}
+          onChoose={onChoose}
+        />
+      )}
     </div>
   );
 };

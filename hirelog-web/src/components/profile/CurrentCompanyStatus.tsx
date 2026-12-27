@@ -45,6 +45,14 @@ export const CurrentCompanyStatus = ({
         지우기
       </button>
     </div>
+    {company.address && (
+      <p className="max-w-sm text-xs text-gray-500">
+        {company.address}
+        <br />
+        원티드는 이름으로 찾을 수 없어요. 원티드에 회사 페이지가 있으면 지우고
+        주소로 등록해 주세요.
+      </p>
+    )}
     <ul className="max-w-sm divide-y divide-gray-100">
       {company.sources.map(({ source, status }) => (
         <li key={source} className="flex justify-between py-1.5">
