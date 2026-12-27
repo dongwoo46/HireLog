@@ -1,5 +1,6 @@
 package com.hirelog.api.recommend.application.feature
 
+import com.hirelog.api.common.logging.describeWithoutMessage
 import com.hirelog.api.common.logging.log
 import com.hirelog.api.company.application.CompanyBriefReader
 import com.hirelog.api.company.application.CompanyFeatureReader
@@ -110,17 +111,12 @@ class RecommendFeatureService(
             val features =
                 writable(memberId, postings, companies).associate { posting ->
                     val company = companies.of(posting)
-                    posting.id to RecommendFeature(company?.feature, judge.judge(posting, company?.brief))
+                    val brief = company?.brief
+                    posting.id to RecommendFeature(company?.feature, judge.judge(posting, brief), judge.basisOf(posting, brief))
                 }
             writeService.save(memberId, features)
         }.onFailure {
-            // DB 드라이버가 저장하려던 값(연봉 차이)을 메시지에 실어 종류와 자리만 남김
-            log.error(
-                "[RECOMMEND_MEMBER_FAILED] memberId={}, type={}, at={}",
-                memberId,
-                it.javaClass.simpleName,
-                it.stackTrace.firstOrNull(),
-            )
+            log.error("[RECOMMEND_MEMBER_FAILED] memberId={}, cause={}", memberId, it.describeWithoutMessage())
         }.getOrNull()
 
     /** 못 읽은 회사의 공고는 앞서 저장한 값을 둠. 다른 회사의 값이면 «회사 모름» 으로 바꿈 */

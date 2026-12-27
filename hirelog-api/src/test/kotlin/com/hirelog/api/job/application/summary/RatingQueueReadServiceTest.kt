@@ -27,7 +27,7 @@ class RatingQueueReadServiceTest {
         every { queueQuery.countFirstRound(7) } returns 37
         every { queueQuery.findUnrated(7, 3) } returns listOf(5, 9, 2)
         every { searchQuery.search(any()) } returns JobSummarySearchResult(listOf(item(9), item(2), item(5)), 3, false, null)
-        every { cardReader.attach(any(), 7) } answers { firstArg() }
+        every { cardReader.attach(any(), 7, null) } answers { firstArg() }
 
         val queue = service.get(7)
 

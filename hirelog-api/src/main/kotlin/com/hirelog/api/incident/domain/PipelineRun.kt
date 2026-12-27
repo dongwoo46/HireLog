@@ -56,7 +56,10 @@ class PipelineRun protected constructor(
         /** 공고의 줄별 벡터 계산. 수집기의 vector_runner.JOB_NAME 과 같은 값 */
         const val RECOMMEND_VECTOR = "recommend-vector"
 
+        /** 공고의 추천 점수 계산. 수집기의 score_job.JOB_NAME 과 같은 값 */
+        const val RECOMMEND_SCORE = "recommend-score"
+
         /** 관리자가 볼 수 있는 작업 */
-        val VISIBLE_JOBS = setOf(WANTED_CRAWL, RECOMMEND_FEATURE, RECOMMEND_VECTOR)
+        val VISIBLE_JOBS = setOf(WANTED_CRAWL, RECOMMEND_FEATURE, RECOMMEND_VECTOR, RECOMMEND_SCORE)
     }
 }

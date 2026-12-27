@@ -13,6 +13,7 @@ import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.job.application.summary.JobJudge
 import com.hirelog.api.job.application.summary.MemberJudgeReader
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.recommend.application.feature.port.RecommendFeatureStore
 import com.hirelog.api.relation.application.jobpreference.JobPreference
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import java.sql.BatchUpdateException
 
 @DisplayName("추천 재료 계산 테스트")
 class RecommendFeatureServiceTest {
@@ -76,6 +78,7 @@ class RecommendFeatureServiceTest {
                 .getValue(1)
                 .judgement.wantedDomain,
         ).isTrue()
+        assertThat(saved.captured.getValue(1).basis).isEqualTo(JudgementBasis(CompanyDomain.FINTECH, 50))
         assertThat(saved.captured.getValue(2).company).isNull()
         assertThat(
             saved.captured
@@ -141,7 +144,8 @@ class RecommendFeatureServiceTest {
         val appender = ListAppender<ILoggingEvent>().apply { start() }
         val logger = LoggerFactory.getLogger("com.hirelog.api") as Logger
         logger.addAppender(appender)
-        every { store.upsert(7, any()) } throws IllegalStateException("Batch entry salaryDiff=20")
+        every { store.upsert(7, any()) } throws
+            IllegalStateException("salaryDiff=20", BatchUpdateException("Batch entry salaryDiff=20", "57P01", intArrayOf()))
 
         try {
             service.refresh()
@@ -151,7 +155,9 @@ class RecommendFeatureServiceTest {
 
         val event = appender.list.single { "RECOMMEND_MEMBER_FAILED" in it.message }
         assertThat(event.throwableProxy).isNull()
-        assertThat(event.formattedMessage).contains("IllegalStateException").doesNotContain("salaryDiff")
+        assertThat(event.formattedMessage)
+            .contains("IllegalStateException", "BatchUpdateException(57P01)")
+            .doesNotContain("salaryDiff")
     }
 
     @Test

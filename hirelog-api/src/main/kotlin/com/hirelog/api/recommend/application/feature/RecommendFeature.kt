@@ -3,12 +3,14 @@ package com.hirelog.api.recommend.application.feature
 import com.hirelog.api.company.application.view.CompanyFeatureView
 import com.hirelog.api.job.application.summary.query.JobJudgement
 import com.hirelog.api.job.application.summary.query.JudgedPosting
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 
 /** 공고 하나의 추천 재료. 수집기(Python)가 이 이름 그대로 읽음 */
 data class RecommendFeature(
     /** 회사를 모르면 null */
     val company: CompanyFeatureView?,
     val judgement: JobJudgement,
+    val basis: JudgementBasis,
 )
 
 data class FeaturePosting(

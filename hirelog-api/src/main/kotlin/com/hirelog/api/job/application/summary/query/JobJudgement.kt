@@ -1,5 +1,15 @@
 package com.hirelog.api.job.application.summary.query
 
+import com.hirelog.api.job.domain.type.CompanyDomain
+
+/** 견줄 때 쓴 값. 추천 계산에만 넘기고 화면에는 싣지 않음 */
+data class JudgementBasis(
+    /** 회사에서 읽지 못하면 공고에 적힌 도메인 */
+    val domain: CompanyDomain?,
+    /** 내 비교 연봉(원). 지금 다니는 회사의 공고면 null */
+    val baseSalary: Long?,
+)
+
 /** 내 기준과 공고를 견준 근거. 점수로 합치지 않고, 견줄 값이 없으면 null */
 data class JobJudgement(
     /** 공고 기술 중 내가 쓰는 것 */

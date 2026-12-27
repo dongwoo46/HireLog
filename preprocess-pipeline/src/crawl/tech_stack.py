@@ -2,7 +2,7 @@
 
 import re
 from functools import lru_cache
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Sequence, Set, Tuple
 
 from common.vocab.loader import load_skill_alias, load_skill_vocab
 
@@ -23,11 +23,19 @@ def extract_tech_stack(
         name = tag.lower().strip()
         _add(found, alias.get(name, name), TAG_SECTION)
     for section in SECTIONS:
-        text = payload.get(section) or ""
-        for name, pattern in _patterns():
-            if pattern.search(text):
-                _add(found, name, section)
+        for name in find_techs(payload.get(section) or ""):
+            _add(found, name, section)
     return [{"name": name, "sections": found[name]} for name in sorted(found)]
+
+
+def tech_names() -> Set[str]:
+    """기술 사전의 대표 표기."""
+    return {name for name, _ in _patterns()}
+
+
+def find_techs(text: str) -> Set[str]:
+    """글에 나온 기술의 대표 표기."""
+    return {name for name, pattern in _patterns() if pattern.search(text)}
 
 
 def _add(found: Dict[str, List[str]], name: str, section: str) -> None:

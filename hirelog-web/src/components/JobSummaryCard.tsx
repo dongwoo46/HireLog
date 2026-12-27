@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { JobSummaryView } from "../types/jobSummary";
 import { deadlineOf } from "../utils/jobCard";
 import { openingPath, type OpenedFrom } from "../utils/jobOpening";
+import { RECOMMENDED_SORT } from "../utils/jobSearchFilter";
 import { InterestSelect } from "./jobs/InterestSelect";
 import {
   CompanyFacts,
@@ -11,6 +12,7 @@ import {
   PreviewLines,
   TechList,
 } from "./jobs/JobCardSections";
+import { RecommendationReasons } from "./jobs/RecommendationReasons";
 import { JobRatingControl } from "./jobs/rating/JobRatingControl";
 
 interface Props {
@@ -75,6 +77,15 @@ export const JobSummaryCard = ({
       </Link>
     </h3>
     <PostingMeta summary={summary} />
+    {/* 평가 화면에서는 추천을 보고 별점을 따라 매기지 않게 숨김 */}
+    {canRate && summary.recommendation && (
+      <RecommendationReasons recommendation={summary.recommendation} />
+    )}
+    {openedFrom.sortBy === RECOMMENDED_SORT && !summary.recommendation && (
+      <p className="rounded-lg border border-dashed border-gray-200 px-3 py-2 text-xs text-gray-500">
+        추천 점수 계산 전
+      </p>
+    )}
     <TechList summary={summary} />
     <PreviewLines title="주요 업무" lines={summary.responsibilityLines} />
     <PreviewLines title="자격 요건" lines={summary.requirementLines} />

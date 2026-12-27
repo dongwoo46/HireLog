@@ -12,15 +12,30 @@ import { MyJobsBoard } from "../components/jobs/MyJobsBoard";
 import { RagChatModal } from "../components/rag/RagChatModal";
 import { useJobSearch } from "../hooks/useJobSearch";
 import type { JobSummarySearchReq } from "../types/jobSummary";
-import { parseSearchParams, toSearchParams } from "../utils/jobSearchFilter";
+import {
+  RECOMMEND_CATEGORIES,
+  type RecommendCategory,
+} from "../types/recommendation";
+import {
+  parseSearchParams,
+  RECOMMENDED_SORT,
+  toSearchParams,
+} from "../utils/jobSearchFilter";
+import { CATEGORY_LABELS } from "../utils/recommendation";
 
 const SORTS = [
+  { value: RECOMMENDED_SORT, label: "추천순" },
   { value: "DEADLINE_ASC", label: "마감 임박순" },
   { value: "SAVE_COUNT_DESC", label: "북마크순" },
   { value: "CREATED_AT_ASC", label: "오래된순" },
 ] as const;
 
 type Sort = (typeof SORTS)[number]["value"];
+
+const CATEGORY_OPTIONS = RECOMMEND_CATEGORIES.map((value) => ({
+  value,
+  label: CATEGORY_LABELS[value],
+}));
 
 const DEFAULT_SORT = "CREATED_AT_DESC";
 
@@ -46,14 +61,29 @@ const Toolbar = ({ req, onChange, onOpenFilter }: ToolbarProps) => {
       <div className="min-w-0 flex-1 pt-1">
         <AppliedFilters req={req} onChange={onChange} />
       </div>
-      <div className="shrink-0 pt-1.5">
+      <div className="flex shrink-0 flex-wrap justify-end gap-x-3 pt-1.5">
+        {sort === RECOMMENDED_SORT && (
+          <InlineSelect<RecommendCategory>
+            label="추천 기준"
+            allLabel="종합"
+            options={CATEGORY_OPTIONS}
+            value={req.recommendCategory}
+            onChange={(recommendCategory) =>
+              onChange({ ...req, recommendCategory })
+            }
+          />
+        )}
         <InlineSelect<Sort>
           label="정렬"
           allLabel="최신순"
           options={SORTS}
           value={sort}
           onChange={(sortBy) =>
-            onChange({ ...req, sortBy: sortBy ?? DEFAULT_SORT })
+            onChange({
+              ...req,
+              sortBy: sortBy ?? DEFAULT_SORT,
+              recommendCategory: undefined,
+            })
           }
         />
       </div>

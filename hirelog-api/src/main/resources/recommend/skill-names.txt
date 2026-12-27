@@ -1,0 +1,223 @@
+.net
+active directory
+adobe after effects
+adobe creative suite
+adobe illustrator
+adobe indesign
+adobe photoshop
+adobe premiere
+adobe xd
+ai
+airflow
+amplitude
+android
+angular
+ansible
+apache
+app engine
+argocd
+asana
+asp.net
+aws
+azure
+azure app service
+azure devops
+azure functions
+azure sql
+azure storage
+bigquery
+bigtable
+bitbucket
+c
+c#
+c++
+canva
+cassandra
+chai
+chatgpt
+ci/cd
+circleci
+claude
+clickhouse
+cloud functions
+cloud run
+cloud sql
+cloud storage
+cloudformation
+cloudfront
+cloudwatch
+compute engine
+computer vision
+confluence
+contentful
+cordova
+couchdb
+cv
+cypress
+dart
+ddd
+deep learning
+django
+docker
+drupal
+dynamodb
+ec2
+ecs
+eks
+elasticsearch
+event-driven
+excel
+express
+fastapi
+figma
+firebase
+firestore
+flask
+flink
+flutter
+gatsby
+gcp
+gemini
+github
+github actions
+gitlab
+gitlab ci
+go
+gocd
+golang
+google analytics
+grafana
+graphql
+grpc
+hadoop
+hbase
+helm
+hibernate
+iam
+influxdb
+invision
+ionic
+ios
+istio
+jasmine
+java
+javascript
+jenkins
+jest
+jira
+joomla
+jpa
+junit
+kafka
+kafka streams
+karma
+keras
+kotlin
+kubernetes
+lambda
+llm
+looker
+machine learning
+magento
+mariadb
+matlab
+metabase
+microsoft 365
+mixpanel
+mocha
+mongodb
+msa
+mysql
+neo4j
+nestjs
+next.js
+nginx
+notion
+npl
+nuxt.js
+objective-c
+office 365
+onedrive
+opensearch
+oracle
+outlook
+php
+playwright
+podman
+postgresql
+power apps
+power automate
+power bi
+powerpoint
+procreate
+prometheus
+pubsub
+puppeteer
+pytest
+python
+pytorch
+qlik
+r
+rabbitmq
+rag
+rds
+react
+react native
+redis
+remix
+rest
+route53
+rspec
+ruby
+rust
+s3
+sanity
+scala
+scikit-learn
+segment
+selenium
+sharepoint
+shopify
+sketch
+sklearn
+slack
+snowflake
+spark
+splunk
+spring
+spring batch
+spring boot
+spring cloud
+spring security
+sql
+sql server
+sqlite
+sqs
+strapi
+svelte
+swift
+tableau
+tdd
+teams
+tensorflow
+terraform
+testng
+thanos
+tomcat
+trello
+typescript
+unittest
+unity
+vault
+vector db
+visual studio
+vitest
+vpc
+vs code
+vue
+websocket
+woocommerce
+word
+wordpress
+xamarin
+zeplin

@@ -161,4 +161,9 @@ export function appliedFilters(req: JobSummarySearchReq): AppliedFilter[] {
 export const clearFilters = ({
   keyword,
   sortBy,
-}: JobSummarySearchReq): JobSummarySearchReq => ({ keyword, sortBy });
+  recommendCategory,
+}: JobSummarySearchReq): JobSummarySearchReq => ({
+  keyword,
+  sortBy,
+  recommendCategory,
+});

@@ -20,6 +20,8 @@ spring:
       data-source-properties:
         prepareThreshold: 0
         binaryTransfer: false
+        # 켜 두면 저장 실패 예외에 저장하려던 값이 실려 연결 풀 로그에 남음
+        logServerErrorDetail: false
   mail:
     host: ${MAIL_HOST}
     port: 587
@@ -98,7 +100,8 @@ server:
   tomcat:
     accesslog:
       enabled: true
-      pattern: '%h %l %u %t "%r" %s %b'
+      # 추천순 커서의 비중과 점수가 남지 않게 주소의 ? 뒤는 뺌
+      pattern: '%h %l %u %t "%m %U %H" %s %b'
 
 hirelog:
   admin:

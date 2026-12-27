@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set
 
+import numpy as np
 import psycopg
 
 from crawl.run_report import Incident, Judgement, RunStatus
@@ -15,7 +16,14 @@ from recommend.embedding_model import MODEL_KEY, Encoder, load_encoder
 from recommend.jd_lines import split_lines
 from recommend.memory import available_memory_mb, peak_memory_mb
 from recommend.safe_log import log_error
-from recommend.vector_job import CRASHED, JOB_NAME
+from recommend.vector_job import (
+    ALL_INCIDENTS,
+    CRASHED,
+    FAILED,
+    INTERRUPTED,
+    JOB_NAME,
+    MEMORY_LOW,
+)
 from recommend.vector_repository import (
     SECTION_REQUIREMENT,
     SECTION_RESPONSIBILITY,
@@ -64,7 +72,7 @@ def run_vectors(dsn: str) -> None:
     """벡터가 없는 공고를 모두 계산. 계산할 공고가 없으면 기록 없이 끝냄."""
     targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE)
     if not targets:
-        resolve_incidents(dsn, JOB_NAME, [CRASHED])
+        resolve_incidents(dsn, JOB_NAME, ALL_INCIDENTS)
         logger.info("[RECOMMEND_VECTOR_NOTHING_TO_DO]")
         return
 
@@ -140,6 +148,8 @@ def _encode_posting(encode: Encoder, target: VectorTarget) -> List[LineVector]:
         for line_no, line in enumerate(split_lines(text, target.title))
     ]
     vectors = encode([line for _, _, line in texts])
+    if not np.isfinite(vectors).all():
+        raise ValueError("vector is not finite")
     return [
         LineVector(section, line_no, vector.tolist())
         for (section, line_no, _), vector in zip(texts, vectors, strict=True)
@@ -159,7 +169,7 @@ def judge_vectors(result: VectorResult) -> Judgement:
         (
             result.is_memory_low,
             Incident(
-                "MEMORY_LOW",
+                MEMORY_LOW,
                 # 공개 장애 기록에 메시지가 나가 수치는 detail 에만 둠
                 "서버에 남은 메모리가 적어 공고 벡터를 계산하지 않았어요.",
                 {
@@ -171,7 +181,7 @@ def judge_vectors(result: VectorResult) -> Judgement:
         (
             result.error_type is not None or bool(result.failed),
             Incident(
-                "VECTOR_FAILED",
+                FAILED,
                 f"공고 벡터 계산이 오류로 멈췄어요: {result.error_type}"
                 if result.error_type
                 else f"벡터를 계산하지 못한 공고가 {len(result.failed)}건 있어요.",
@@ -181,7 +191,7 @@ def judge_vectors(result: VectorResult) -> Judgement:
         (
             result.interrupted,
             Incident(
-                "RUN_INTERRUPTED",
+                INTERRUPTED,
                 "이전 공고 벡터 계산이 끝나지 않고 멈춰 있었어요.",
                 {},
             ),

@@ -19,16 +19,18 @@ data class CareerProfile(
     val vectors: ProfileVectors,
     val topics: List<TopicNeed>,
     val classifier: TopicClassifier,
+    val skills: List<InterestSkill>,
 ) {
     init {
         require(kind == KIND && version == VERSION) { "프로필 도구가 만든 파일이 아니에요." }
         require(model == MODEL) { "다른 모델로 만든 파일이에요. 도구를 최신으로 받아 다시 만들어 주세요." }
         require(topics.map { it.topic } == CareerTopic.entries) { "주제 목록이 맞지 않아요." }
+        require(skills.distinctBy { it.skill }.size == skills.size) { "같은 기술이 두 번 들어 있어요." }
     }
 
     companion object {
         const val KIND = "hirelog-career-profile"
-        const val VERSION = 1
+        const val VERSION = 2
 
         // 수집기 embedding_model.py 의 MODEL_KEY. 판이 다르면 비교할 수 없음
         const val MODEL = "intfloat/multilingual-e5-small@614241f6"
@@ -68,6 +70,28 @@ data class TopicNeed(
 ) {
     init {
         require(demand in 0.0..1.0 && gap in 0.0..1.0) { "주제 점수가 0에서 1 사이가 아니에요." }
+    }
+}
+
+/** 관심 공고에 나온 기술과 그 기술이 나온 공고 수 */
+data class InterestSkill(
+    val skill: String,
+    val postings: Int,
+) {
+    init {
+        require(skill in KNOWN_SKILLS) { "기술 사전에 없는 이름이 들어 있어요." }
+        require(postings > 0) { "기술이 나온 공고 수가 1보다 작아요." }
+    }
+
+    private companion object {
+        // 수집기 기술 사전의 대표 표기. 회사명이나 문장이 기술 이름 자리에 들어가지 않게 막음
+        val KNOWN_SKILLS =
+            InterestSkill::class.java
+                .getResource("/recommend/skill-names.txt")!!
+                .readText()
+                .lines()
+                .filter(String::isNotEmpty)
+                .toSet()
     }
 }
 
