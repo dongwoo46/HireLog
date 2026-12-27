@@ -1367,13 +1367,6 @@
         <error line="44" column="34" source="standard:function-expression-body" />
         <error line="48" column="37" source="standard:function-expression-body" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/common/exception/BusinessErrorCode.kt">
-        <error line="8" column="31" source="standard:trailing-comma-on-declaration-site" />
-        <error line="13" column="48" source="standard:trailing-comma-on-call-site" />
-        <error line="18" column="47" source="standard:trailing-comma-on-call-site" />
-        <error line="23" column="67" source="standard:trailing-comma-on-call-site" />
-        <error line="24" column="6" source="standard:trailing-comma-on-declaration-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/common/exception/BusinessException.kt">
         <error line="5" column="60" source="standard:trailing-comma-on-declaration-site" />
     </file>
@@ -1829,12 +1822,6 @@
     <file name="src/main/kotlin/com/hirelog/api/company/application/port/CompanyCommand.kt">
         <error line="16" column="1" source="standard:no-empty-first-line-in-class-body" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/company/application/port/CompanyInfoQuery.kt">
-        <error line="6" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="12" column="27" source="standard:class-signature" />
-        <error line="12" column="48" source="standard:class-signature" />
-        <error line="12" column="76" source="standard:class-signature" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/company/application/port/CompanyQuery.kt">
         <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="26" column="27" source="standard:trailing-comma-on-declaration-site" />
@@ -1933,12 +1920,6 @@
         <error line="6" column="12" source="standard:no-multi-spaces" />
         <error line="7" column="8" source="standard:trailing-comma-on-declaration-site" />
         <error line="7" column="9" source="standard:no-multi-spaces" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/company/infra/persistence/jdbc/CompanyInfoJdbcQuery.kt">
-        <error line="15" column="43" source="standard:trailing-comma-on-declaration-site" />
-        <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="33" column="21" source="standard:chain-method-continuation" />
-        <error line="36" column="23" source="standard:trailing-comma-on-call-site" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/company/infra/persistence/jpa/adapter/CompanyCandidateJpaCommand.kt">
         <error line="3" column="1" source="standard:import-ordering" />
@@ -2377,31 +2358,6 @@
         <error line="66" column="49" source="standard:argument-list-wrapping" />
         <error line="66" column="60" source="standard:argument-list-wrapping" />
         <error line="66" column="61" source="standard:trailing-comma-on-call-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/application/crawl/CrawlCandidateSubmitService.kt">
-        <error line="41" column="54" source="standard:trailing-comma-on-declaration-site" />
-        <error line="43" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="56" column="27" source="standard:argument-list-wrapping" />
-        <error line="56" column="45" source="standard:argument-list-wrapping" />
-        <error line="56" column="58" source="standard:trailing-comma-on-call-site" />
-        <error line="76" column="22" source="standard:multiline-expression-wrapping" />
-        <error line="79" column="46" source="standard:trailing-comma-on-call-site" />
-        <error line="82" column="31" source="standard:multiline-expression-wrapping" />
-        <error line="87" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="96" column="36" source="standard:multiline-expression-wrapping" />
-        <error line="98" column="78" source="standard:trailing-comma-on-call-site" />
-        <error line="99" column="14" source="standard:trailing-comma-on-call-site" />
-        <error line="106" column="37" source="standard:trailing-comma-on-declaration-site" />
-        <error line="114" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="125" column="44" source="standard:trailing-comma-on-call-site" />
-        <error line="141" column="23" source="standard:function-signature" />
-        <error line="141" column="33" source="standard:function-signature" />
-        <error line="141" column="49" source="standard:function-signature" />
-        <error line="152" column="27" source="standard:argument-list-wrapping" />
-        <error line="152" column="45" source="standard:argument-list-wrapping" />
-        <error line="152" column="69" source="standard:argument-list-wrapping" />
-        <error line="152" column="76" source="standard:trailing-comma-on-call-site" />
-        <error line="158" column="109" source="standard:trailing-comma-on-call-site" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/crawl/port/AdminCrawlPort.kt">
         <error line="10" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -3050,31 +3006,6 @@
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryOutboxConstants.kt">
         <error line="10" column="1" source="standard:no-empty-first-line-in-class-body" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadService.kt">
-        <error line="33" column="61" source="standard:trailing-comma-on-declaration-site" />
-        <error line="35" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="36" column="16" source="standard:function-signature" />
-        <error line="36" column="46" source="standard:function-signature" />
-        <error line="36" column="61" source="standard:function-signature" />
-        <error line="43" column="27" source="standard:multiline-expression-wrapping" />
-        <error line="45" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="48" column="29" source="standard:multiline-expression-wrapping" />
-        <error line="53" column="55" source="standard:trailing-comma-on-call-site" />
-        <error line="60" column="26" source="standard:function-signature" />
-        <error line="60" column="44" source="standard:function-signature" />
-        <error line="60" column="53" source="standard:function-signature" />
-        <error line="60" column="69" source="standard:function-expression-body" />
-        <error line="64" column="19" source="standard:function-signature" />
-        <error line="64" column="39" source="standard:function-signature" />
-        <error line="64" column="54" source="standard:function-signature" />
-        <error line="64" column="79" source="standard:function-expression-body" />
-        <error line="68" column="67" source="standard:function-expression-body" />
-        <error line="72" column="21" source="standard:function-signature" />
-        <error line="72" column="41" source="standard:function-signature" />
-        <error line="72" column="61" source="standard:function-signature" />
-        <error line="72" column="72" source="standard:function-signature" />
-        <error line="72" column="81" source="standard:function-signature" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryRequestWriteService.kt">
         <error line="29" column="75" source="standard:trailing-comma-on-declaration-site" />
         <error line="31" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -3358,18 +3289,6 @@
         <error line="37" column="29" source="standard:trailing-comma-on-declaration-site" />
         <error line="41" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/application/summary/port/JobSummaryQuery.kt">
-        <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="25" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="35" column="24" source="standard:function-signature" />
-        <error line="35" column="44" source="standard:function-signature" />
-        <error line="35" column="59" source="standard:function-signature" />
-        <error line="87" column="21" source="standard:function-signature" />
-        <error line="87" column="41" source="standard:function-signature" />
-        <error line="87" column="61" source="standard:function-signature" />
-        <error line="87" column="79" source="standard:function-signature" />
-        <error line="90" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/port/JobSummaryRequestCommand.kt">
         <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="22" column="40" source="standard:trailing-comma-on-declaration-site" />
@@ -3386,17 +3305,6 @@
     </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/query/JobSummarySearchCondition.kt">
         <error line="14" column="25" source="standard:trailing-comma-on-declaration-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/application/summary/query/SearchCursor.kt">
-        <error line="14" column="77" source="standard:trailing-comma-on-call-site" />
-        <error line="17" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="20" column="21" source="standard:trailing-comma-on-declaration-site" />
-        <error line="26" column="21" source="standard:trailing-comma-on-declaration-site" />
-        <error line="30" column="24" source="standard:trailing-comma-on-declaration-site" />
-        <error line="38" column="26" source="standard:chain-method-continuation" />
-        <error line="38" column="42" source="standard:chain-method-continuation" />
-        <error line="42" column="51" source="standard:function-expression-body" />
-        <error line="53" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/view/JobSummaryAdminView.kt">
         <error line="14" column="1" source="standard:no-blank-line-in-list" />
@@ -3435,23 +3343,6 @@
         <error line="81" column="1" source="standard:no-blank-line-in-list" />
         <error line="84" column="1" source="standard:no-blank-line-in-list" />
         <error line="86" column="32" source="standard:trailing-comma-on-declaration-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/application/summary/view/JobSummaryLlmResult.kt">
-        <error line="22" column="1" source="standard:no-blank-line-in-list" />
-        <error line="24" column="1" source="standard:no-blank-line-in-list" />
-        <error line="26" column="1" source="standard:no-blank-line-in-list" />
-        <error line="28" column="1" source="standard:no-blank-line-in-list" />
-        <error line="31" column="1" source="standard:no-blank-line-in-list" />
-        <error line="35" column="1" source="standard:no-blank-line-in-list" />
-        <error line="37" column="1" source="standard:no-blank-line-in-list" />
-        <error line="39" column="1" source="standard:no-blank-line-in-list" />
-        <error line="41" column="1" source="standard:no-blank-line-in-list" />
-        <error line="45" column="1" source="standard:no-blank-line-in-list" />
-        <error line="47" column="1" source="standard:no-blank-line-in-list" />
-        <error line="56" column="1" source="standard:no-blank-line-in-list" />
-        <error line="58" column="1" source="standard:no-blank-line-in-list" />
-        <error line="59" column="41" source="standard:trailing-comma-on-declaration-site" />
-        <error line="77" column="32" source="standard:trailing-comma-on-declaration-site" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/job/application/summary/view/JobSummaryReviewView.kt">
         <error line="25" column="33" source="standard:trailing-comma-on-declaration-site" />
@@ -4281,29 +4172,6 @@
         <error line="52" column="25" source="standard:function-expression-body" />
         <error line="56" column="27" source="standard:trailing-comma-on-call-site" />
         <error line="58" column="13" source="standard:chain-method-continuation" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/job/infra/persistence/jpa/adapter/JobSummaryJpaQueryAdapter.kt">
-        <error line="31" column="77" source="standard:trailing-comma-on-declaration-site" />
-        <error line="33" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="43" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="46" column="30" source="standard:multiline-expression-wrapping" />
-        <error line="50" column="32" source="standard:trailing-comma-on-call-site" />
-        <error line="57" column="41" source="standard:trailing-comma-on-call-site" />
-        <error line="72" column="33" source="standard:function-signature" />
-        <error line="72" column="53" source="standard:function-signature" />
-        <error line="72" column="68" source="standard:function-signature" />
-        <error line="79" column="32" source="standard:multiline-expression-wrapping" />
-        <error line="84" column="62" source="standard:trailing-comma-on-call-site" />
-        <error line="93" column="64" source="standard:function-expression-body" />
-        <error line="97" column="70" source="standard:function-expression-body" />
-        <error line="101" column="68" source="standard:function-expression-body" />
-        <error line="105" column="81" source="standard:function-expression-body" />
-        <error line="109" column="30" source="standard:function-signature" />
-        <error line="109" column="50" source="standard:function-signature" />
-        <error line="109" column="70" source="standard:function-signature" />
-        <error line="109" column="88" source="standard:function-signature" />
-        <error line="109" column="117" source="standard:function-expression-body" />
-        <error line="135" column="41" source="standard:trailing-comma-on-call-site" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/job/infra/persistence/jpa/adapter/JobSummaryRequestJpaCommandAdapter.kt">
         <error line="11" column="59" source="standard:trailing-comma-on-declaration-site" />
@@ -5714,23 +5582,6 @@
         <error line="13" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="34" column="22" source="standard:trailing-comma-on-declaration-site" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/MemberJobSummaryReadService.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="26" column="45" source="standard:trailing-comma-on-declaration-site" />
-        <error line="28" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="36" column="18" source="standard:trailing-comma-on-declaration-site" />
-        <error line="37" column="46" source="standard:function-expression-body" />
-        <error line="45" column="24" source="standard:trailing-comma-on-call-site" />
-        <error line="51" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="52" column="30" source="standard:function-expression-body" />
-        <error line="55" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="61" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="62" column="16" source="standard:function-expression-body" />
-        <error line="65" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="71" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="72" column="30" source="standard:function-expression-body" />
-        <error line="75" column="40" source="standard:trailing-comma-on-call-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/MemberJobSummaryWriteService.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="27" column="53" source="standard:trailing-comma-on-declaration-site" />
@@ -5760,14 +5611,6 @@
         <error line="187" column="72" source="standard:function-signature" />
         <error line="188" column="26" source="standard:multiline-expression-wrapping" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/port/MemberJobSummaryQuery.kt">
-        <error line="24" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="35" column="18" source="standard:trailing-comma-on-declaration-site" />
-        <error line="48" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="56" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="64" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="76" column="33" source="standard:trailing-comma-on-declaration-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/view/CoverLetterView.kt">
         <error line="7" column="23" source="standard:trailing-comma-on-declaration-site" />
     </file>
@@ -5777,23 +5620,6 @@
         <error line="15" column="1" source="standard:no-blank-line-in-list" />
         <error line="17" column="1" source="standard:no-blank-line-in-list" />
         <error line="18" column="34" source="standard:trailing-comma-on-declaration-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/view/JobSummarySavedStateView.kt">
-        <error line="15" column="43" source="standard:trailing-comma-on-declaration-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/view/MemberJobSummaryListView.kt">
-        <error line="10" column="1" source="standard:no-blank-line-in-list" />
-        <error line="12" column="1" source="standard:no-blank-line-in-list" />
-        <error line="14" column="1" source="standard:no-blank-line-in-list" />
-        <error line="16" column="1" source="standard:no-blank-line-in-list" />
-        <error line="18" column="1" source="standard:no-blank-line-in-list" />
-        <error line="20" column="1" source="standard:no-blank-line-in-list" />
-        <error line="22" column="1" source="standard:no-blank-line-in-list" />
-        <error line="24" column="1" source="standard:no-blank-line-in-list" />
-        <error line="26" column="1" source="standard:no-blank-line-in-list" />
-        <error line="28" column="1" source="standard:no-blank-line-in-list" />
-        <error line="30" column="1" source="standard:no-blank-line-in-list" />
-        <error line="31" column="33" source="standard:trailing-comma-on-declaration-site" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/application/memberjobsummary/view/MemberJobSummaryView.kt">
         <error line="24" column="33" source="standard:trailing-comma-on-declaration-site" />
@@ -5937,63 +5763,6 @@
         <error line="75" column="44" source="standard:trailing-comma-on-call-site" />
         <error line="92" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/domain/model/MemberJobSummary.kt">
-        <error line="7" column="1" source="standard:no-wildcard-imports" />
-        <error line="26" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="31" column="26" source="standard:trailing-comma-on-call-site" />
-        <error line="32" column="10" source="standard:trailing-comma-on-call-site" />
-        <error line="33" column="6" source="standard:trailing-comma-on-call-site" />
-        <error line="36" column="1" source="standard:no-blank-line-in-list" />
-        <error line="40" column="1" source="standard:no-blank-line-in-list" />
-        <error line="43" column="1" source="standard:no-blank-line-in-list" />
-        <error line="46" column="1" source="standard:no-blank-line-in-list" />
-        <error line="50" column="1" source="standard:no-blank-line-in-list" />
-        <error line="53" column="1" source="standard:no-blank-line-in-list" />
-        <error line="56" column="1" source="standard:no-blank-line-in-list" />
-        <error line="59" column="1" source="standard:no-blank-line-in-list" />
-        <error line="62" column="1" source="standard:no-blank-line-in-list" />
-        <error line="65" column="1" source="standard:no-blank-line-in-list" />
-        <error line="68" column="1" source="standard:no-blank-line-in-list" />
-        <error line="71" column="1" source="standard:no-blank-line-in-list" />
-        <error line="75" column="1" source="standard:no-blank-line-in-list" />
-        <error line="79" column="1" source="standard:no-blank-line-in-list" />
-        <error line="83" column="1" source="standard:no-blank-line-in-list" />
-        <error line="87" column="29" source="standard:trailing-comma-on-call-site" />
-        <error line="91" column="1" source="standard:no-blank-line-in-list" />
-        <error line="95" column="1" source="standard:no-blank-line-in-list" />
-        <error line="99" column="29" source="standard:trailing-comma-on-call-site" />
-        <error line="102" column="73" source="standard:trailing-comma-on-declaration-site" />
-        <error line="103" column="1" source="standard:no-blank-line-in-list" />
-        <error line="105" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="107" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="125" column="29" source="standard:function-expression-body" />
-        <error line="136" column="58" source="standard:trailing-comma-on-call-site" />
-        <error line="178" column="24" source="standard:function-signature" />
-        <error line="178" column="44" source="standard:function-signature" />
-        <error line="178" column="58" source="standard:function-signature" />
-        <error line="178" column="91" source="standard:function-signature" />
-        <error line="194" column="32" source="standard:trailing-comma-on-call-site" />
-        <error line="195" column="14" source="standard:trailing-comma-on-call-site" />
-        <error line="199" column="21" source="standard:function-signature" />
-        <error line="199" column="41" source="standard:function-signature" />
-        <error line="199" column="55" source="standard:function-signature" />
-        <error line="199" column="81" source="standard:function-signature" />
-        <error line="216" column="53" source="standard:function-signature" />
-        <error line="219" column="72" source="standard:function-expression-body" />
-        <error line="228" column="24" source="standard:function-signature" />
-        <error line="228" column="42" source="standard:function-signature" />
-        <error line="228" column="59" source="standard:function-signature" />
-        <error line="228" column="93" source="standard:function-signature" />
-        <error line="237" column="38" source="standard:trailing-comma-on-call-site" />
-        <error line="238" column="14" source="standard:trailing-comma-on-call-site" />
-        <error line="242" column="27" source="standard:function-signature" />
-        <error line="242" column="48" source="standard:function-signature" />
-        <error line="242" column="66" source="standard:function-signature" />
-        <error line="242" column="83" source="standard:function-signature" />
-        <error line="242" column="97" source="standard:function-signature" />
-        <error line="256" column="47" source="standard:function-signature" />
-        <error line="259" column="67" source="standard:function-expression-body" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/domain/model/ReviewLike.kt">
         <error line="19" column="53" source="standard:trailing-comma-on-call-site" />
         <error line="20" column="10" source="standard:trailing-comma-on-call-site" />
@@ -6083,27 +5852,6 @@
         <error line="28" column="23" source="standard:function-expression-body" />
         <error line="33" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/adapter/MemberJobSummaryJpaQuery.kt">
-        <error line="26" column="64" source="standard:trailing-comma-on-declaration-site" />
-        <error line="28" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="36" column="18" source="standard:trailing-comma-on-declaration-site" />
-        <error line="37" column="46" source="standard:function-expression-body" />
-        <error line="45" column="24" source="standard:trailing-comma-on-call-site" />
-        <error line="49" column="63" source="standard:function-expression-body" />
-        <error line="55" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="56" column="30" source="standard:function-expression-body" />
-        <error line="59" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="65" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="66" column="16" source="standard:function-expression-body" />
-        <error line="69" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="75" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="76" column="30" source="standard:function-expression-body" />
-        <error line="79" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="85" column="33" source="standard:trailing-comma-on-declaration-site" />
-        <error line="86" column="44" source="standard:function-expression-body" />
-        <error line="89" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="93" column="87" source="standard:function-expression-body" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/adapter/ReviewLikeJpaCommandAdapter.kt">
         <error line="10" column="52" source="standard:trailing-comma-on-declaration-site" />
         <error line="14" column="44" source="standard:function-signature" />
@@ -6144,68 +5892,6 @@
         <error line="25" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="31" column="24" source="standard:trailing-comma-on-declaration-site" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/MemberJobSummaryJpaQueryDsl.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="5" column="1" source="standard:no-wildcard-imports" />
-        <error line="21" column="46" source="standard:trailing-comma-on-declaration-site" />
-        <error line="23" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="40" column="18" source="standard:trailing-comma-on-declaration-site" />
-        <error line="49" column="31" source="standard:chain-method-continuation" />
-        <error line="54" column="91" source="standard:trailing-comma-on-call-site" />
-        <error line="56" column="21" source="standard:chain-method-continuation" />
-        <error line="57" column="15" source="standard:if-else-wrapping" />
-        <error line="57" column="20" source="standard:if-else-bracing" />
-        <error line="57" column="20" source="standard:if-else-wrapping" />
-        <error line="57" column="20" source="standard:multiline-if-else" />
-        <error line="59" column="22" source="standard:multiline-expression-wrapping" />
-        <error line="71" column="43" source="standard:trailing-comma-on-call-site" />
-        <error line="73" column="13" source="standard:chain-method-continuation" />
-        <error line="78" column="31" source="standard:trailing-comma-on-call-site" />
-        <error line="80" column="13" source="standard:chain-method-continuation" />
-        <error line="85" column="23" source="standard:multiline-expression-wrapping" />
-        <error line="97" column="64" source="standard:trailing-comma-on-call-site" />
-        <error line="101" column="21" source="standard:multiline-expression-wrapping" />
-        <error line="108" column="31" source="standard:trailing-comma-on-call-site" />
-        <error line="110" column="13" source="standard:chain-method-continuation" />
-        <error line="117" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="119" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="120" column="34" source="standard:multiline-expression-wrapping" />
-        <error line="125" column="63" source="standard:trailing-comma-on-call-site" />
-        <error line="127" column="13" source="standard:chain-method-continuation" />
-        <error line="129" column="94" source="standard:trailing-comma-on-call-site" />
-        <error line="137" column="45" source="standard:trailing-comma-on-call-site" />
-        <error line="139" column="13" source="standard:chain-method-continuation" />
-        <error line="141" column="76" source="standard:trailing-comma-on-call-site" />
-        <error line="143" column="13" source="standard:chain-method-continuation" />
-        <error line="150" column="68" source="standard:trailing-comma-on-call-site" />
-        <error line="157" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="158" column="16" source="standard:function-expression-body" />
-        <error line="164" column="63" source="standard:trailing-comma-on-call-site" />
-        <error line="166" column="13" source="standard:chain-method-continuation" />
-        <error line="171" column="33" source="standard:trailing-comma-on-declaration-site" />
-        <error line="179" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="181" column="13" source="standard:chain-method-continuation" />
-        <error line="184" column="66" source="standard:trailing-comma-on-call-site" />
-        <error line="186" column="13" source="standard:chain-method-continuation" />
-        <error line="189" column="33" source="standard:multiline-expression-wrapping" />
-        <error line="192" column="66" source="standard:trailing-comma-on-call-site" />
-        <error line="203" column="44" source="standard:trailing-comma-on-call-site" />
-        <error line="205" column="13" source="standard:chain-method-continuation" />
-        <error line="208" column="79" source="standard:trailing-comma-on-call-site" />
-        <error line="210" column="13" source="standard:chain-method-continuation" />
-        <error line="221" column="27" source="standard:trailing-comma-on-declaration-site" />
-        <error line="223" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="224" column="34" source="standard:multiline-expression-wrapping" />
-        <error line="229" column="63" source="standard:trailing-comma-on-call-site" />
-        <error line="231" column="13" source="standard:chain-method-continuation" />
-        <error line="233" column="94" source="standard:trailing-comma-on-call-site" />
-        <error line="241" column="38" source="standard:trailing-comma-on-call-site" />
-        <error line="243" column="13" source="standard:chain-method-continuation" />
-        <error line="252" column="60" source="standard:trailing-comma-on-call-site" />
-        <error line="258" column="26" source="standard:multiline-expression-wrapping" />
-        <error line="264" column="31" source="standard:multiline-expression-wrapping" />
-        <error line="266" column="39" source="standard:trailing-comma-on-call-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/ReviewLikeJpaRepository.kt">
         <error line="9" column="35" source="standard:function-signature" />
         <error line="9" column="51" source="standard:function-signature" />
@@ -6238,54 +5924,6 @@
         <error line="104" column="1" source="standard:no-empty-first-line-in-method-block" />
         <error line="107" column="49" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/presentation/controller/MemberJobSummaryController.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="12" column="1" source="standard:no-wildcard-imports" />
-        <error line="19" column="1" source="standard:no-wildcard-imports" />
-        <error line="25" column="57" source="standard:trailing-comma-on-declaration-site" />
-        <error line="27" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="38" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="40" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="48" column="68" source="standard:trailing-comma-on-call-site" />
-        <error line="49" column="14" source="standard:trailing-comma-on-call-site" />
-        <error line="65" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="67" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="71" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="84" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="86" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="92" column="36" source="standard:trailing-comma-on-call-site" />
-        <error line="105" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="107" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="113" column="36" source="standard:trailing-comma-on-call-site" />
-        <error line="126" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="128" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="132" column="26" source="standard:trailing-comma-on-call-site" />
-        <error line="149" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="151" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="152" column="25" source="standard:multiline-expression-wrapping" />
-        <error line="159" column="24" source="standard:trailing-comma-on-call-site" />
-        <error line="171" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="173" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="174" column="22" source="standard:multiline-expression-wrapping" />
-        <error line="176" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="188" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="190" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="191" column="22" source="standard:multiline-expression-wrapping" />
-        <error line="193" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="206" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="208" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="214" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="228" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="230" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="237" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="250" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="252" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="256" column="42" source="standard:trailing-comma-on-call-site" />
-        <error line="268" column="49" source="standard:trailing-comma-on-declaration-site" />
-        <error line="270" column="1" source="standard:no-empty-first-line-in-method-block" />
-        <error line="271" column="23" source="standard:multiline-expression-wrapping" />
-        <error line="273" column="40" source="standard:trailing-comma-on-call-site" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/presentation/controller/dto/BrandPositionDto.kt">
         <error line="3" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="15" column="1" source="standard:no-blank-line-in-list" />
@@ -6303,37 +5941,6 @@
         <error line="71" column="1" source="standard:no-blank-line-in-list" />
         <error line="76" column="1" source="standard:no-blank-line-in-list" />
         <error line="80" column="34" source="standard:trailing-comma-on-declaration-site" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/presentation/controller/dto/MemberJobSummaryDto.kt">
-        <error line="9" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="11" column="1" source="standard:no-blank-line-in-list" />
-        <error line="13" column="1" source="standard:no-blank-line-in-list" />
-        <error line="15" column="1" source="standard:no-blank-line-in-list" />
-        <error line="17" column="1" source="standard:no-blank-line-in-list" />
-        <error line="19" column="1" source="standard:no-blank-line-in-list" />
-        <error line="21" column="1" source="standard:no-blank-line-in-list" />
-        <error line="22" column="37" source="standard:trailing-comma-on-declaration-site" />
-        <error line="26" column="1" source="standard:no-blank-line-in-list" />
-        <error line="28" column="43" source="standard:trailing-comma-on-declaration-site" />
-        <error line="30" column="1" source="standard:blank-line-before-declaration" />
-        <error line="31" column="1" source="standard:no-blank-line-in-list" />
-        <error line="34" column="1" source="standard:no-blank-line-in-list" />
-        <error line="37" column="1" source="standard:no-blank-line-in-list" />
-        <error line="38" column="42" source="standard:trailing-comma-on-declaration-site" />
-        <error line="42" column="1" source="standard:no-blank-line-in-list" />
-        <error line="45" column="1" source="standard:no-blank-line-in-list" />
-        <error line="48" column="1" source="standard:no-blank-line-in-list" />
-        <error line="49" column="35" source="standard:trailing-comma-on-declaration-site" />
-        <error line="53" column="24" source="standard:trailing-comma-on-declaration-site" />
-        <error line="57" column="1" source="standard:no-blank-line-in-list" />
-        <error line="60" column="1" source="standard:no-blank-line-in-list" />
-        <error line="63" column="1" source="standard:no-blank-line-in-list" />
-        <error line="64" column="31" source="standard:trailing-comma-on-declaration-site" />
-        <error line="68" column="1" source="standard:no-blank-line-in-list" />
-        <error line="71" column="1" source="standard:no-blank-line-in-list" />
-        <error line="74" column="1" source="standard:no-blank-line-in-list" />
-        <error line="76" column="23" source="standard:trailing-comma-on-declaration-site" />
-        <error line="77" column="1" source="standard:final-newline" />
     </file>
     <file name="src/main/kotlin/com/hirelog/api/report/application/ReportReadService.kt">
         <error line="13" column="35" source="standard:trailing-comma-on-declaration-site" />
@@ -7114,21 +6721,6 @@
         <error line="92" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="119" column="1" source="standard:no-empty-first-line-in-class-body" />
     </file>
-    <file name="src/test/kotlin/com/hirelog/api/company/application/CompanyInfoDbTest.kt">
-        <error line="25" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="48" column="25" source="standard:argument-list-wrapping" />
-        <error line="48" column="83" source="standard:trailing-comma-on-call-site" />
-        <error line="52" column="31" source="standard:function-signature" />
-        <error line="52" column="49" source="standard:function-signature" />
-        <error line="52" column="75" source="standard:function-signature" />
-        <error line="53" column="25" source="standard:multiline-expression-wrapping" />
-        <error line="55" column="29" source="standard:trailing-comma-on-call-site" />
-        <error line="62" column="24" source="standard:argument-list-wrapping" />
-        <error line="62" column="32" source="standard:argument-list-wrapping" />
-        <error line="62" column="41" source="standard:argument-list-wrapping" />
-        <error line="62" column="48" source="standard:trailing-comma-on-call-site" />
-        <error line="86" column="97" source="standard:trailing-comma-on-call-site" />
-    </file>
     <file name="src/test/kotlin/com/hirelog/api/company/application/CompanyWriteServiceTest.kt">
         <error line="11" column="1" source="standard:no-wildcard-imports" />
         <error line="14" column="1" source="standard:no-wildcard-imports" />
@@ -7477,35 +7069,6 @@
         <error line="241" column="46" source="standard:trailing-comma-on-call-site" />
         <error line="286" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="360" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/test/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadServiceTest.kt">
-        <error line="11" column="1" source="standard:no-wildcard-imports" />
-        <error line="13" column="1" source="standard:no-wildcard-imports" />
-        <error line="18" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="32" column="40" source="standard:multiline-expression-wrapping" />
-        <error line="32" column="40" source="standard:function-signature" />
-        <error line="42" column="40" source="standard:trailing-comma-on-call-site" />
-        <error line="45" column="70" source="standard:multiline-expression-wrapping" />
-        <error line="45" column="70" source="standard:function-signature" />
-        <error line="49" column="26" source="standard:trailing-comma-on-call-site" />
-        <error line="52" column="30" source="standard:function-signature" />
-        <error line="52" column="50" source="standard:function-signature" />
-        <error line="52" column="76" source="standard:function-signature" />
-        <error line="52" column="110" source="standard:function-signature" />
-        <error line="56" column="32" source="standard:trailing-comma-on-call-site" />
-        <error line="62" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="67" column="61" source="standard:multiline-expression-wrapping" />
-        <error line="68" column="38" source="standard:argument-list-wrapping" />
-        <error line="68" column="48" source="standard:argument-list-wrapping" />
-        <error line="68" column="65" source="standard:argument-list-wrapping" />
-        <error line="68" column="82" source="standard:trailing-comma-on-call-site" />
-        <error line="134" column="61" source="standard:multiline-expression-wrapping" />
-        <error line="138" column="45" source="standard:trailing-comma-on-call-site" />
-        <error line="152" column="61" source="standard:multiline-expression-wrapping" />
-        <error line="153" column="34" source="standard:argument-list-wrapping" />
-        <error line="153" column="51" source="standard:argument-list-wrapping" />
-        <error line="153" column="66" source="standard:trailing-comma-on-call-site" />
-        <error line="168" column="1" source="standard:no-empty-first-line-in-class-body" />
     </file>
     <file name="src/test/kotlin/com/hirelog/api/job/application/summary/JobSummaryRequestWriteServiceTest.kt">
         <error line="7" column="1" source="standard:no-wildcard-imports" />
@@ -8038,5 +7601,19 @@
         <error line="250" column="38" source="standard:trailing-comma-on-call-site" />
         <error line="271" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="290" column="1" source="standard:final-newline" />
+    </file>
+    <file name="src/main/kotlin/com/hirelog/api/relation/domain/model/MemberJobSummary.kt">
+        <error line="7" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/MemberJobSummaryJpaQueryDsl.kt">
+        <error line="5" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/hirelog/api/relation/presentation/controller/MemberJobSummaryController.kt">
+        <error line="12" column="1" source="standard:no-wildcard-imports" />
+        <error line="18" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadServiceTest.kt">
+        <error line="11" column="1" source="standard:no-wildcard-imports" />
+        <error line="13" column="1" source="standard:no-wildcard-imports" />
     </file>
 </baseline>

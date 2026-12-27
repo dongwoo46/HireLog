@@ -15,7 +15,6 @@ import java.time.LocalDateTime
 
 @DisplayName("JobSummaryReadService 테스트")
 class JobSummaryReadServiceTest {
-
     private lateinit var service: JobSummaryReadService
     private lateinit var jobSummaryQuery: JobSummaryQuery
     private lateinit var openSearchQuery: JobSummaryOpenSearchQuery
@@ -29,44 +28,52 @@ class JobSummaryReadServiceTest {
         service = JobSummaryReadService(jobSummaryQuery, openSearchQuery, memberJobSummaryQuery)
     }
 
-    private fun searchItem(id: Long) = JobSummarySearchItem(
-        id = id,
-        brandName = "Toss",
-        brandPositionName = "Backend Engineer",
-        positionCategoryName = "Engineering",
-        careerType = "EXPERIENCED",
-        companyDomain = null,
-        companySize = null,
-        summaryText = "요약",
-        techStackParsed = listOf("Kotlin"),
-        createdAt = LocalDateTime.now()
-    )
-
-    private fun searchResultOf(vararg items: JobSummarySearchItem) = JobSummarySearchResult(
-        items = items.toList(),
-        size = items.size,
-        hasNext = false,
-        nextCursor = null
-    )
-
-    private fun savedStateOf(jobSummaryId: Long, memberJobSummaryId: Long, saveType: MemberJobSummarySaveType) =
-        JobSummarySavedStateView(
-            jobSummaryId = jobSummaryId,
-            memberJobSummaryId = memberJobSummaryId,
-            saveType = saveType
+    private fun searchItem(id: Long) =
+        JobSummarySearchItem(
+            id = id,
+            brandName = "Toss",
+            brandPositionName = "Backend Engineer",
+            positionCategoryName = "Engineering",
+            careerType = "EXPERIENCED",
+            companyDomain = null,
+            companySize = null,
+            summaryText = "요약",
+            techStackParsed = listOf("Kotlin"),
+            createdAt = LocalDateTime.now(),
         )
+
+    private fun searchResultOf(vararg items: JobSummarySearchItem) =
+        JobSummarySearchResult(
+            items = items.toList(),
+            size = items.size,
+            hasNext = false,
+            nextCursor = null,
+        )
+
+    private fun savedStateOf(
+        jobSummaryId: Long,
+        memberJobSummaryId: Long,
+        saveType: MemberJobSummarySaveType,
+    ) = JobSummarySavedStateView(
+        jobSummaryId = jobSummaryId,
+        memberJobSummaryId = memberJobSummaryId,
+        saveType = saveType,
+    )
 
     @Nested
     @DisplayName("search 메서드는")
     inner class SearchTest {
-
         @Test
         @DisplayName("검색 결과가 비어있으면 memberJobSummaryQuery를 호출하지 않고 즉시 반환한다")
         fun shouldSkipEnrichmentWhenEmpty() {
             val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns JobSummarySearchResult(
-                items = emptyList(), size = 0, hasNext = false, nextCursor = null
-            )
+            every { openSearchQuery.search(query) } returns
+                JobSummarySearchResult(
+                    items = emptyList(),
+                    size = 0,
+                    hasNext = false,
+                    nextCursor = null,
+                )
 
             val result = service.search(query, memberId = 1L)
 
@@ -131,12 +138,13 @@ class JobSummaryReadServiceTest {
         @DisplayName("hasNext와 nextCursor는 OpenSearch 결과를 그대로 전달한다")
         fun shouldPreservePaginationMetadata() {
             val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns JobSummarySearchResult(
-                items = listOf(searchItem(1L)),
-                size = 1,
-                hasNext = true,
-                nextCursor = "encodedCursor"
-            )
+            every { openSearchQuery.search(query) } returns
+                JobSummarySearchResult(
+                    items = listOf(searchItem(1L)),
+                    size = 1,
+                    hasNext = true,
+                    nextCursor = "encodedCursor",
+                )
             every { memberJobSummaryQuery.findSavedStatesByJobSummaryIds(any(), any()) } returns emptyMap()
 
             val result = service.search(query, memberId = 1L)
@@ -149,9 +157,12 @@ class JobSummaryReadServiceTest {
         @DisplayName("memberId별로 올바른 jobSummaryIds를 전달하여 저장 상태를 조회한다")
         fun shouldPassCorrectMemberIdAndJobSummaryIds() {
             val query = JobSummarySearchQuery()
-            every { openSearchQuery.search(query) } returns searchResultOf(
-                searchItem(10L), searchItem(20L), searchItem(30L)
-            )
+            every { openSearchQuery.search(query) } returns
+                searchResultOf(
+                    searchItem(10L),
+                    searchItem(20L),
+                    searchItem(30L),
+                )
             every {
                 memberJobSummaryQuery.findSavedStatesByJobSummaryIds(7L, setOf(10L, 20L, 30L))
             } returns emptyMap()
@@ -165,7 +176,6 @@ class JobSummaryReadServiceTest {
     @Nested
     @DisplayName("getDetail 메서드는")
     inner class GetDetailTest {
-
         @Test
         @DisplayName("jobSummaryQuery.findDetailById에 위임하고 그 결과를 반환한다")
         fun shouldDelegateToQueryAndReturnResult() {

@@ -22,7 +22,6 @@ import java.time.LocalDate
 @Import(CompanyInfoDbTest.QueryConfig::class)
 @DisplayName("공고의 회사 정보 조회 DB 테스트")
 class CompanyInfoDbTest : PostgresJpaTestBase() {
-
     @Configuration
     @AutoConfigurationPackage(basePackages = ["com.hirelog.api"])
     @Import(

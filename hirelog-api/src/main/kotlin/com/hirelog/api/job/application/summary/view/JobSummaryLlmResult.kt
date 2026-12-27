@@ -19,32 +19,21 @@ import com.hirelog.api.job.domain.type.CompanySize
  * - Jackson 직접 파싱 ❌
  */
 data class JobSummaryLlmResult(
-
     // === 메타 정보 ===
-
     val llmProvider: LlmProvider,
-
     // === 기본 정보 ===
-
     val brandName: String,
     val positionName: String,
-
     // 추론된 법인명 후보 (예: "토스" → "(주)비바리퍼블리카")
     // CompanyCandidate 생성에 사용
     val companyCandidate: String?,
-
     val companyDomain: CompanyDomain,
-
     val companySize: CompanySize,
-
     val careerType: CareerType,
-
     // 경력 연차 원문 (예: "3년 이상", "5~7년")
     // null: 미기재 또는 신입/무관
     val careerYears: String?,
-
     // === JD 요약 ===
-
     val summary: String,
     val responsibilities: String,
     val requiredQualifications: String,
@@ -53,10 +42,8 @@ data class JobSummaryLlmResult(
     val recruitmentProcess: String?,
     val benefits: String? = null,
     val additionalInfo: String? = null,
-
     // === Insight ===
-
-    val insight: JobSummaryInsightResult
+    val insight: JobSummaryInsightResult,
 )
 
 /**
@@ -74,5 +61,5 @@ data class JobSummaryInsightResult(
     val keyChallenges: String?,
     val technicalContext: String?,
     val questionsToAsk: String?,
-    val considerations: String?
+    val considerations: String?,
 )

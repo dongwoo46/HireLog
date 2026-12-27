@@ -12,5 +12,5 @@ import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 data class JobSummarySavedStateView(
     val jobSummaryId: Long,
     val memberJobSummaryId: Long,
-    val saveType: MemberJobSummarySaveType
+    val saveType: MemberJobSummarySaveType,
 )

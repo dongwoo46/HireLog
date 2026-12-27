@@ -21,7 +21,6 @@ import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
  * - 필요한 컬럼만 조회
  */
 interface MemberJobSummaryQuery {
-
     /**
      * 내가 저장한 JD 목록 조회
      */
@@ -32,7 +31,7 @@ interface MemberJobSummaryQuery {
         stage: HiringStage?,
         stageResult: HiringStageResult?,
         page: Int,
-        size: Int
+        size: Int,
     ): PagedResult<MemberJobSummaryListView>
 
     /**
@@ -45,7 +44,7 @@ interface MemberJobSummaryQuery {
      */
     fun findStages(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): List<HiringStageView>
 
     /**
@@ -53,7 +52,7 @@ interface MemberJobSummaryQuery {
      */
     fun exists(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): Boolean
 
     /**
@@ -61,7 +60,7 @@ interface MemberJobSummaryQuery {
      */
     fun findCoverLetters(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): List<CoverLetterView>
 
     /**
@@ -73,7 +72,7 @@ interface MemberJobSummaryQuery {
      */
     fun findSavedStatesByJobSummaryIds(
         memberId: Long,
-        jobSummaryIds: Set<Long>
+        jobSummaryIds: Set<Long>,
     ): Map<Long, JobSummarySavedStateView>
 
     fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long>

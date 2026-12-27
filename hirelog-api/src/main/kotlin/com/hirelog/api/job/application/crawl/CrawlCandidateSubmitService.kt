@@ -38,9 +38,8 @@ class CrawlCandidateSubmitService(
     private val intakePolicy: JdIntakePolicy,
     private val snapshotCommand: JobSnapshotCommand,
     private val postProcessor: PostLlmProcessor,
-    private val incidentService: IncidentWriteService
+    private val incidentService: IncidentWriteService,
 ) {
-
     /**
      * @return 이 호출이 후보를 처리했으면 true, 다른 인스턴스가 잡았거나 PENDING 이 아니면 false
      */
@@ -53,7 +52,9 @@ class CrawlCandidateSubmitService(
 
         log.info(
             "[CRAWL_CANDIDATE_SUBMITTED] id={}, status={}, url={}",
-            candidate.id, candidate.status, candidate.url
+            candidate.id,
+            candidate.status,
+            candidate.url,
         )
         return true
     }
@@ -73,18 +74,20 @@ class CrawlCandidateSubmitService(
         val decision = intakePolicy.findHashDuplicate(hashes.canonicalHash)
         if (decision is DuplicateDecision.Duplicate) return false
 
-        val result = summarizer.summarize(command).copy(
-            positionName = PositionClassifier.classify(listOf(command.positionName) + posting.jobTags),
-            careerType = posting.careerType,
-            careerYears = posting.careerYears
-        )
+        val result =
+            summarizer.summarize(command).copy(
+                positionName = PositionClassifier.classify(listOf(command.positionName) + posting.jobTags),
+                careerType = posting.careerType,
+                careerYears = posting.careerYears,
+            )
         postProcessor.executeForAdmin(
-            snapshotCommand = JobSummaryWriteService.JobSnapshotCommand {
-                findOrRecord(posting, candidate.platform, hashes, decision)
-            },
+            snapshotCommand =
+                JobSummaryWriteService.JobSnapshotCommand {
+                    findOrRecord(posting, candidate.platform, hashes, decision)
+                },
             llmResult = result,
             brandPositionName = command.positionName,
-            sourceUrl = command.sourceUrl
+            sourceUrl = command.sourceUrl,
         )
         return true
     }
@@ -93,17 +96,18 @@ class CrawlCandidateSubmitService(
     // 게시일이 다르면 다시 올린 공고라 새로 저장
     private fun hashesOf(command: JobSummaryGenerateCommand): IntakeHashes =
         intakePolicy.generateIntakeHashes(
-            command.canonicalMap + mapOf(
-                "title" to listOf(command.brandName, command.positionName),
-                "openedDate" to listOfNotNull(command.openedDate?.toString())
-            )
+            command.canonicalMap +
+                mapOf(
+                    "title" to listOf(command.brandName, command.positionName),
+                    "openedDate" to listOfNotNull(command.openedDate?.toString()),
+                ),
         )
 
     private fun findOrRecord(
         posting: WantedPostingMapper.WantedPosting,
         platform: String,
         hashes: IntakeHashes,
-        decision: DuplicateDecision?
+        decision: DuplicateDecision?,
     ): JobSnapshot {
         val command = posting.command
         if (decision is DuplicateDecision.Reprocessable) {
@@ -111,19 +115,20 @@ class CrawlCandidateSubmitService(
                 "Snapshot not found. id=${decision.existingSnapshotId}"
             }
         }
-        val snapshot = JobSnapshot.create(
-            sourceType = command.source,
-            sourceUrl = command.sourceUrl,
-            canonicalSections = command.canonicalMap,
-            coreText = hashes.coreText,
-            recruitmentPeriodType = command.recruitmentPeriodType,
-            openedDate = command.openedDate,
-            closedDate = command.closedDate,
-            canonicalHash = hashes.canonicalHash,
-            simHash = hashes.simHash,
-            platform = platform,
-            externalId = posting.externalId
-        )
+        val snapshot =
+            JobSnapshot.create(
+                sourceType = command.source,
+                sourceUrl = command.sourceUrl,
+                canonicalSections = command.canonicalMap,
+                coreText = hashes.coreText,
+                recruitmentPeriodType = command.recruitmentPeriodType,
+                openedDate = command.openedDate,
+                closedDate = command.closedDate,
+                canonicalHash = hashes.canonicalHash,
+                simHash = hashes.simHash,
+                platform = platform,
+                externalId = posting.externalId,
+            )
         snapshotCommand.record(snapshot)
         return snapshot
     }
@@ -138,7 +143,10 @@ class CrawlCandidateSubmitService(
      * - 이어서 실패하면 같은 트랜잭션에서 장애로 기록하고 재시도는 계속함
      */
     @Transactional
-    fun recordFailure(id: Long, message: String?) {
+    fun recordFailure(
+        id: Long,
+        message: String?,
+    ) {
         val candidate = crawlCandidateCommand.findPendingForSubmit(id)
         if (candidate == null) {
             log.info("[CRAWL_CANDIDATE_FAILURE_SKIPPED] id={}, reason=not pending or locked", id)
@@ -149,13 +157,16 @@ class CrawlCandidateSubmitService(
 
         log.warn(
             "[CRAWL_CANDIDATE_SUBMIT_FAILED] id={}, status={}, attemptCount={}, error={}",
-            candidate.id, candidate.status, candidate.attemptCount, message
+            candidate.id,
+            candidate.status,
+            candidate.attemptCount,
+            message,
         )
         if (candidate.needsAlert()) {
             incidentService.raise(
                 IncidentKind.POSTING_STORE_FAILED,
                 "수집한 공고를 저장하지 못했어요: ${candidate.brandName} · ${candidate.positionName}",
-                mapOf("candidateId" to candidate.id, "url" to candidate.url, "error" to candidate.lastError)
+                mapOf("candidateId" to candidate.id, "url" to candidate.url, "error" to candidate.lastError),
             )
         }
     }

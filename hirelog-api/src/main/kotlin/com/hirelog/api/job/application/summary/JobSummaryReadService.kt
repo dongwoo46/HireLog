@@ -30,46 +30,55 @@ import org.springframework.stereotype.Service
 class JobSummaryReadService(
     private val jobSummaryQuery: JobSummaryQuery,
     private val openSearchQuery: JobSummaryOpenSearchQuery,
-    private val memberJobSummaryQuery: MemberJobSummaryQuery
+    private val memberJobSummaryQuery: MemberJobSummaryQuery,
 ) {
-
-    fun search(query: JobSummarySearchQuery, memberId: Long?): JobSummarySearchResult {
+    fun search(
+        query: JobSummarySearchQuery,
+        memberId: Long?,
+    ): JobSummarySearchResult {
         val result = openSearchQuery.search(query)
 
         if (result.items.isEmpty()) return result
         if (memberId == null) return result
 
         val jobSummaryIds = result.items.map { it.id }.toSet()
-        val savedStates = memberJobSummaryQuery.findSavedStatesByJobSummaryIds(
-            memberId = memberId,
-            jobSummaryIds = jobSummaryIds
-        )
-
-        val enrichedItems = result.items.map { item ->
-            val state = savedStates[item.id]
-            item.copy(
-                isSaved = state != null && state.saveType != MemberJobSummarySaveType.UNSAVED,
-                memberJobSummaryId = state?.memberJobSummaryId,
-                memberSaveType = state?.saveType?.name
+        val savedStates =
+            memberJobSummaryQuery.findSavedStatesByJobSummaryIds(
+                memberId = memberId,
+                jobSummaryIds = jobSummaryIds,
             )
-        }
+
+        val enrichedItems =
+            result.items.map { item ->
+                val state = savedStates[item.id]
+                item.copy(
+                    isSaved = state != null && state.saveType != MemberJobSummarySaveType.UNSAVED,
+                    memberJobSummaryId = state?.memberJobSummaryId,
+                    memberSaveType = state?.saveType?.name,
+                )
+            }
 
         return result.copy(items = enrichedItems)
     }
 
-    fun searchTechStacks(keyword: String?, size: Int): List<String> {
-        return openSearchQuery.searchTechStacks(keyword, size)
-    }
+    fun searchTechStacks(
+        keyword: String?,
+        size: Int,
+    ): List<String> = openSearchQuery.searchTechStacks(keyword, size)
 
-    fun getDetail(jobSummaryId: Long, memberId: Long?): JobSummaryDetailView? {
-        return jobSummaryQuery.findDetailById(jobSummaryId, memberId)
-    }
+    fun getDetail(
+        jobSummaryId: Long,
+        memberId: Long?,
+    ): JobSummaryDetailView? = jobSummaryQuery.findDetailById(jobSummaryId, memberId)
 
-    fun getDetailAdmin(jobSummaryId: Long): JobSummaryDetailView? {
-        return jobSummaryQuery.findDetailByIdAdmin(jobSummaryId)
-    }
+    fun getDetailAdmin(jobSummaryId: Long): JobSummaryDetailView? = jobSummaryQuery.findDetailByIdAdmin(jobSummaryId)
 
-    fun searchAdmin(isActive: Boolean?, brandName: String?, page: Int, size: Int): Page<JobSummaryAdminView> {
+    fun searchAdmin(
+        isActive: Boolean?,
+        brandName: String?,
+        page: Int,
+        size: Int,
+    ): Page<JobSummaryAdminView> {
         require(page >= 0) { "page must be >= 0" }
         require(size in 1..100) { "size must be in 1..100" }
         return jobSummaryQuery.searchAdmin(isActive, brandName, PageRequest.of(page, size))

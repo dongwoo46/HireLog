@@ -8,19 +8,18 @@ import com.hirelog.api.relation.domain.model.QHiringStageRecord.hiringStageRecor
 import com.hirelog.api.relation.domain.model.QMemberJobSummary.memberJobSummary
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
-import com.querydsl.jpa.impl.JPAQueryFactory
-import com.querydsl.jpa.JPAExpressions
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.Expressions
+import com.querydsl.jpa.JPAExpressions
+import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 @Repository
 @Transactional(readOnly = true)
 class MemberJobSummaryJpaQueryDsl(
-    private val queryFactory: JPAQueryFactory
+    private val queryFactory: JPAQueryFactory,
 ) {
-
     fun existsAnyByMemberId(memberId: Long): Boolean {
         // member_job_summary에 1건이라도 존재하면 true
         return queryFactory
@@ -37,7 +36,7 @@ class MemberJobSummaryJpaQueryDsl(
         stage: HiringStage?,
         stageResult: HiringStageResult?,
         page: Int,
-        size: Int
+        size: Int,
     ): PagedResult<MemberJobSummaryListView> {
         require(page >= 0) { "page must be >= 0" }
         require(size in 1..100) { "size must be between 1 and 100" }
@@ -46,129 +45,126 @@ class MemberJobSummaryJpaQueryDsl(
 
         val stageCondition =
             if (stage != null || stageResult != null) {
-                JPAExpressions.selectOne()
+                JPAExpressions
+                    .selectOne()
                     .from(hiringStageRecord)
                     .where(
                         hiringStageRecord.memberJobSummaryId.eq(memberJobSummary.id),
                         stage?.let { hiringStageRecord.stage.eq(it) },
-                        stageResult?.let { result -> hiringStageRecord.result.eq(result) }
-                    )
-                    .exists()
-            } else null
+                        stageResult?.let { result -> hiringStageRecord.result.eq(result) },
+                    ).exists()
+            } else {
+                null
+            }
 
-        val tuples = queryFactory
-            .select(
-                memberJobSummary.id,
-                memberJobSummary.jobSummaryId,
-                memberJobSummary.brandName,
-                memberJobSummary.positionName,
-                memberJobSummary.brandPositionName,
-                memberJobSummary.positionCategoryName,
-                memberJobSummary.saveType,
-                memberJobSummary.careerType,
-                memberJobSummary.companyDomain,
-                memberJobSummary.companySize,
-                memberJobSummary.createdAt
-            )
-            .from(memberJobSummary)
-            .where(
-                memberJobSummary.memberId.eq(memberId),
-                saveType?.let { memberJobSummary.saveType.eq(it) },
-                brandNameCondition,
-                stageCondition
-            )
-            .orderBy(memberJobSummary.createdAt.desc())
-            .offset((page * size).toLong())
-            .limit(size.toLong())
-            .fetch()
+        val tuples =
+            queryFactory
+                .select(
+                    memberJobSummary.id,
+                    memberJobSummary.jobSummaryId,
+                    memberJobSummary.brandName,
+                    memberJobSummary.positionName,
+                    memberJobSummary.brandPositionName,
+                    memberJobSummary.positionCategoryName,
+                    memberJobSummary.saveType,
+                    memberJobSummary.careerType,
+                    memberJobSummary.companyDomain,
+                    memberJobSummary.companySize,
+                    memberJobSummary.createdAt,
+                ).from(memberJobSummary)
+                .where(
+                    memberJobSummary.memberId.eq(memberId),
+                    saveType?.let { memberJobSummary.saveType.eq(it) },
+                    brandNameCondition,
+                    stageCondition,
+                ).orderBy(memberJobSummary.createdAt.desc())
+                .offset((page * size).toLong())
+                .limit(size.toLong())
+                .fetch()
 
-        val content = tuples.map { tuple ->
-            MemberJobSummaryListView(
-                memberJobSummaryId = tuple[memberJobSummary.id]!!,
-                jobSummaryId = tuple[memberJobSummary.jobSummaryId]!!,
-                brandName = tuple[memberJobSummary.brandName]!!,
-                positionName = tuple[memberJobSummary.positionName]!!,
-                brandPositionName = tuple[memberJobSummary.brandPositionName]!!,
-                positionCategoryName = tuple[memberJobSummary.positionCategoryName]!!,
-                saveType = tuple[memberJobSummary.saveType]!!,
-                careerType = tuple[memberJobSummary.careerType],
-                companyDomain = tuple[memberJobSummary.companyDomain],
-                companySize = tuple[memberJobSummary.companySize],
-                createdAt = tuple[memberJobSummary.createdAt]!!
-            )
-        }
+        val content =
+            tuples.map { tuple ->
+                MemberJobSummaryListView(
+                    memberJobSummaryId = tuple[memberJobSummary.id]!!,
+                    jobSummaryId = tuple[memberJobSummary.jobSummaryId]!!,
+                    brandName = tuple[memberJobSummary.brandName]!!,
+                    positionName = tuple[memberJobSummary.positionName]!!,
+                    brandPositionName = tuple[memberJobSummary.brandPositionName]!!,
+                    positionCategoryName = tuple[memberJobSummary.positionCategoryName]!!,
+                    saveType = tuple[memberJobSummary.saveType]!!,
+                    careerType = tuple[memberJobSummary.careerType],
+                    companyDomain = tuple[memberJobSummary.companyDomain],
+                    companySize = tuple[memberJobSummary.companySize],
+                    createdAt = tuple[memberJobSummary.createdAt]!!,
+                )
+            }
 
-        val total = queryFactory
-            .select(memberJobSummary.count())
-            .from(memberJobSummary)
-            .where(
-                memberJobSummary.memberId.eq(memberId),
-                saveType?.let { memberJobSummary.saveType.eq(it) },
-                brandNameCondition,
-                stageCondition
-            )
-            .fetchOne() ?: 0L
+        val total =
+            queryFactory
+                .select(memberJobSummary.count())
+                .from(memberJobSummary)
+                .where(
+                    memberJobSummary.memberId.eq(memberId),
+                    saveType?.let { memberJobSummary.saveType.eq(it) },
+                    brandNameCondition,
+                    stageCondition,
+                ).fetchOne() ?: 0L
 
         return PagedResult.of(content, page, size, total)
     }
 
     fun findStages(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): List<HiringStageView> {
-
-        val memberJobSummaryId = queryFactory
-            .select(memberJobSummary.id)
-            .from(memberJobSummary)
-            .where(
-                memberJobSummary.memberId.eq(memberId),
-                memberJobSummary.jobSummaryId.eq(jobSummaryId)
-            )
-            .fetchOne()
-            ?: throw NoSuchElementException(
-                "MemberJobSummary not found (memberId=$memberId, jobSummaryId=$jobSummaryId)"
-            )
+        val memberJobSummaryId =
+            queryFactory
+                .select(memberJobSummary.id)
+                .from(memberJobSummary)
+                .where(
+                    memberJobSummary.memberId.eq(memberId),
+                    memberJobSummary.jobSummaryId.eq(jobSummaryId),
+                ).fetchOne()
+                ?: throw NoSuchElementException(
+                    "MemberJobSummary not found (memberId=$memberId, jobSummaryId=$jobSummaryId)",
+                )
 
         return queryFactory
             .select(
                 hiringStageRecord.stage,
                 hiringStageRecord.note,
                 hiringStageRecord.result,
-                hiringStageRecord.recordedAt
-            )
-            .from(hiringStageRecord)
+                hiringStageRecord.recordedAt,
+            ).from(hiringStageRecord)
             .where(
-                hiringStageRecord.memberJobSummaryId.eq(memberJobSummaryId)
-            )
-            .orderBy(hiringStageRecord.recordedAt.asc())
+                hiringStageRecord.memberJobSummaryId.eq(memberJobSummaryId),
+            ).orderBy(hiringStageRecord.recordedAt.asc())
             .fetch()
             .map {
                 HiringStageView(
                     stage = it[hiringStageRecord.stage]!!,
                     note = it[hiringStageRecord.note]!!,
                     result = it[hiringStageRecord.result],
-                    recordedAt = it[hiringStageRecord.recordedAt]!!
+                    recordedAt = it[hiringStageRecord.recordedAt]!!,
                 )
             }
     }
 
     fun exists(
         memberId: Long,
-        jobSummaryId: Long
-    ): Boolean {
-        return queryFactory
+        jobSummaryId: Long,
+    ): Boolean =
+        queryFactory
             .selectOne()
             .from(memberJobSummary)
             .where(
                 memberJobSummary.memberId.eq(memberId),
-                memberJobSummary.jobSummaryId.eq(jobSummaryId)
-            )
-            .fetchFirst() != null
-    }
+                memberJobSummary.jobSummaryId.eq(jobSummaryId),
+            ).fetchFirst() != null
 
     fun findSavedStatesByJobSummaryIds(
         memberId: Long,
-        jobSummaryIds: Set<Long>
+        jobSummaryIds: Set<Long>,
     ): Map<Long, JobSummarySavedStateView> {
         if (jobSummaryIds.isEmpty()) return emptyMap()
 
@@ -176,21 +172,20 @@ class MemberJobSummaryJpaQueryDsl(
             .select(
                 memberJobSummary.id,
                 memberJobSummary.jobSummaryId,
-                memberJobSummary.saveType
-            )
-            .from(memberJobSummary)
+                memberJobSummary.saveType,
+            ).from(memberJobSummary)
             .where(
                 memberJobSummary.memberId.eq(memberId),
-                memberJobSummary.jobSummaryId.`in`(jobSummaryIds)
-            )
-            .fetch()
+                memberJobSummary.jobSummaryId.`in`(jobSummaryIds),
+            ).fetch()
             .associate { tuple ->
                 val jobSummaryId = tuple[memberJobSummary.jobSummaryId]!!
-                jobSummaryId to JobSummarySavedStateView(
-                    jobSummaryId = jobSummaryId,
-                    memberJobSummaryId = tuple[memberJobSummary.id]!!,
-                    saveType = tuple[memberJobSummary.saveType]!!
-                )
+                jobSummaryId to
+                    JobSummarySavedStateView(
+                        jobSummaryId = jobSummaryId,
+                        memberJobSummaryId = tuple[memberJobSummary.id]!!,
+                        saveType = tuple[memberJobSummary.saveType]!!,
+                    )
             }
     }
 
@@ -200,14 +195,12 @@ class MemberJobSummaryJpaQueryDsl(
         return queryFactory
             .select(
                 memberJobSummary.jobSummaryId,
-                memberJobSummary.id.count()
-            )
-            .from(memberJobSummary)
+                memberJobSummary.id.count(),
+            ).from(memberJobSummary)
             .where(
                 memberJobSummary.jobSummaryId.`in`(jobSummaryIds),
-                memberJobSummary.saveType.ne(MemberJobSummarySaveType.UNSAVED)
-            )
-            .groupBy(memberJobSummary.jobSummaryId)
+                memberJobSummary.saveType.ne(MemberJobSummarySaveType.UNSAVED),
+            ).groupBy(memberJobSummary.jobSummaryId)
             .fetch()
             .associate { tuple ->
                 val jobSummaryId = tuple[memberJobSummary.jobSummaryId]!!
@@ -218,29 +211,27 @@ class MemberJobSummaryJpaQueryDsl(
 
     fun findCoverLetters(
         memberId: Long,
-        jobSummaryId: Long
+        jobSummaryId: Long,
     ): List<CoverLetterView> {
-
-        val memberJobSummaryId = queryFactory
-            .select(memberJobSummary.id)
-            .from(memberJobSummary)
-            .where(
-                memberJobSummary.memberId.eq(memberId),
-                memberJobSummary.jobSummaryId.eq(jobSummaryId)
-            )
-            .fetchOne()
-            ?: throw NoSuchElementException(
-                "MemberJobSummary not found (memberId=$memberId, jobSummaryId=$jobSummaryId)"
-            )
+        val memberJobSummaryId =
+            queryFactory
+                .select(memberJobSummary.id)
+                .from(memberJobSummary)
+                .where(
+                    memberJobSummary.memberId.eq(memberId),
+                    memberJobSummary.jobSummaryId.eq(jobSummaryId),
+                ).fetchOne()
+                ?: throw NoSuchElementException(
+                    "MemberJobSummary not found (memberId=$memberId, jobSummaryId=$jobSummaryId)",
+                )
 
         return queryFactory
             .select(
                 coverLetter.id,
                 coverLetter.question,
                 coverLetter.content,
-                coverLetter.sortOrder
-            )
-            .from(coverLetter)
+                coverLetter.sortOrder,
+            ).from(coverLetter)
             .where(coverLetter.memberJobSummaryId.eq(memberJobSummaryId))
             .orderBy(coverLetter.sortOrder.asc())
             .fetch()
@@ -249,22 +240,24 @@ class MemberJobSummaryJpaQueryDsl(
                     id = it[coverLetter.id]!!,
                     question = it[coverLetter.question]!!,
                     content = it[coverLetter.content]!!,
-                    sortOrder = it[coverLetter.sortOrder]!!
+                    sortOrder = it[coverLetter.sortOrder]!!,
                 )
             }
     }
 
     private fun buildBrandNameCondition(brandName: String?): BooleanExpression? {
-        val normalized = brandName
-            ?.trim()
-            ?.replace(" ", "")
-            ?.takeIf { it.isNotEmpty() }
-            ?: return null
+        val normalized =
+            brandName
+                ?.trim()
+                ?.replace(" ", "")
+                ?.takeIf { it.isNotEmpty() }
+                ?: return null
 
-        val normalizedField = Expressions.stringTemplate(
-            "replace(lower({0}), ' ', '')",
-            memberJobSummary.brandName
-        )
+        val normalizedField =
+            Expressions.stringTemplate(
+                "replace(lower({0}), ' ', '')",
+                memberJobSummary.brandName,
+            )
 
         return normalizedField.contains(normalized.lowercase())
     }

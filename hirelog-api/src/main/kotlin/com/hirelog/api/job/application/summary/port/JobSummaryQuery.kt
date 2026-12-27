@@ -14,7 +14,6 @@ import org.springframework.data.domain.Pageable
  * - JobSummary 議고쉶 ?좎뒪耳?댁뒪 ?뺤쓽
  * - ??μ냼 援ы쁽(JPA / OpenSearch)??異붿긽?? */
 interface JobSummaryQuery {
-
     /**
      * JobSummary 寃??     *
      * @param condition 議고쉶 議곌굔 (?좎뒪耳?댁뒪 紐⑤뜽)
@@ -22,7 +21,7 @@ interface JobSummaryQuery {
      */
     fun search(
         condition: JobSummarySearchCondition,
-        pageable: Pageable
+        pageable: Pageable,
     ): Page<JobSummaryView>
 
     /**
@@ -32,7 +31,10 @@ interface JobSummaryQuery {
      * @param memberId ?꾩옱 濡쒓렇???ъ슜??ID
      * @return ?곸꽭 View (?놁쑝硫?null)
      */
-    fun findDetailById(jobSummaryId: Long, memberId: Long?): JobSummaryDetailView?
+    fun findDetailById(
+        jobSummaryId: Long,
+        memberId: Long?,
+    ): JobSummaryDetailView?
 
     /**
      * URL 湲곕컲 以묐났 泥댄겕
@@ -84,6 +86,9 @@ interface JobSummaryQuery {
     /**
      * Admin ?꾩슜 紐⑸줉 議고쉶 - isActive ?꾪꽣 ?좏깮 媛??(null = ?꾩껜)
      */
-    fun searchAdmin(isActive: Boolean?, brandName: String?, pageable: Pageable): Page<JobSummaryAdminView>
+    fun searchAdmin(
+        isActive: Boolean?,
+        brandName: String?,
+        pageable: Pageable,
+    ): Page<JobSummaryAdminView>
 }
-

@@ -19,7 +19,6 @@ def _detail(added=()):
 
 
 class DetailRunnerTest(unittest.TestCase):
-
     def setUp(self):
         self.repo = {
             name: self._patch(name)
@@ -140,7 +139,10 @@ class DetailRunnerTest(unittest.TestCase):
         self.assertTrue(result.all_failed)
 
     def test_예상과_다른_모양의_값은_그_공고만_실패로_기록한다(self):
-        for error in (AttributeError("no get"), UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")):
+        for error in (
+            AttributeError("no get"),
+            UnicodeDecodeError("utf-8", b"x", 0, 1, "bad"),
+        ):
             with self.subTest(type(error).__name__):
                 self.repo["record_detail_failure"].reset_mock()
                 self.parse.side_effect = error

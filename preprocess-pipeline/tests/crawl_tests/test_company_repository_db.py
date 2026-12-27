@@ -22,7 +22,6 @@ PAYLOAD = {"info": {"name": "회사"}, "summary": None}
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class CompanyRepositoryDbTest(unittest.TestCase):
-
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(

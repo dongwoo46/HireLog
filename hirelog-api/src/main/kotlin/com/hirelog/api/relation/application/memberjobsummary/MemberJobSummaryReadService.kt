@@ -1,11 +1,11 @@
 package com.hirelog.api.relation.application.memberjobsummary
 
 import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.job.domain.type.HiringStage
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
 import com.hirelog.api.relation.application.memberjobsummary.view.CoverLetterView
 import com.hirelog.api.relation.application.memberjobsummary.view.HiringStageView
 import com.hirelog.api.relation.application.memberjobsummary.view.MemberJobSummaryListView
-import com.hirelog.api.job.domain.type.HiringStage
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import org.springframework.stereotype.Service
@@ -23,9 +23,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class MemberJobSummaryReadService(
-    private val query: MemberJobSummaryQuery
+    private val query: MemberJobSummaryQuery,
 ) {
-
     fun getMySummaries(
         memberId: Long,
         saveType: MemberJobSummarySaveType?,
@@ -33,46 +32,42 @@ class MemberJobSummaryReadService(
         stage: HiringStage?,
         stageResult: HiringStageResult?,
         page: Int,
-        size: Int
-    ): PagedResult<MemberJobSummaryListView> {
-        return query.findMySummaries(
+        size: Int,
+    ): PagedResult<MemberJobSummaryListView> =
+        query.findMySummaries(
             memberId = memberId,
             saveType = saveType,
             brandName = brandName,
             stage = stage,
             stageResult = stageResult,
             page = page,
-            size = size
+            size = size,
         )
-    }
 
     fun getStages(
         memberId: Long,
-        jobSummaryId: Long
-    ): List<HiringStageView> {
-        return query.findStages(
+        jobSummaryId: Long,
+    ): List<HiringStageView> =
+        query.findStages(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     fun exists(
         memberId: Long,
-        jobSummaryId: Long
-    ): Boolean {
-        return query.exists(
+        jobSummaryId: Long,
+    ): Boolean =
+        query.exists(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     fun getCoverLetters(
         memberId: Long,
-        jobSummaryId: Long
-    ): List<CoverLetterView> {
-        return query.findCoverLetters(
+        jobSummaryId: Long,
+    ): List<CoverLetterView> =
+        query.findCoverLetters(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 }
