@@ -71,6 +71,7 @@ class CompanyDomainClassifierTest {
         assertThat(CompanyDomainClassifier.classify(emptyList(), "HRTech 회사예요")).isEqualTo(CompanyDomain.HR_RECRUITING)
         assertThat(CompanyDomainClassifier.classify(emptyList(), "sLLM을 만들어요")).isEqualTo(CompanyDomain.AI_ML)
         assertThat(CompanyDomainClassifier.classify(emptyList(), "AIoT 기기를 만들어요")).isEqualTo(CompanyDomain.MANUFACTURING_IOT)
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "클라우드 IIoT 솔루션이에요")).isEqualTo(CompanyDomain.MANUFACTURING_IOT)
     }
 
     @Test
@@ -92,5 +93,13 @@ class CompanyDomainClassifierTest {
         val lead = "회사를 소개해요.".padEnd(297, '.') + " "
 
         assertThat(CompanyDomainClassifier.classify(emptyList(), lead + "건강한 성장을 도와요")).isNull()
+    }
+
+    @Test
+    @DisplayName("줄바꿈으로만 이은 긴 글도 앞 300자를 읽는다")
+    fun readsLeadSeparatedByNewlines() {
+        val description = "게임 회사\n핀테크\n송금\n대출\n" + "가나다라\n".repeat(100)
+
+        assertThat(CompanyDomainClassifier.classify(emptyList(), description)).isEqualTo(CompanyDomain.FINTECH)
     }
 }

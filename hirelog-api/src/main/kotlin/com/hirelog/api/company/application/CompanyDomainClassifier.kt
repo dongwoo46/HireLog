@@ -8,7 +8,7 @@ import com.hirelog.api.job.domain.type.CompanyDomain
  * 원티드 업종은 거의 «IT, 컨텐츠» 라 쓰지 않음. 가장 많이 맞은 도메인이 하나뿐일 때만 정하고, 아니면 비움
  */
 object CompanyDomainClassifier {
-    // 영문 줄임말의 앞뒤 조건은 through, bottom, enterprise, fulfillment, biotech 속 글자를 빼는 것. HRM, sLLM, AIoT 는 셈
+    // 영문 줄임말의 앞뒤 조건은 through, bottom, enterprise, fulfillment, biotech 속 글자를 빼는 것. HRM, sLLM, AIoT, IIoT 는 셈
     private val WORDS =
         mapOf(
             CompanyDomain.FINTECH to "핀테크|간편결제|결제 (?:서비스|플랫폼|솔루션)|송금|대출|은행|뱅크|보험|증권|자산관리|금융",
@@ -30,7 +30,7 @@ object CompanyDomainClassifier {
             CompanyDomain.SECURITY to "정보보안|보안 (?:솔루션|기업|전문)|사이버 보안|인증 보안",
             CompanyDomain.ENTERPRISE_SW to "(?<![a-z])ERP|그룹웨어|협업 ?툴|SaaS|업무 자동화",
             CompanyDomain.BLOCKCHAIN_CRYPTO to "블록체인|가상자산|암호화폐|NFT",
-            CompanyDomain.MANUFACTURING_IOT to "스마트팩토리|제조|(?<![b-z])IoT|사물인터넷|로봇|반도체",
+            CompanyDomain.MANUFACTURING_IOT to "스마트팩토리|제조|(?<![b-hj-z])IoT|사물인터넷|로봇|반도체",
             CompanyDomain.PUBLIC_SECTOR to "공공기관|정부 기관|지자체",
         ).mapValues { DomainWords(it.value.lowercase()) }
 
@@ -54,8 +54,12 @@ object CompanyDomainClassifier {
     }
 
     // 잘린 낱말이 «건강한» 의 «건강» 처럼 다른 낱말로 세어지지 않게 마지막 빈칸에서 자름
-    private fun leadOf(description: String): String =
-        if (description.length <= LEAD_LENGTH) description else description.take(LEAD_LENGTH).substringBeforeLast(' ')
+    private fun leadOf(description: String): String {
+        if (description.length <= LEAD_LENGTH) return description
+        val lead = description.take(LEAD_LENGTH)
+        val end = lead.indexOfLast(Char::isWhitespace)
+        return if (end < 0) lead else lead.take(end)
+    }
 
     private fun topOf(counts: Map<CompanyDomain, Int>): CompanyDomain? {
         val most = counts.values.maxOrNull() ?: return null
