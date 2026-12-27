@@ -27,16 +27,21 @@ class IncidentReadService(
         return incidentQuery.findPage(status, page, size)
     }
 
-    fun findRuns(page: Int, size: Int): PagedResult<PipelineRun> {
+    fun findRuns(
+        page: Int,
+        size: Int,
+        jobName: String = PipelineRun.WANTED_CRAWL,
+    ): PagedResult<PipelineRun> {
+        require(jobName in PipelineRun.VISIBLE_JOBS) { "unknown job" }
         require(page >= 0) { "page must be >= 0" }
         require(size in 1..MAX_PAGE_SIZE) { "size must be between 1 and $MAX_PAGE_SIZE" }
-        return runQuery.findPage(PipelineRun.WANTED_CRAWL, page, size)
+        return runQuery.findPage(jobName, page, size)
     }
 
     fun overview(): IncidentOverview =
         IncidentOverview(
             openCount = incidentQuery.countOpen(),
             lastRun = runQuery.findLast(PipelineRun.WANTED_CRAWL),
-            lastSucceededRun = runQuery.findLastSucceeded(PipelineRun.WANTED_CRAWL)
+            lastSucceededRun = runQuery.findLastSucceeded(PipelineRun.WANTED_CRAWL),
         )
 }

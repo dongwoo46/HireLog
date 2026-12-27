@@ -32,14 +32,46 @@ interface PipelineRunJpaRepository : JpaRepository<PipelineRun, Long> {
     )
     fun markNotified(@Param("id") id: Long)
 
-    fun findFirstByJobNameAndStatusOrderByStartedAtDesc(jobName: String, status: PipelineRunStatus): PipelineRun?
+    @Query(
+        value = """
+        INSERT INTO pipeline_run (job_name, status, started_at)
+        VALUES (:jobName, 'RUNNING', timezone('Asia/Seoul', now())) RETURNING id
+        """,
+        nativeQuery = true,
+    )
+    fun start(
+        @Param("jobName") jobName: String,
+    ): Long
+
+    @Modifying
+    @Query(
+        value = """
+        UPDATE pipeline_run
+           SET status = :status, metrics = CAST(:metrics AS jsonb), finished_at = timezone('Asia/Seoul', now())
+         WHERE id = :id
+        """,
+        nativeQuery = true,
+    )
+    fun finish(
+        @Param("id") id: Long,
+        @Param("status") status: String,
+        @Param("metrics") metrics: String,
+    )
+
+    fun findFirstByJobNameAndStatusOrderByStartedAtDesc(
+        jobName: String,
+        status: PipelineRunStatus,
+    ): PipelineRun?
 
     @Query(
         value = """
         SELECT max(started_at) < timezone('Asia/Seoul', now()) - make_interval(hours => :hours)
           FROM pipeline_run WHERE job_name = :jobName
         """,
-        nativeQuery = true
+        nativeQuery = true,
     )
-    fun isLastStartOlderThan(@Param("jobName") jobName: String, @Param("hours") hours: Int): Boolean?
+    fun isLastStartOlderThan(
+        @Param("jobName") jobName: String,
+        @Param("hours") hours: Int,
+    ): Boolean?
 }

@@ -19,4 +19,7 @@ enum class IncidentKind(
 
     /** 정해진 시각이 지나도 수집이 시작되지 않음 */
     CRAWL_NOT_STARTED("wanted-crawl"),
+
+    /** 추천에 쓸 공고와 회사 값을 계산하지 못함. 매시 30분에 다시 시도하고 성공하면 닫음 */
+    RECOMMEND_FEATURE_FAILED("recommend-feature"),
 }

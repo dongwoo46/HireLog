@@ -31,7 +31,8 @@ class JobCardReaderTest {
     private val interestQuery = mockk<CompanyInterestQuery>()
     private val preferences = mockk<JobPreferenceService>()
     private val memberQuery = mockk<MemberQuery>()
-    private val reader = JobCardReader(savedQuery, companyQuery, briefReader, interestQuery, preferences, memberQuery)
+    private val judgeReader = MemberJudgeReader(preferences, memberQuery, companyQuery, briefReader)
+    private val reader = JobCardReader(savedQuery, companyQuery, briefReader, interestQuery, judgeReader)
     private val company = CompanyRecord(5, "예시회사", emptyList())
     private val brief = CompanyBriefView(5, "예시회사", null, null, emptyList(), null, null)
 
