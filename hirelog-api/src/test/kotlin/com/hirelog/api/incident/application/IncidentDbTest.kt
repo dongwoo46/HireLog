@@ -189,6 +189,54 @@ class IncidentDbTest : PostgresJpaTestBase() {
             .isEqualTo("새 공고 0건, 회사 7곳 저장")
     }
 
+    private fun listReadMetrics(rest: String) = """{"lists":{"development:0-5":{"candidates":60}},$rest}"""
+
+    private fun notifyRunWith(metrics: String): Map<String, Any?> {
+        insertMember("admin", "ADMIN")
+        insertRun("SUCCEEDED", 1)
+        jdbc.update("UPDATE pipeline_run SET metrics = ?::jsonb", metrics)
+        assertThat(notifyService.notifyNextSucceededRun()).isTrue()
+        return jdbc.queryForMap("SELECT title, message FROM notification")
+    }
+
+    @Test
+    @DisplayName("목록을 읽고 새 공고가 없으면 없다고 알린다")
+    fun notifiesNoNewPosting() {
+        val row =
+            notifyRunWith(listReadMetrics(""" "details":{"saved":0,"failed":0,"excluded":0} """.trim()))
+
+        assertThat(row["title"]).isEqualTo("새 공고가 없어요")
+        assertThat(row["message"]).isEqualTo("원티드 목록을 확인했어요")
+    }
+
+    @Test
+    @DisplayName("조건에 안 맞는 공고만 있으면 제외한 수를 함께 알린다")
+    fun notifiesNoNewPostingWithExcluded() {
+        val row =
+            notifyRunWith(listReadMetrics(""" "details":{"saved":0,"excluded":3},"companies":{"saved":7} """.trim()))
+
+        assertThat(row["title"]).isEqualTo("새 공고가 없어요")
+        assertThat(row["message"]).isEqualTo("원티드 목록을 확인했어요. 조건에 안 맞는 3건 제외, 회사 7곳 저장")
+    }
+
+    @Test
+    @DisplayName("상세를 읽지 못한 공고가 있으면 새 공고가 없다고 하지 않는다")
+    fun doesNotClaimNoNewPostingWhenReadFailed() {
+        val row =
+            notifyRunWith(listReadMetrics(""" "details":{"saved":0,"failed":2} """.trim()))
+
+        assertThat(row["title"]).isEqualTo("원티드 수집에 성공했어요")
+        assertThat(row["message"]).isEqualTo("새 공고 0건 저장 (읽기 실패 2건)")
+    }
+
+    @Test
+    @DisplayName("목록을 읽지 않은 회차의 0건은 새 공고 없음이 아니다")
+    fun doesNotClaimNoNewPostingWithoutListRead() {
+        val row = notifyRunWith("""{"lists":{},"details":{"saved":0,"failed":0}}""")
+
+        assertThat(row["title"]).isEqualTo("원티드 수집에 성공했어요")
+    }
+
     @Test
     @DisplayName("수집 실행 기록을 성공과 실패 모두 최신순으로 보여준다")
     fun listsRunsNewestFirst() {
