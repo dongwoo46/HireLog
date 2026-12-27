@@ -1,6 +1,6 @@
 {
   "_generated": "devkit tools/lint-sync.js sync — 손으로 고치지 마세요. 규칙은 devkit 에서 고친 뒤 sync.",
-  "devkitVersion": "1.12.0",
+  "devkitVersion": "1.13.1",
   "files": {
     "arch/decl.cjs": "ff71391afab22ce8a6d3a4881d339dcaec5fe92ac2ae9222ba1888192791030b",
     "arch/resolve.cjs": "aa0c43aec694d8a76c4b7b74a20df4af12a972aa068e5cc1bbc1332ebf5c76f0",
@@ -49,7 +49,7 @@
     "runner/py-static.cjs": "55aa132120b4fe63031738c6612a6f8e91897700e8710965bab1be90454cd15a",
     "runner/py-types.cjs": "a26f521e6fe63dd354edaf8d0f5bf7c9dbe5c6d78d6516cd261cda3cfe4c9b04",
     "runner/run.cjs": "568a9e0814343db890a077f6a86fa3e06fbb7715dc17114d2b67b020c2f466ff",
-    "runner/static-baseline.cjs": "807bd2565a5e276f1e74bc175245f96b1c8e168f3a1a79926b52aa2dfbfcfbd2",
+    "runner/static-baseline.cjs": "7a99a19fd28d19014c2362ddf9a830850190b6a105445fa9dc2c0d045a306ee9",
     "runner/tool-edits.cjs": "f521ff6e4d9d59f9663518ceb46d742a93d0c63500053d296e9a87a92f075e8a",
     "semgrep/cors-wildcard-origin.py": "0f2d27e5d5f9e7db1be6e2dca8c08ae0e820b58ac556157cbec0743e12b6ef3e",
     "semgrep/cors-wildcard-origin.yml": "3b596598b70ba463766259425e3aff599589aabfdfcae482d474d4657dbb0943",

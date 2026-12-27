@@ -5,6 +5,11 @@
       "status": "done",
       "checkedVersion": "1.13.1",
       "checkedAt": "2026-12-27"
+    },
+    "lint": {
+      "status": "done",
+      "checkedVersion": "1.13.1",
+      "checkedAt": "2026-12-27"
     }
   }
 }
