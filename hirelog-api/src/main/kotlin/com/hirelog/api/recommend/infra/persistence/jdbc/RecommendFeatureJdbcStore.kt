@@ -1,6 +1,7 @@
 package com.hirelog.api.recommend.infra.persistence.jdbc
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.hirelog.api.member.domain.MemberStatus
 import com.hirelog.api.recommend.application.feature.FeaturePosting
 import com.hirelog.api.recommend.application.feature.RecommendFeature
 import com.hirelog.api.recommend.application.feature.port.RecommendFeatureStore
@@ -22,7 +23,15 @@ class RecommendFeatureJdbcStore(
                    posting_status = 'OPEN' AND (closed_date IS NULL OR closed_date >= ?) AS is_open
               FROM job_summary WHERE is_active ORDER BY id
         """
-        private const val FIND_MEMBERS_SQL = "SELECT member_id FROM member_career_profile ORDER BY member_id"
+        private const val FIND_MEMBERS_SQL = """
+            SELECT profile.member_id FROM member_career_profile profile
+              JOIN member ON member.id = profile.member_id
+             WHERE member.status = ? ORDER BY profile.member_id
+        """
+        private const val FIND_COMPANIES_SQL = """
+            SELECT job_summary_id, (features #>> '{company,companyId}')::bigint AS company_id
+              FROM recommend_feature WHERE member_id = ?
+        """
         private const val UPSERT_SQL = """
             INSERT INTO recommend_feature (member_id, job_summary_id, features, computed_at) VALUES (?, ?, ?::jsonb, ?)
             ON CONFLICT (member_id, job_summary_id) DO UPDATE
@@ -33,7 +42,14 @@ class RecommendFeatureJdbcStore(
 
     override fun findPostings(): List<FeaturePosting> = jdbcTemplate.query(FIND_POSTINGS_SQL, { row, _ -> toPosting(row) }, LocalDate.now())
 
-    override fun findMemberIds(): List<Long> = jdbcTemplate.queryForList(FIND_MEMBERS_SQL, Long::class.java)
+    override fun findMemberIds(): List<Long> = jdbcTemplate.queryForList(FIND_MEMBERS_SQL, Long::class.java, MemberStatus.ACTIVE.name)
+
+    override fun findCompanyIds(memberId: Long): Map<Long, Long?> =
+        jdbcTemplate
+            .query(FIND_COMPANIES_SQL, { row, _ ->
+                row.getLong("job_summary_id") to row.getString("company_id")?.toLong()
+            }, memberId)
+            .toMap()
 
     override fun upsert(
         memberId: Long,

@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 /**
  * 맥북에서 만들어 올린 관심 공고와 커리어의 벡터
  *
- * 형식은 수집기 profile_file.py 와 같음. 회사명이나 문장이 섞이지 않게 숫자인지 모두 확인
+ * 형식과 범위는 수집기 profile_file.py 와 같음. 회사명이나 문장이 실수로 섞이지 않게 모두 확인
  */
 data class CareerProfile(
     val kind: String,
@@ -29,7 +29,9 @@ data class CareerProfile(
     companion object {
         const val KIND = "hirelog-career-profile"
         const val VERSION = 1
-        const val MODEL = "intfloat/multilingual-e5-small"
+
+        // 수집기 embedding_model.py 의 MODEL_KEY. 판이 다르면 비교할 수 없음
+        const val MODEL = "intfloat/multilingual-e5-small@614241f6"
         const val DIMENSION = 384
     }
 }
@@ -53,7 +55,7 @@ class ProfileVectors(
 
     companion object {
         private const val ROW_BYTES = CareerProfile.DIMENSION * Short.SIZE_BYTES
-        private const val MAX_ROWS = 20_000
+        private const val MAX_ROWS = 5_000
         private const val NORM_TOLERANCE = 0.01
     }
 }
@@ -78,16 +80,26 @@ class TopicClassifier(
 ) {
     init {
         val topics = CareerTopic.entries.size
-        val expected =
-            mapOf(
-                mean to CareerProfile.DIMENSION,
-                scale to CareerProfile.DIMENSION,
-                coefficients to topics * CareerProfile.DIMENSION,
-                intercepts to topics,
-            )
-        require(expected.all { (bytes, count) -> bytes.size == count * Short.SIZE_BYTES && bytes.toFloats().all(Float::isFinite) }) {
-            "주제 분류기의 값이 맞지 않아요."
-        }
+        val isValid =
+            hasValues(mean, CareerProfile.DIMENSION, -1f..1f) &&
+                hasValues(scale, CareerProfile.DIMENSION, MIN_SCALE..1f) &&
+                hasValues(coefficients, topics * CareerProfile.DIMENSION, -MAX_COEFFICIENT..MAX_COEFFICIENT) &&
+                hasValues(intercepts, topics, -MAX_INTERCEPT..MAX_INTERCEPT)
+        require(isValid) { "주제 분류기의 값이 맞지 않아요." }
+    }
+
+    // NaN 은 어느 범위에도 들지 않음
+    private fun hasValues(
+        bytes: ByteArray,
+        count: Int,
+        range: ClosedFloatingPointRange<Float>,
+    ): Boolean = bytes.size == count * Short.SIZE_BYTES && bytes.toFloats().all { it in range }
+
+    companion object {
+        // 실제 값은 평균 0.1, 폭 0.03, 계수 0.3, 절편 4 안쪽(2026-12-27). 글자를 숫자로 읽으면 수천이라 걸림
+        private const val MIN_SCALE = 1e-6f
+        private const val MAX_COEFFICIENT = 10f
+        private const val MAX_INTERCEPT = 100f
     }
 }
 

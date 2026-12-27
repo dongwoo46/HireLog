@@ -98,10 +98,15 @@ class CompanyFeatureReaderTest {
     @Test
     @DisplayName("벤처 확인은 유효한 확인서가 있을 때만 true 이고 명단에 없으면 false 다")
     fun readsVenture() {
-        fun certificate(endsOn: LocalDate) = fetched("VENTURE", """{"certificates": [{"벤처유효종료일": "$endsOn"}]}""")
+        fun certificate(vararg endsOn: LocalDate?) =
+            fetched("VENTURE", endsOn.joinToString(prefix = """{"certificates": [""", postfix = "]}") { """{"벤처유효종료일": "${it ?: ""}"}""" })
         val today = LocalDate.now()
         assertThat(read(certificate(today)).isVenture).isTrue()
         assertThat(read(certificate(today.minusDays(1))).isVenture).isFalse()
+        // 끝나는 날을 못 읽은 확인서가 있으면 만료됐다고 할 수 없음
+        assertThat(read(certificate(null)).isVenture).isNull()
+        assertThat(read(certificate(null, today.minusDays(1))).isVenture).isNull()
+        assertThat(read(certificate(null, today)).isVenture).isTrue()
         assertThat(read(noMatch("VENTURE", "NOT_LISTED")).isVenture).isFalse()
         assertThat(read(noMatch("VENTURE", "SEVERAL_MATCHED")).isVenture).isNull()
     }

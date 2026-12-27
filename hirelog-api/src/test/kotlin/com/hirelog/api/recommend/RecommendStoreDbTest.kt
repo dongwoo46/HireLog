@@ -94,14 +94,25 @@ class RecommendStoreDbTest : PostgresJpaTestBase() {
         assertThat(profiles.getStatus(memberId).createdOn).isNull()
         assertThat(features.findMemberIds()).isEmpty()
 
-        profiles.save(memberId, CareerProfileParserTest.profileJson())
-        profiles.save(memberId, CareerProfileParserTest.profileJson().put("createdOn", "2026-12-28"))
+        profiles.save(memberId, CareerProfileParserTest.profileBytes())
+        profiles.save(memberId, CareerProfileParserTest.profileBytes { it.put("createdOn", "2026-12-28") })
 
         assertThat(profiles.getStatus(memberId).createdOn).isEqualTo(LocalDate.of(2026, 12, 28))
         assertThat(features.findMemberIds()).containsExactly(memberId)
         val stored = jdbc.queryForMap("SELECT octet_length(career_vectors) AS size, topics ->> 0 AS topic FROM member_career_profile")
         assertThat(stored["size"]).isEqualTo(2 * 384 * 2)
         assertThat(stored["topic"].toString()).contains("OWNERSHIP")
+    }
+
+    @Test
+    @DisplayName("정지하거나 탈퇴한 회원은 계산하지 않는다")
+    fun skipsInactiveMembers() {
+        profiles.save(memberId, CareerProfileParserTest.profileBytes())
+
+        for (status in listOf("SUSPENDED", "DELETED")) {
+            jdbc.update("UPDATE member SET status = ?", status)
+            assertThat(features.findMemberIds()).isEmpty()
+        }
     }
 
     @Test
@@ -139,6 +150,28 @@ class RecommendStoreDbTest : PostgresJpaTestBase() {
 
         val names = jdbc.queryForList("SELECT jsonb_object_keys(features -> 'company') FROM recommend_feature", String::class.java)
         assertThat(names).contains("isListed", "isDisclosed", "isVenture", "averageSalary", "leaverPercent").doesNotContain("listed")
+        assertThat(features.findCompanyIds(memberId)).isEqualTo(mapOf(jobId to 5L))
+        features.upsert(memberId, mapOf(jobId to feature(0)))
+        assertThat(features.findCompanyIds(memberId)).isEqualTo(mapOf(jobId to null))
+    }
+
+    @Test
+    @DisplayName("재시작으로 끊긴 앞 실행은 다음 시작 때 실패로 닫는다")
+    fun closesInterruptedRun() {
+        val interrupted = runs.start(PipelineRun.RECOMMEND_FEATURE)
+        jdbc.update("UPDATE pipeline_run SET started_at = started_at - interval '1 hour'")
+        val other = runs.start("other-job")
+        jdbc.update("UPDATE pipeline_run SET started_at = started_at - interval '1 hour' WHERE id = ?", other)
+        val parallel = runs.start(PipelineRun.RECOMMEND_FEATURE)
+        runs.start(PipelineRun.RECOMMEND_FEATURE)
+
+        val statuses =
+            jdbc
+                .queryForList("SELECT id, status, finished_at IS NULL AS open FROM pipeline_run")
+                .associate { it["id"] to (it["status"] to it["open"]) }
+        assertThat(statuses[interrupted]).isEqualTo("FAILED" to false)
+        assertThat(statuses[other]).isEqualTo("RUNNING" to true)
+        assertThat(statuses[parallel]).isEqualTo("RUNNING" to true)
     }
 
     @Test

@@ -9,7 +9,11 @@ interface PipelineRunCommand {
 
     fun markNotified(id: Long)
 
-    /** @return 실행 번호 */
+    /**
+     * 재시작으로 끊겨 «실행 중» 으로 남은 앞 실행은 실패로 닫음
+     *
+     * @return 실행 번호
+     */
     fun start(jobName: String): Long
 
     fun finish(

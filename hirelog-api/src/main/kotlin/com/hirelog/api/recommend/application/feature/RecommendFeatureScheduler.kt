@@ -8,7 +8,6 @@ import com.hirelog.api.incident.application.PipelineRunWriteService
 import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.incident.domain.PipelineRunStatus
-import org.springframework.core.NestedRuntimeException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
@@ -27,35 +26,30 @@ class RecommendFeatureScheduler(
     @Scheduled(cron = "0 30 * * * *")
     fun refresh() {
         val runId = runs.start(PipelineRun.RECOMMEND_FEATURE)
-        try {
-            val result = service.refresh()
-            runs.finish(runId, PipelineRunStatus.SUCCEEDED, objectMapper.convertValue(result))
-            report(result)
-        } catch (e: NestedRuntimeException) {
-            fail(runId, e)
-        } catch (e: IllegalStateException) {
-            fail(runId, e)
-        } catch (e: IllegalArgumentException) {
-            fail(runId, e)
-        }
+        // 종류를 가리지 않고 받음. 실행을 «실행 중» 으로 남기지 않는 마지막 자리
+        runCatching { service.refresh() }
+            .onSuccess { result ->
+                runs.finish(runId, PipelineRunStatus.SUCCEEDED, objectMapper.convertValue(result))
+                report(result)
+            }.onFailure { fail(runId, it) }
     }
 
     private fun report(result: FeatureRefresh) {
-        if (result.brokenCompanies == 0) {
+        if (result.brokenCompanies == 0 && result.failedMembers == 0) {
             incidents.resolveAutomatically(IncidentKind.RECOMMEND_FEATURE_FAILED)
             return
         }
         incidents.raise(
             IncidentKind.RECOMMEND_FEATURE_FAILED,
-            "추천에 쓸 회사 값을 읽지 못한 회사가 ${result.brokenCompanies}곳 있어요.",
-            mapOf("brokenCompanies" to result.brokenCompanies),
+            "추천에 쓸 값을 일부 계산하지 못했어요. 회사 ${result.brokenCompanies}곳, 회원 ${result.failedMembers}명.",
+            mapOf("brokenCompanies" to result.brokenCompanies, "failedMembers" to result.failedMembers),
         )
     }
 
     // 메시지에는 접속 정보나 SQL 이 실릴 수 있어 종류만 남김
     private fun fail(
         runId: Long,
-        cause: RuntimeException,
+        cause: Throwable,
     ) {
         val error = mapOf("error" to cause.javaClass.simpleName)
         log.error("[RECOMMEND_FEATURE_FAILED] runId={}", runId, cause)

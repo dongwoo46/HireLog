@@ -15,11 +15,12 @@ import kotlin.math.roundToInt
 /**
  * 공고마다 회사 값과 비교값을 저장
  *
- * 트랜잭션 없음: 공고마다 같은 값을 다시 써도 결과가 같아, 중간에 멈추면 다음 회차가 이어서 채움
+ * 트랜잭션은 회원마다 하나(RecommendFeatureWriteService). 중간에 멈추면 다음 회차가 이어서 채움
  */
 @Service
 class RecommendFeatureService(
     private val store: RecommendFeatureStore,
+    private val writeService: RecommendFeatureWriteService,
     private val companyQuery: CompanyInfoQuery,
     private val briefReader: CompanyBriefReader,
     private val featureReader: CompanyFeatureReader,
@@ -27,6 +28,7 @@ class RecommendFeatureService(
 ) {
     companion object {
         private const val PERCENT = 100.0
+        private const val READ_SIZE = 200
         private val COVERED: Map<String, (CompanyFeatureView) -> Any?> =
             mapOf(
                 "domain" to CompanyFeatureView::domain,
@@ -50,36 +52,78 @@ class RecommendFeatureService(
         val feature: CompanyFeatureView,
     )
 
+    private class Companies(
+        val companyIds: Map<Long, Long>,
+        val values: Map<Long, CompanyValues>,
+    ) {
+        fun of(posting: FeaturePosting): CompanyValues? = companyIds[posting.id]?.let(values::get)
+
+        fun idOf(posting: FeaturePosting): Long? = companyIds[posting.id]
+
+        fun isReadable(posting: FeaturePosting): Boolean = idOf(posting)?.let(values::containsKey) ?: true
+    }
+
     fun refresh(): FeatureRefresh {
         val postings = store.findPostings()
-        val companyOf = companyQuery.findByPostingIds(postings.map { it.id })
-        val companies = companyOf.values.distinctBy { it.id }
-        val values = companies.mapNotNull { company -> read(company)?.let { company.id to it } }.toMap()
-        // 못 읽은 회사를 «회사 모름» 으로 덮어쓰지 않게 뺌
-        val readable = postings.filter { posting -> companyOf[posting.id]?.let { it.id in values } ?: true }
-
-        fun valuesOf(posting: FeaturePosting) = companyOf[posting.id]?.let { values[it.id] }
-        val memberIds = store.findMemberIds()
-        val changed =
-            memberIds.sumOf { memberId ->
-                val judge = judgeReader.read(memberId)
-                val features =
-                    readable.associate { posting ->
-                        val company = valuesOf(posting)
-                        posting.id to RecommendFeature(company?.feature, judge.judge(posting, company?.brief))
-                    }
-                store.upsert(memberId, features)
-            }
-        val open = postings.filter { it.isOpen }.map { valuesOf(it)?.feature }
+        val companies = readCompanies(postings)
+        val changes = store.findMemberIds().map { saveMember(it, postings, companies) }
+        val open = postings.filter { it.isOpen }.map { companies.of(it)?.feature }
+        val companyCount =
+            companies.companyIds.values
+                .distinct()
+                .size
         return FeatureRefresh(
             openPostings = open.size,
-            companies = companies.size,
-            salaryCompanies = values.values.count { it.feature.averageSalary != null },
-            brokenCompanies = companies.size - values.size,
-            members = memberIds.size,
-            changed = changed,
+            companies = companyCount,
+            salaryCompanies = companies.values.values.count { it.feature.averageSalary != null },
+            brokenCompanies = companyCount - companies.values.size,
+            members = changes.size,
+            failedMembers = changes.count { it == null },
+            changed = changes.sumOf { it ?: 0 },
             filledPercent = filledPercent(open),
         )
+    }
+
+    /** 원본 JSON 은 묶음마다 버리고 계산한 값만 남김. 공고가 늘어도 한 번에 올리는 양이 같음 */
+    private fun readCompanies(postings: List<FeaturePosting>): Companies {
+        val companyIds = mutableMapOf<Long, Long>()
+        val values = mutableMapOf<Long, CompanyValues>()
+        postings.chunked(READ_SIZE).forEach { chunk ->
+            val records = companyQuery.findByPostingIds(chunk.map { it.id })
+            records.forEach { (postingId, company) -> companyIds[postingId] = company.id }
+            records.values
+                .distinctBy { it.id }
+                .filter { it.id !in values }
+                .forEach { company -> read(company)?.let { values[company.id] = it } }
+        }
+        return Companies(companyIds, values)
+    }
+
+    /** @return 바뀐 공고 수. 한 회원의 기준이 깨져도 나머지 회원은 계산해야 해서 실패는 null */
+    private fun saveMember(
+        memberId: Long,
+        postings: List<FeaturePosting>,
+        companies: Companies,
+    ): Int? =
+        runCatching {
+            val judge = judgeReader.read(memberId)
+            val features =
+                writable(memberId, postings, companies).associate { posting ->
+                    val company = companies.of(posting)
+                    posting.id to RecommendFeature(company?.feature, judge.judge(posting, company?.brief))
+                }
+            writeService.save(memberId, features)
+        }.onFailure { log.error("[RECOMMEND_MEMBER_FAILED] memberId={}", memberId, it) }.getOrNull()
+
+    /** 못 읽은 회사의 공고는 앞서 저장한 값을 둠. 다른 회사의 값이면 «회사 모름» 으로 바꿈 */
+    private fun writable(
+        memberId: Long,
+        postings: List<FeaturePosting>,
+        companies: Companies,
+    ): List<FeaturePosting> {
+        if (postings.all(companies::isReadable)) return postings
+        val saved = store.findCompanyIds(memberId)
+        return postings.filter { companies.isReadable(it) || saved[it.id] != companies.idOf(it) }
     }
 
     private fun filledPercent(features: List<CompanyFeatureView?>): Map<String, Int> =

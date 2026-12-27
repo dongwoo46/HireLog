@@ -1,6 +1,5 @@
 package com.hirelog.api.recommend.application.profile
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.hirelog.api.recommend.application.profile.port.CareerProfileStore
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,6 +23,6 @@ class CareerProfileService(
     @Transactional
     fun save(
         memberId: Long,
-        file: JsonNode,
+        file: ByteArray,
     ) = store.replace(memberId, parser.parse(file))
 }

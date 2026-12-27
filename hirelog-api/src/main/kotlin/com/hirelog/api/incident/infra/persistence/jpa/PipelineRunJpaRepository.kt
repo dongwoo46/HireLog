@@ -34,6 +34,11 @@ interface PipelineRunJpaRepository : JpaRepository<PipelineRun, Long> {
 
     @Query(
         value = """
+        WITH interrupted AS (
+            UPDATE pipeline_run SET status = 'FAILED', finished_at = timezone('Asia/Seoul', now())
+             WHERE job_name = :jobName AND status = 'RUNNING'
+               AND started_at < timezone('Asia/Seoul', now()) - interval '50 minutes'
+        )
         INSERT INTO pipeline_run (job_name, status, started_at)
         VALUES (:jobName, 'RUNNING', timezone('Asia/Seoul', now())) RETURNING id
         """,

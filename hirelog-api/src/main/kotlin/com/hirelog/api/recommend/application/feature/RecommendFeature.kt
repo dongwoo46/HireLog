@@ -28,6 +28,7 @@ data class FeatureRefresh(
     val salaryCompanies: Int,
     val brokenCompanies: Int,
     val members: Int,
+    val failedMembers: Int,
     val changed: Int,
     val filledPercent: Map<String, Int>,
 )

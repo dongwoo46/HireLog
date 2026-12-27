@@ -72,7 +72,15 @@ class CompanyFeatureReader(
             ventureReader.read(company)
                 ?: return falseIf(company.isUnmatched(CompanyDataSource.VENTURE, CompanyNoMatchReason.NOT_LISTED))
         val today = LocalDate.now()
-        return venture.certificates.any { it.endsOn?.isBefore(today) == false }
+        val endDates = venture.certificates.map { it.endsOn }
+        return when {
+            endDates.any { it?.isBefore(today) == false } -> true
+
+            // 끝나는 날을 못 읽은 확인서가 있으면 만료됐다고 말할 수 없음
+            endDates.isEmpty() || null in endDates -> null
+
+            else -> false
+        }
     }
 
     private fun CompanyRecord.isUnmatched(

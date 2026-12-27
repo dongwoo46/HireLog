@@ -17,6 +17,11 @@ enum class BusinessErrorCode(
         code = "INVALID_REQUEST_PARAMETER",
         defaultMessage = "요청 파라미터가 올바르지 않습니다.",
     ),
+    CAREER_PROFILE_TOO_LARGE(
+        status = HttpStatus.PAYLOAD_TOO_LARGE,
+        code = "CAREER_PROFILE_TOO_LARGE",
+        defaultMessage = "커리어 파일이 6MB보다 커요.",
+    ),
     LOGIN_REQUIRED(
         status = HttpStatus.UNAUTHORIZED,
         code = "LOGIN_REQUIRED",
