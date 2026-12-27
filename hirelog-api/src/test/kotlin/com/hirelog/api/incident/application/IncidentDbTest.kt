@@ -7,6 +7,7 @@ import com.hirelog.api.common.exception.EntityNotFoundException
 import com.hirelog.api.incident.application.port.PipelineRunQuery
 import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.incident.domain.IncidentStatus
+import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -25,17 +26,18 @@ import org.springframework.jdbc.core.JdbcTemplate
 @Import(IncidentDbTest.IncidentConfig::class)
 @DisplayName("장애 기록 DB 테스트")
 class IncidentDbTest : PostgresJpaTestBase() {
-
     @Configuration
     @AutoConfigurationPackage(basePackages = ["com.hirelog.api"])
     @ComponentScan(
         "com.hirelog.api.incident.infra.persistence.jpa",
         "com.hirelog.api.member.infra.persistence",
-        "com.hirelog.api.notification.infra.persistence"
+        "com.hirelog.api.notification.infra.persistence",
     )
     @Import(
-        QuerydslConfig::class, IncidentWriteService::class,
-        IncidentReadService::class, IncidentNotifyService::class
+        QuerydslConfig::class,
+        IncidentWriteService::class,
+        IncidentReadService::class,
+        IncidentNotifyService::class,
     )
     class IncidentConfig {
         @Bean
@@ -59,24 +61,35 @@ class IncidentDbTest : PostgresJpaTestBase() {
 
     private val kind = IncidentKind.POSTING_STORE_FAILED
 
-    private fun insertMember(name: String, role: String, status: String = "ACTIVE") {
+    private fun insertMember(
+        name: String,
+        role: String,
+        status: String = "ACTIVE",
+    ) {
         jdbc.update(
             """
             INSERT INTO member (email, username, role, status, created_at, updated_at, version)
             VALUES (?, ?, ?, ?, now(), now(), 0)
             """,
-            "$name@example.com", name, role, status
+            "$name@example.com",
+            name,
+            role,
+            status,
         )
     }
 
-    private fun insertRun(status: String, hoursAgo: Int) {
+    private fun insertRun(
+        status: String,
+        hoursAgo: Int,
+    ) {
         jdbc.update(
             """
             INSERT INTO pipeline_run (job_name, status, started_at, finished_at)
             VALUES ('wanted-crawl', ?, timezone('Asia/Seoul', now()) - make_interval(hours => ?),
                     timezone('Asia/Seoul', now()))
             """,
-            status, hoursAgo
+            status,
+            hoursAgo,
         )
     }
 
@@ -100,12 +113,23 @@ class IncidentDbTest : PostgresJpaTestBase() {
     @DisplayName("해결 처리는 두 번 눌러도 되고, 없는 장애면 오류다")
     fun resolvesByAdmin() {
         writeService.raise(kind, "장애")
-        val id = readService.findPage(null, 0, 20).items.single().id
+        val id =
+            readService
+                .findPage(null, 0, 20)
+                .items
+                .single()
+                .id
 
         repeat(2) { writeService.resolveByAdmin(id) }
 
-        assertThat(readService.findPage(IncidentStatus.RESOLVED, 0, 20).items.single().resolution?.name)
-            .isEqualTo("MANUAL")
+        assertThat(
+            readService
+                .findPage(IncidentStatus.RESOLVED, 0, 20)
+                .items
+                .single()
+                .resolution
+                ?.name,
+        ).isEqualTo("MANUAL")
         assertThatThrownBy { writeService.resolveByAdmin(id + 1) }.isInstanceOf(EntityNotFoundException::class.java)
     }
 
@@ -131,7 +155,13 @@ class IncidentDbTest : PostgresJpaTestBase() {
         writeService.raise(kind, "장애")
 
         assertThat(notifyService.notifyNext()).isNull()
-        assertThat(readService.findPage(null, 0, 20).items.single().notifiedAt).isNull()
+        assertThat(
+            readService
+                .findPage(null, 0, 20)
+                .items
+                .single()
+                .notifiedAt,
+        ).isNull()
     }
 
     @Test
@@ -164,7 +194,7 @@ class IncidentDbTest : PostgresJpaTestBase() {
         insertRun("SUCCEEDED", 2)
         insertRun("BLOCKED", 1)
         jdbc.update(
-            """UPDATE pipeline_run SET metrics = '{"details":{"saved":20,"failed":1}}' WHERE status = 'SUCCEEDED'"""
+            """UPDATE pipeline_run SET metrics = '{"details":{"saved":20,"failed":1}}' WHERE status = 'SUCCEEDED'""",
         )
 
         assertThat(notifyService.notifyNextSucceededRun()).isTrue()
@@ -248,5 +278,7 @@ class IncidentDbTest : PostgresJpaTestBase() {
 
         assertThat(page.items.map { it.status.name }).containsExactly("BLOCKED", "FAILED")
         assertThat(page.totalElements).isEqualTo(3)
+        assertThat(readService.findRuns(0, 2, PipelineRun.RECOMMEND_VECTOR).items).isEmpty()
+        assertThatThrownBy { readService.findRuns(0, 2, "other") }.isInstanceOf(IllegalArgumentException::class.java)
     }
 }

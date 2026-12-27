@@ -7,7 +7,7 @@ from typing import Any, Dict, List, NamedTuple, Optional
 from psycopg.types.json import Jsonb
 
 from crawl.database import connect
-from crawl.run_report import Judgement, RunStatus
+from crawl.run_report import Incident, Judgement, RunStatus
 
 # Spring 의 WANTED_CRAWL 과 같은 값
 JOB_NAME = "wanted-crawl"
@@ -31,6 +31,11 @@ RETURNING id, (metrics ->> 'last_candidate_id')::bigint
 _SELECT_HISTORY_SQL = """
 SELECT metrics FROM pipeline_run
  WHERE job_name = %s AND id < %s ORDER BY id DESC LIMIT 100
+"""
+_CLOSE_OPEN_SQL = """
+UPDATE pipeline_run
+   SET status = 'FAILED', finished_at = timezone('Asia/Seoul', now())
+ WHERE job_name = %s AND status = 'RUNNING'
 """
 _FINISH_SQL = """
 UPDATE pipeline_run
@@ -93,6 +98,22 @@ def unread_after(history: List[Dict[str, Any]], source_list: str) -> Optional[in
                 starts.append(recorded["unread_after"])
             break
     return min(starts, default=None)
+
+
+def close_open_runs(
+    dsn: str, job_name: str, incident: Optional[Incident] = None
+) -> None:
+    """결과를 못 남기고 끝난 실행을 실패로 닫음. 멈춘 까닭이 있으면 장애로 올림."""
+    with connect(dsn) as connection:
+        connection.execute(_CLOSE_OPEN_SQL, (job_name,))
+        if incident is not None:
+            connection.execute(_RAISE_SQL, (job_name, Jsonb([incident._asdict()])))
+
+
+def resolve_incidents(dsn: str, job_name: str, types: List[str]) -> None:
+    """실행 기록을 남기지 않는 회차에서 풀린 장애를 닫음."""
+    with connect(dsn) as connection:
+        connection.execute(_RESOLVE_SQL, (job_name, types))
 
 
 def finish_run(

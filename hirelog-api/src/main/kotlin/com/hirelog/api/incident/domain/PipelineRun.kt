@@ -14,7 +14,7 @@ import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 
 /**
- * 수집 실행 기록 한 건. 쓰는 쪽은 수집기(Python)뿐
+ * 정기 작업의 실행 기록 한 건. 수집기(Python)와 PipelineRunWriteService 가 SQL 로 씀
  */
 @Entity
 @Immutable
@@ -49,5 +49,14 @@ class PipelineRun protected constructor(
     companion object {
         /** 수집기의 run_repository.JOB_NAME 과 같은 값 */
         const val WANTED_CRAWL = "wanted-crawl"
+
+        /** 추천에 쓸 회사 값과 비교값 계산. Spring 이 씀 */
+        const val RECOMMEND_FEATURE = "recommend-feature"
+
+        /** 공고의 줄별 벡터 계산. 수집기의 vector_runner.JOB_NAME 과 같은 값 */
+        const val RECOMMEND_VECTOR = "recommend-vector"
+
+        /** 관리자가 볼 수 있는 작업 */
+        val VISIBLE_JOBS = setOf(WANTED_CRAWL, RECOMMEND_FEATURE, RECOMMEND_VECTOR)
     }
 }

@@ -42,9 +42,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 # ─────────────────────────────────────────────────────────────────
 # Embedding 모델 사전 다운로드
 #  런타임 네트워크 없이 모델 로드 가능
+#  실행 사용자(home=/app)가 읽는 자리. 기본 자리(/root)에 받으면 실행 때 다시 받음
 # ─────────────────────────────────────────────────────────────────
+ENV HF_HOME=/app/.cache/huggingface
 ARG EMBEDDING_MODEL=jhgan/ko-sroberta-multitask
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')"
+# 추천용 모델. 이름과 판은 src/recommend/embedding_model.py 와 같은 값
+ARG RECOMMEND_MODEL=intfloat/multilingual-e5-small
+ARG RECOMMEND_MODEL_REVISION=614241f622f53c4eeff9890bdc4f31cfecc418b3
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${RECOMMEND_MODEL}', revision='${RECOMMEND_MODEL_REVISION}')"
 
 # ─────────────────────────────────────────────────────────────────
 # Playwright Chromium + 시스템 의존성 설치, apt 정리
