@@ -25,6 +25,7 @@ import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { jdSummaryService } from "../services/jdSummaryService";
 import { reportService } from "../services/reportService";
+import { recordJobEvent } from "../hooks/useJobEvents";
 import { useAuthStore } from "../store/authStore";
 import {
   HIRING_STAGE_LABELS,
@@ -41,6 +42,7 @@ import {
 import { CompanyInfoSection } from "../components/CompanyInfoSection";
 import { PostingText } from "../components/PostingText";
 import { PostingHeader } from "../components/jobs/PostingHeader";
+import { JobRatingControl } from "../components/jobs/rating/JobRatingControl";
 import { ReviewFormFields } from "../components/jobs/ReviewFormFields";
 import { DynamicStarDisplay } from "../components/jobs/StarRating";
 import { type StageRecords } from "../components/jobs/hiringStages";
@@ -261,7 +263,6 @@ const JobSummaryDetailPage = () => {
         activeStage,
         note.trim(),
         stageResult,
-        jd.memberSaveType,
       );
       setJd((prev) => (prev ? { ...prev, memberSaveType: "APPLY" } : prev));
       toast.success(
@@ -523,6 +524,16 @@ const JobSummaryDetailPage = () => {
             setCorrectedPosition({ positionId, positionName })
           }
         />
+
+        <div className="mb-8 flex flex-wrap items-center gap-3">
+          <span className="text-sm font-bold text-gray-900">내 평점</span>
+          <JobRatingControl
+            jobSummaryId={jd.id}
+            title={`${jd.brandName} · ${jd.brandPositionName}`}
+            saved={jd.rating}
+            size={24}
+          />
+        </div>
 
         <div className="mb-8 flex gap-6 border-b text-sm font-bold">
           <TabButton
@@ -871,6 +882,9 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
       {jd.sourceUrl && (
         <a
           href={jd.sourceUrl}
+          onClick={() =>
+            recordJobEvent({ jobSummaryId: jd.id, kind: "SOURCE_OPENED" })
+          }
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-2 w-fit rounded-2xl border border-[#3FB6B2]/30 bg-[#3FB6B2]/5 px-4 py-2.5 text-sm font-bold text-[#3FB6B2] transition-all hover:bg-[#3FB6B2]/10 hover:border-[#3FB6B2]/50"

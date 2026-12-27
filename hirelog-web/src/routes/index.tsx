@@ -6,6 +6,7 @@ import SignupPage from "../pages/SignupPage";
 import PasswordResetPage from "../pages/PasswordResetPage";
 import RecoveryPage from "../pages/RecoveryPage";
 import ServiceIntroPage from "../pages/ServiceIntroPage";
+import JobRatingPage from "../pages/JobRatingPage";
 import JobSummaryListPage from "../pages/JobSummaryListPage";
 import JobSummaryDetailPage from "../pages/JobSummaryDetailPage";
 import JobSummaryRequestPage from "../pages/JobSummaryRequestPage";
@@ -75,6 +76,10 @@ export const router = createBrowserRouter([
           {
             path: "jd",
             element: <JobSummaryListPage />,
+          },
+          {
+            path: "jd/rate",
+            element: <JobRatingPage />,
           },
           {
             path: "jd/:id",

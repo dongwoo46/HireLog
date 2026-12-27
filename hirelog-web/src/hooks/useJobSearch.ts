@@ -29,45 +29,49 @@ const useReachEnd = (onReach: () => void) => {
   return sentinelRef;
 };
 
+interface Page {
+  items: JobSummaryView[];
+  hasNext: boolean;
+  nextCursor: string | null;
+}
+
+const EMPTY_PAGE: Page = { items: [], hasNext: false, nextCursor: null };
+
+const fetchPage = async (
+  req: JobSummarySearchReq,
+  cursor?: string | null,
+): Promise<Page> => {
+  const result = await jdSummaryService.search({
+    ...req,
+    size: PAGE_SIZE,
+    cursor: cursor || undefined,
+  });
+  return {
+    items: result?.items || [],
+    hasNext: result?.hasNext || false,
+    nextCursor: result?.nextCursor || null,
+  };
+};
+
 /** 조건이 바뀌면 처음부터, 화면 끝에 닿으면 다음 쪽을 읽는 공고 목록. req 는 내용이 같으면 같은 객체여야 함 */
 export const useJobSearch = (req: JobSummarySearchReq) => {
-  const [jds, setJds] = useState<JobSummaryView[]>([]);
+  const [page, setPage] = useState(EMPTY_PAGE);
   const [isLoading, setIsLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-
-  const fetchPage = useCallback(
-    async (cursor?: string | null) => {
-      const result = await jdSummaryService.search({
-        ...req,
-        size: PAGE_SIZE,
-        cursor: cursor || undefined,
-      });
-      return {
-        items: result?.items || [],
-        hasNext: result?.hasNext || false,
-        nextCursor: result?.nextCursor || null,
-      };
-    },
-    [req],
-  );
+  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const fetchFirst = async () => {
       setIsLoading(true);
-      setJds([]);
-      setNextCursor(null);
-      setHasNext(false);
+      setPage(EMPTY_PAGE);
+      setHasFailed(false);
       try {
-        const page = await fetchPage();
-        if (cancelled) return;
-        setJds(page.items);
-        setHasNext(page.hasNext);
-        setNextCursor(page.nextCursor);
+        const first = await fetchPage(req);
+        if (!cancelled) setPage(first);
       } catch (error) {
         console.error(error);
+        if (!cancelled) setHasFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -76,33 +80,46 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     return () => {
       cancelled = true;
     };
-  }, [fetchPage]);
+  }, [req]);
 
+  const { hasNext, nextCursor } = page;
   const fetchMore = useCallback(async () => {
     if (!hasNext || isFetchingMore || isLoading) return;
     setIsFetchingMore(true);
     try {
-      const page = await fetchPage(nextCursor);
-      setJds((prev) => [...prev, ...page.items]);
-      setHasNext(page.hasNext);
-      setNextCursor(page.nextCursor);
+      const next = await fetchPage(req, nextCursor);
+      // 읽는 사이 조건이 바뀌었으면 옛 조건의 공고라 버림
+      setPage((prev) =>
+        prev.nextCursor === nextCursor
+          ? { ...next, items: [...prev.items, ...next.items] }
+          : prev,
+      );
     } catch (error) {
       console.error(error);
     } finally {
       setIsFetchingMore(false);
     }
-  }, [hasNext, isFetchingMore, isLoading, nextCursor, fetchPage]);
+  }, [hasNext, isFetchingMore, isLoading, nextCursor, req]);
 
   const markUnsaved = useCallback((id: number) => {
-    setJds((prev) =>
-      prev.map((item) =>
+    setPage((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
         item.id === id
           ? { ...item, isSaved: false, memberSaveType: "UNSAVED" }
           : item,
       ),
-    );
+    }));
   }, []);
 
   const sentinelRef = useReachEnd(fetchMore);
-  return { jds, isLoading, isFetchingMore, hasNext, sentinelRef, markUnsaved };
+  return {
+    jds: page.items,
+    isLoading,
+    hasFailed,
+    isFetchingMore,
+    hasNext,
+    sentinelRef,
+    markUnsaved,
+  };
 };
