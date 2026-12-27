@@ -137,3 +137,82 @@ test("지금 하지 않는 방식만 새 경험이고 하는 방식은 지금 �
   );
   assert.deepEqual(gains.current, ["Spring Boot", "배포 자동화"]);
 });
+
+const employees = (value: number) => ({ type: "EMPLOYEES" as const, value });
+const sales = (value: number) => ({ type: "SALES" as const, value });
+
+test("추정 연봉과 영업이익은 양쪽 값이 있으면 금액 차이를 낸다", () => {
+  const profit = (value: number) => ({
+    type: "OPERATING_PROFIT" as const,
+    value,
+  });
+  const view = comparison({
+    mine: company({
+      metrics: [salary("ESTIMATED_SALARY", 49_000_000), profit(300_000_000)],
+    }),
+    theirs: company({
+      metrics: [salary("ESTIMATED_SALARY", 61_000_000), profit(300_000_000)],
+    }),
+  });
+  assert.deepEqual(rowOf(view, "추정 연봉")?.diff, {
+    text: "+1,200만",
+    tone: "good",
+  });
+  assert.deepEqual(rowOf(view, "영업이익")?.diff, {
+    text: "같음",
+    tone: "plain",
+  });
+});
+
+test("인원과 매출은 배수 아래에 실제 차이를 함께 적는다", () => {
+  const view = comparison({
+    mine: company({ metrics: [employees(100), sales(5_000_000_000)] }),
+    theirs: company({ metrics: [employees(270), sales(3_000_000_000)] }),
+    employeesRatio: 2.7,
+    salesRatio: 0.6,
+  });
+  assert.deepEqual(rowOf(view, "인원")?.diff, {
+    text: "2.7배",
+    note: "+170명",
+    tone: "good",
+  });
+  assert.deepEqual(rowOf(view, "매출")?.diff, {
+    text: "0.6배",
+    note: "-20억",
+    tone: "bad",
+  });
+});
+
+test("1인당 매출은 매출을 인원으로 나눠 차이를 낸다", () => {
+  const view = comparison({
+    mine: company({ metrics: [employees(100), sales(10_000_000_000)] }),
+    theirs: company({ metrics: [employees(100), sales(30_000_000_000)] }),
+  });
+  const row = rowOf(view, "1인당 매출");
+  assert.equal(row?.mine?.text, "1억");
+  assert.deepEqual(row?.diff, { text: "+2억", tone: "good" });
+});
+
+test("퇴사율은 낮을수록 좋게 보고 기간이 다르면 차이를 내지 않는다", () => {
+  const side = (left: number, months = 12) =>
+    company({
+      metrics: [employees(100)],
+      turnover: { hired: 5, left, months },
+    });
+  const row = rowOf(comparison({ mine: side(20), theirs: side(10) }), "퇴사율");
+  assert.deepEqual(row?.theirs, { text: "10%", note: "최근 1년, 10명" });
+  assert.deepEqual(row?.diff, { text: "10%p 낮음", tone: "good" });
+  const other = comparison({ mine: side(20), theirs: side(10, 7) });
+  assert.equal(rowOf(other, "퇴사율")?.diff, undefined);
+});
+
+test("설립 연도가 둘 다 있으면 업력 차이를 적는다", () => {
+  const view = comparison({
+    mine: company({ foundedYear: 2019 }),
+    theirs: company({ foundedYear: 2012 }),
+  });
+  assert.deepEqual(rowOf(view, "설립, 벤처 확인")?.diff, {
+    text: "7년 더 오래",
+    tone: "plain",
+  });
+});
