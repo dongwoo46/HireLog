@@ -8,6 +8,7 @@ from crawl.nps_match import (
     is_same_address,
     normalize_name,
     search_names,
+    with_former_name,
 )
 
 WANTED = {
@@ -53,6 +54,22 @@ class NameTest(unittest.TestCase):
         self.assertEqual(
             search_names("가나 다라(마바)"), ["가나 다라", "가나다라", "마바"]
         )
+
+
+class FormerNameTest(unittest.TestCase):
+    def test_지금_이름으로_없으면_옛_이름으로_찾게_된다(self):
+        cases = (
+            ("옛회사", ["새회사", "옛회사"]),
+            ("(주)옛회사", ["새회사", "옛회사"]),
+            ("㈜옛회사(Old)", ["새회사", "옛회사"]),
+            ("", ["새회사"]),
+            (None, ["새회사"]),
+        )
+        for former, expected in cases:
+            with self.subTest(former=former):
+                self.assertEqual(
+                    search_names(with_former_name("새회사", former)), expected
+                )
 
 
 class AddressTest(unittest.TestCase):

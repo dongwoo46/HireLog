@@ -27,15 +27,20 @@ NPS = {"months": {"202611": {"employees": 70}}}
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class GovRepositoryDbTest(unittest.TestCase):
     def setUp(self):
+        # 남겨 두면 다른 시험이 company_profile 을 못 지움
+        self.addCleanup(self.execute, "DROP TABLE IF EXISTS member_job_preference")
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS member_company_interest, member, company_source_data, company_profile;"
+                "DROP TABLE IF EXISTS member_job_preference, member_company_interest, member,"
+                " company_source_data, company_profile;"
                 "CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL)"
             )
             for name in (
                 "V23__create_company_profile",
                 "V29__add_no_match_to_company_source_data",
                 "V31__create_member_company_interest",
+                "V32__create_member_job_preference",
+                "V40__add_current_company_registration",
             ):
                 sql = (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
                 connection.execute(sql)
@@ -233,3 +238,62 @@ class GovRepositoryDbTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def work_at(self, profile_id=None, external_id=None, former_name=None):
+        """지금 막 등록한 지금 회사"""
+        self.query(
+            "WITH added AS (INSERT INTO member (role) VALUES ('USER') RETURNING id)"
+            " INSERT INTO member_job_preference (member_id, skills, wanted_domains,"
+            " avoided_domains, current_company_profile_id, current_company_external_id,"
+            " current_company_former_name, current_company_registered_at, created_at, updated_at)"
+            " SELECT id, '[]', '[]', '[]', %s, %s, %s, timezone('Asia/Seoul', now()), now(), now()"
+            " FROM added RETURNING member_id",
+            profile_id,
+            external_id,
+            former_name,
+        )
+
+    def test_누군가의_지금_회사는_맨_앞이고_제외했어도_고른다(self):
+        first, second, third = self.add("1"), self.add("2"), self.add("3")
+        self.query(
+            "WITH added AS (INSERT INTO member (role) VALUES ('ADMIN') RETURNING id)"
+            " INSERT INTO member_company_interest"
+            " (member_id, company_profile_id, level, created_at, updated_at)"
+            " SELECT id, %s, 'EXCLUDED', now(), now() FROM added RETURNING id",
+            first,
+        )
+        self.assertEqual(self.ids(), [third, second])
+
+        self.work_at(external_id="1")
+
+        self.assertEqual(self.ids(), [first, third, second])
+
+    def test_옛_이름은_지금_이름_뒤에_괄호로_붙인다(self):
+        picked, plain = self.add("1", "새회사"), self.add("2", "다른회사")
+        self.work_at(profile_id=picked, former_name="(주)옛회사")
+
+        names = {target.profile_id: target.name for target in self.targets()}
+
+        self.assertEqual(names, {picked: "새회사 (옛회사)", plain: "다른회사"})
+
+    def test_등록보다_먼저_확인_못_한_출처는_바로_다시_찾는다(self):
+        profile_id = self.add("1")
+        repo.save_no_match(DSN, profile_id, "NPS", "NAME_NOT_FOUND")
+        self.age("fetched_at", "1 day")
+        self.assertEqual(self.ids(), [])
+
+        self.work_at(profile_id=profile_id)
+        self.assertEqual(self.ids(), [profile_id])
+
+        repo.save_no_match(DSN, profile_id, "NPS", "NAME_NOT_FOUND")
+        self.assertEqual(self.ids(), [])
+
+    def test_다시_찾기가_거듭_실패하면_12시간을_기다린다(self):
+        profile_id = self.add("1")
+        repo.save_no_match(DSN, profile_id, "NPS", "NAME_NOT_FOUND")
+        self.age("fetched_at", "1 day")
+        self.work_at(profile_id=profile_id)
+        for _ in range(3):
+            repo.record_gov_failure(DSN, profile_id, "NPS", "timeout")
+
+        self.assertEqual(self.ids(), [])

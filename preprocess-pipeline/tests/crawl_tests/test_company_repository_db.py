@@ -23,15 +23,20 @@ PAYLOAD = {"info": {"name": "회사"}, "summary": None}
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class CompanyRepositoryDbTest(unittest.TestCase):
     def setUp(self):
+        # 남겨 두면 다른 시험이 company_profile 을 못 지움
+        self.addCleanup(self.execute, "DROP TABLE IF EXISTS member_job_preference")
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS member_company_interest, company_source_data,"
-                " company_profile, crawl_candidate"
+                "DROP TABLE IF EXISTS member_job_preference, member_company_interest, member,"
+                " company_source_data, company_profile, crawl_candidate;"
+                "CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL)"
             )
             for name in (
                 "V14__create_crawl_candidate",
                 "V15__add_crawl_candidate_detail",
                 "V23__create_company_profile",
+                "V32__create_member_job_preference",
+                "V40__add_current_company_registration",
             ):
                 sql = (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
                 connection.execute(sql)
@@ -122,3 +127,43 @@ class CompanyRepositoryDbTest(unittest.TestCase):
         )
 
         self.assertEqual(self.ids(), ["20"])
+
+    def register(self, external_id):
+        self.execute(
+            "WITH added AS (INSERT INTO member (role) VALUES ('USER') RETURNING id)"
+            " INSERT INTO member_job_preference (member_id, skills, wanted_domains,"
+            " avoided_domains, current_company_external_id, created_at, updated_at)"
+            f" SELECT id, '[]', '[]', '[]', '{external_id}', now(), now() FROM added"
+        )
+
+    def test_누가_등록한_지금_회사는_공고가_없어도_맨_앞에_고른다(self):
+        self.add_posting(1, 10)
+        self.register("30")
+        self.register("30")
+
+        self.assertEqual(self.ids(), ["30", "10"])
+        self.assertEqual(self.ids(limit=1), ["30"])
+
+    def test_등록한_회사에_공고가_있으면_한_번만_고르고_공고의_이름을_쓴다(self):
+        self.add_posting(1, 10, name="공고회사")
+        self.add_posting(2, 20)
+        self.register("10")
+
+        targets = repo.fetch_company_targets(DSN, 10)
+
+        self.assertEqual([t.external_id for t in targets], ["10", "20"])
+        self.assertEqual(targets[0].name, "공고회사")
+
+    def test_이미_모은_회사는_등록해도_다시_고르지_않는다(self):
+        repo.save_company(DSN, CompanyTarget("30", "회사"), PAYLOAD)
+        self.register("30")
+
+        self.assertEqual(self.ids(), [])
+
+    def test_이름을_모르는_실패는_알던_이름을_지우지_않는다(self):
+        repo.record_company_failure(DSN, CompanyTarget("30", "회사"), "x", gone=False)
+        repo.record_company_failure(DSN, CompanyTarget("30", ""), "x", gone=False)
+
+        with psycopg.connect(DSN) as connection:
+            names = connection.execute("SELECT name FROM company_profile").fetchall()
+        self.assertEqual(names, [("회사",)])

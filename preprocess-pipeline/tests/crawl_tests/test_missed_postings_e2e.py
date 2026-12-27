@@ -27,6 +27,8 @@ _TABLES = (
     "V20__add_gone_count_to_crawl_candidate",
     "V23__create_company_profile",
     "V31__create_member_company_interest",
+    "V32__create_member_job_preference",
+    "V40__add_current_company_registration",
 )
 _PAGE_SIZE = 20
 _LIST = "development:0-5"
@@ -104,10 +106,16 @@ class _FakeWanted:
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class MissedPostingsE2eTest(unittest.TestCase):
+    def execute(self, sql):
+        with psycopg.connect(DSN) as connection:
+            connection.execute(sql)
+
     def setUp(self):
+        # 남겨 두면 다른 시험이 company_profile 을 못 지움
+        self.addCleanup(self.execute, "DROP TABLE IF EXISTS member_job_preference")
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS crawl_candidate, pipeline_run, system_incident,"
+                "DROP TABLE IF EXISTS member_job_preference, crawl_candidate, pipeline_run, system_incident,"
                 " member_company_interest, member, company_source_data, company_profile;"
                 "CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL)"
             )

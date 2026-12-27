@@ -10,6 +10,7 @@ from crawl.company_repository import (
     save_source_data,
 )
 from crawl.database import connect
+from crawl.nps_match import with_former_name
 
 SOURCE_NPS = "NPS"
 # 국민연금 값으로 계산한 추정값
@@ -19,8 +20,19 @@ SOURCE_DART = "DART"
 SOURCE_VENTURE = "VENTURE"
 
 # 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 30일마다 다시 읽음
+# 회원의 지금 회사. 관리자가 제외했어도 읽고, 먼저 읽음
+# 등록보다 먼저 «확인 못 함» 으로 끝난 출처는 30일을 기다리지 않음. 옛 이름을 적은 효과가 바로 나야 함
 _SELECT_TARGETS_SQL = f"""
-SELECT profile.id, profile.name,
+WITH current_company AS (
+    SELECT COALESCE(preference.current_company_profile_id, registered.id) AS profile_id,
+           max(preference.current_company_registered_at) AS registered_at,
+           max(preference.current_company_former_name) AS former_name
+      FROM member_job_preference preference
+      LEFT JOIN company_profile registered
+        ON registered.platform = 'WANTED' AND registered.external_id = preference.current_company_external_id
+     GROUP BY 1
+)
+SELECT profile.id, profile.name, mine.former_name,
        (SELECT jsonb_object_agg(collected.source, collected.payload)
           FROM company_source_data collected
          WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED')
@@ -30,13 +42,15 @@ SELECT profile.id, profile.name,
    AND basis.source = %s AND basis.status = 'FETCHED'
   LEFT JOIN company_source_data own
     ON own.company_profile_id = profile.id AND own.source = %s
+  LEFT JOIN current_company mine ON mine.profile_id = profile.id
  WHERE (own.id IS NULL
     OR ((own.status = 'PENDING'
-         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days')
+         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days'
+         OR (own.status = 'NO_MATCH' AND own.fetched_at < mine.registered_at))
         AND (own.attempt_count < 3
              OR own.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
-   AND profile.id NOT IN ({EXCLUDED_COMPANY_IDS_SQL})
- ORDER BY COALESCE(own.attempt_count, 0), own.fetched_at NULLS FIRST, profile.id DESC
+   AND (mine.profile_id IS NOT NULL OR profile.id NOT IN ({EXCLUDED_COMPANY_IDS_SQL}))
+ ORDER BY mine.profile_id IS NULL, COALESCE(own.attempt_count, 0), own.fetched_at NULLS FIRST, profile.id DESC
  LIMIT %s
 """
 # 이미 모은 값은 그대로 둠
@@ -93,7 +107,10 @@ def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[Gov
         rows = connection.execute(
             _SELECT_TARGETS_SQL, (basis, source, limit)
         ).fetchall()
-        return [GovTarget(*row) for row in rows]
+        return [
+            GovTarget(profile_id, with_former_name(name, former_name), payloads)
+            for profile_id, name, former_name, payloads in rows
+        ]
 
 
 def save_gov_data(
