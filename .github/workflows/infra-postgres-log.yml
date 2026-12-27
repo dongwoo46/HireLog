@@ -1,0 +1,42 @@
+name: Infra Postgres Log
+
+# 느린 쿼리 로그에 바인딩 값(커리어 벡터, 연봉 차이)을 남기지 않게 함. 재시작 없이 적용
+# postgresql.conf 와 같은 값. infra.yml 은 파일만 바꾸고 DB 가 다시 읽는 단계가 없음
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 없으면: 커리어 파일을 올릴 때 1초 넘는 쿼리의 값이 DB 로그 파일에 남음
+      - name: Hide bind values from the slow query log
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -eu
+            sql() {
+              # pg_hba.conf 가 컨테이너 안 접속에도 비밀번호를 요구. 컨테이너의 환경변수를 써서 서버 명령줄에 안 보임
+              docker exec postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -tAc "$1"' sh "$1"
+            }
+
+            sql "ALTER SYSTEM SET log_parameter_max_length = 0" > /dev/null
+            sql "SELECT pg_reload_conf()" > /dev/null
+            sleep 2
+
+            VALUE=$(sql "SHOW log_parameter_max_length")
+            if [ "$VALUE" != "0" ]; then
+              echo "❌ log_parameter_max_length=$VALUE (기대 0)"
+              exit 1
+            fi
+            echo "✅ log_parameter_max_length=0"
+            docker ps --filter name=postgres --format '{{.Names}} {{.Status}}'
