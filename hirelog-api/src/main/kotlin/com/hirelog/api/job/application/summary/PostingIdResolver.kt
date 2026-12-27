@@ -1,6 +1,6 @@
 package com.hirelog.api.job.application.summary
 
-import com.hirelog.api.company.application.CompanyBriefReader
+import com.hirelog.api.company.application.CompanyBriefCatalog
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component
 @Component
 class PostingIdResolver(
     private val companyQuery: CompanyInfoQuery,
-    private val briefReader: CompanyBriefReader,
+    private val briefCatalog: CompanyBriefCatalog,
     private val interestQuery: CompanyInterestQuery,
     private val memberJobSummaryQuery: MemberJobSummaryQuery,
     private val jobSummaryQuery: JobSummaryQuery,
@@ -62,7 +62,7 @@ class PostingIdResolver(
     private fun companyPostings(conditions: JobCardConditions): Set<Long>? {
         val domains = conditions.domains
         if (domains.isEmpty() && !conditions.usesCompanyMetrics) return null
-        val companies = companyQuery.findAll().map(briefReader::read).filter { matchesMetrics(it, conditions) }
+        val companies = briefCatalog.read().filter { matchesMetrics(it, conditions) }
         val matched = companies.filter { domains.isEmpty() || it.domain in domains }
         val postings = companyQuery.findPostingIds(matched.map { it.id }).toSet()
         return if (conditions.usesCompanyMetrics) postings else postings + postingsByOwnDomain(domains, companies)
@@ -72,7 +72,7 @@ class PostingIdResolver(
         domains: Set<CompanyDomain>,
         companies: List<CompanyBriefView>,
     ): Set<Long> {
-        // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음
+        // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음(검색은 최대 10분 늦음)
         val known = companyQuery.findPostingIds(companies.filter { it.domain != null }.map { it.id }).toSet()
         return jobSummaryQuery.findIdsByCompanyDomains(domains) - known
     }
