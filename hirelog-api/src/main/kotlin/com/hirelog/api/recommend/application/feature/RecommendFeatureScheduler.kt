@@ -2,6 +2,7 @@ package com.hirelog.api.recommend.application.feature
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.convertValue
+import com.hirelog.api.common.logging.describeWithoutMessage
 import com.hirelog.api.common.logging.log
 import com.hirelog.api.incident.application.IncidentWriteService
 import com.hirelog.api.incident.application.PipelineRunWriteService
@@ -40,9 +41,10 @@ class RecommendFeatureScheduler(
             incidents.resolveAutomatically(IncidentKind.RECOMMEND_FEATURE_FAILED)
             return
         }
+        val scope = if (result.hasOnlyFailures()) "하나도" else "일부"
         incidents.raise(
             IncidentKind.RECOMMEND_FEATURE_FAILED,
-            "추천에 쓸 값을 일부 계산하지 못했어요. 회사 ${result.brokenCompanies}곳, 회원 ${result.failedMembers}명.",
+            "추천에 쓸 값을 $scope 계산하지 못했어요. 회사 ${result.brokenCompanies}곳, 회원 ${result.failedMembers}명.",
             mapOf("brokenCompanies" to result.brokenCompanies, "failedMembers" to result.failedMembers),
         )
     }
@@ -53,7 +55,7 @@ class RecommendFeatureScheduler(
         cause: Throwable,
     ) {
         val error = mapOf("error" to cause.javaClass.simpleName)
-        log.error("[RECOMMEND_FEATURE_FAILED] runId={}, type={}, at={}", runId, error["error"], cause.stackTrace.firstOrNull())
+        log.error("[RECOMMEND_FEATURE_FAILED] runId={}, cause={}", runId, cause.describeWithoutMessage())
         runs.finish(runId, PipelineRunStatus.FAILED, error)
         incidents.raise(IncidentKind.RECOMMEND_FEATURE_FAILED, "추천에 쓸 공고와 회사 값을 계산하지 못했어요.", error)
     }

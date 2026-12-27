@@ -68,9 +68,12 @@ class VectorRunnerTest(unittest.TestCase):
 
         self.load.assert_not_called()
         self.finish.assert_not_called()
-        # 새 공고가 없는 시각에 죽은 뒤 회복하면 닫을 회차가 여기뿐
-        self.resolve.assert_called_once_with(
-            "dsn", "recommend-vector", ["VECTOR_CRASHED"]
+        # 새 공고가 없는 시각에 회복하면 닫을 회차가 여기뿐
+        self.resolve.assert_called_once()
+        self.assertEqual(self.resolve.call_args.args[:2], ("dsn", "recommend-vector"))
+        self.assertCountEqual(
+            self.resolve.call_args.args[2],
+            ["VECTOR_CRASHED", "MEMORY_LOW", "VECTOR_FAILED", "RUN_INTERRUPTED"],
         )
 
     def test_메모리가_모자라면_모델을_읽지_않고_알린다(self):

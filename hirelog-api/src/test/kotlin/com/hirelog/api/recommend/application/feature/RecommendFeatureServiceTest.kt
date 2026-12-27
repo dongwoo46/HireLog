@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import java.sql.BatchUpdateException
 
 @DisplayName("추천 재료 계산 테스트")
 class RecommendFeatureServiceTest {
@@ -141,7 +142,8 @@ class RecommendFeatureServiceTest {
         val appender = ListAppender<ILoggingEvent>().apply { start() }
         val logger = LoggerFactory.getLogger("com.hirelog.api") as Logger
         logger.addAppender(appender)
-        every { store.upsert(7, any()) } throws IllegalStateException("Batch entry salaryDiff=20")
+        every { store.upsert(7, any()) } throws
+            IllegalStateException("salaryDiff=20", BatchUpdateException("Batch entry salaryDiff=20", "57P01", intArrayOf()))
 
         try {
             service.refresh()
@@ -151,7 +153,9 @@ class RecommendFeatureServiceTest {
 
         val event = appender.list.single { "RECOMMEND_MEMBER_FAILED" in it.message }
         assertThat(event.throwableProxy).isNull()
-        assertThat(event.formattedMessage).contains("IllegalStateException").doesNotContain("salaryDiff")
+        assertThat(event.formattedMessage)
+            .contains("IllegalStateException", "BatchUpdateException(57P01)")
+            .doesNotContain("salaryDiff")
     }
 
     @Test

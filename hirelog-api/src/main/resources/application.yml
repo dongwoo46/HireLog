@@ -20,6 +20,8 @@ spring:
       data-source-properties:
         prepareThreshold: 0
         binaryTransfer: false
+        # 켜 두면 저장 실패 예외에 저장하려던 값이 실려 연결 풀 로그에 남음
+        logServerErrorDetail: false
   mail:
     host: ${MAIL_HOST}
     port: 587
