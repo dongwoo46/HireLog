@@ -8,6 +8,7 @@ import com.hirelog.api.incident.domain.PipelineRunStatus
 import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.application.summary.query.JobJudgement
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.recommend.application.feature.FeaturePosting
 import com.hirelog.api.recommend.application.feature.RecommendFeature
 import com.hirelog.api.recommend.application.feature.port.RecommendFeatureStore
@@ -86,7 +87,8 @@ class RecommendStoreDbTest : PostgresJpaTestBase() {
         vararg args: Any,
     ): Long = jdbc.queryForObject(sql, Long::class.java, *args)!!
 
-    private fun feature(yearsGap: Int) = RecommendFeature(null, JobJudgement(listOf("Kotlin"), yearsGap, null, null, null, null))
+    private fun feature(yearsGap: Int) =
+        RecommendFeature(null, JobJudgement(listOf("Kotlin"), yearsGap, null, null, null, null), JudgementBasis(null, null))
 
     @Test
     @DisplayName("새 파일은 이전 값을 통째로 바꾸고, 조회에는 날짜만 나온다")

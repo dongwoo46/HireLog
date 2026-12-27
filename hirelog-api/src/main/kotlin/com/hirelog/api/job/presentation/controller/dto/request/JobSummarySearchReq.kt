@@ -3,7 +3,6 @@ package com.hirelog.api.job.presentation.controller.dto.request
 import com.hirelog.api.job.application.summary.query.DeadlineFilter
 import com.hirelog.api.job.application.summary.query.EmployeeRange
 import com.hirelog.api.job.application.summary.query.JobCardConditions
-import com.hirelog.api.job.application.summary.query.JobGroup
 import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
@@ -11,7 +10,9 @@ import com.hirelog.api.job.application.summary.query.RatingFilter
 import com.hirelog.api.job.application.summary.query.SalesRange
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.CompanyDomain
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
 
@@ -43,6 +44,8 @@ data class JobSummarySearchReq(
     val cursor: String? = null,
     val size: Int = 20,
     val sortBy: String = "CREATED_AT_DESC",
+    /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
+    val recommendCategory: RecommendCategory? = null,
     /** 등록일 범위(yyyy-MM-dd). 두 날짜 모두 포함한다 */
     val createdFrom: LocalDate? = null,
     val createdTo: LocalDate? = null,
@@ -116,6 +119,7 @@ data class JobSummarySearchReq(
             cursor = cursor,
             size = size.coerceIn(1, 100),
             sortBy = resolveSort(),
+            recommendCategory = recommendCategory,
             createdFrom = createdFrom,
             createdTo = createdTo,
             postingStatus = postingStatus,
@@ -129,8 +133,17 @@ data class JobSummarySearchReq(
 
     private fun resolveSort(): SortBy {
         val sort = runCatching { SortBy.valueOf(sortBy) }.getOrDefault(SortBy.CREATED_AT_DESC)
-        // 상시채용은 마감일이 없어 마감 임박순으로 줄 세울 수 없음
-        return if (sort == SortBy.DEADLINE_ASC && deadline == DeadlineFilter.OPEN_ENDED) SortBy.CREATED_AT_DESC else sort
+        val cannotSort =
+            when (sort) {
+                // 상시채용은 마감일이 없어 마감 임박순으로 줄 세울 수 없음
+                SortBy.DEADLINE_ASC -> deadline == DeadlineFilter.OPEN_ENDED
+
+                // 추천순에는 마감 공고가 없음
+                SortBy.RECOMMENDED -> postingStatus == PostingStatus.CLOSED
+
+                else -> false
+            }
+        return if (cannotSort) SortBy.CREATED_AT_DESC else sort
     }
 
     private fun toConditions() =

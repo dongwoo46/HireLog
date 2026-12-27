@@ -4,6 +4,7 @@ import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.job.application.summary.query.JobJudgement
 import com.hirelog.api.job.application.summary.query.JudgedPosting
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import kotlin.math.roundToInt
@@ -36,6 +37,14 @@ class JobJudge(
             salesRatio = ratio(other, CompanyMetricType.SALES),
         )
     }
+
+    fun basisOf(
+        item: JudgedPosting,
+        company: CompanyBriefView?,
+    ) = JudgementBasis(
+        domain = domainOf(item, company),
+        baseSalary = baseSalary.takeUnless { currentCompany != null && company?.id == currentCompany.id },
+    )
 
     private fun yearsGap(item: JudgedPosting): Int? {
         val min = item.minYears

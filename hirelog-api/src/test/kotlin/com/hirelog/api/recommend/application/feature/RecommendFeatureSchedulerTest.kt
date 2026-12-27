@@ -1,5 +1,8 @@
 package com.hirelog.api.recommend.application.feature
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.core.JsonParseException
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.hirelog.api.incident.application.IncidentWriteService
@@ -10,12 +13,15 @@ import com.hirelog.api.incident.domain.PipelineRunStatus
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.slf4j.LoggerFactory
+import java.sql.SQLException
 
 @DisplayName("추천 재료 스케줄러 테스트")
 class RecommendFeatureSchedulerTest {
@@ -58,6 +64,25 @@ class RecommendFeatureSchedulerTest {
         verify { incidents.raise(kind, match { "secret" !in it }, error) }
     }
 
+    @Test
+    @DisplayName("실패 로그에는 원인의 종류까지 남기고 메시지에 실린 값은 남기지 않는다")
+    fun hidesValuesFromFailureLog() {
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        val logger = LoggerFactory.getLogger("com.hirelog.api") as Logger
+        logger.addAppender(appender)
+        every { service.refresh() } throws IllegalStateException("password=secret", SQLException("password=secret", "08006"))
+
+        try {
+            scheduler.refresh()
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        val event = appender.list.single { "RECOMMEND_FEATURE_FAILED" in it.message }
+        assertThat(event.throwableProxy).isNull()
+        assertThat(event.formattedMessage).contains("IllegalStateException", "SQLException(08006)").doesNotContain("secret")
+    }
+
     @ParameterizedTest
     @CsvSource("1, 0", "0, 1")
     @DisplayName("읽지 못한 회사나 계산하지 못한 회원이 있으면 장애로 올린다")
@@ -87,6 +112,21 @@ class RecommendFeatureSchedulerTest {
         scheduler.refresh()
 
         verify { runs.finish(9, expected, match { it["failedMembers"] == failedMembers }) }
+    }
+
+    @ParameterizedTest
+    @CsvSource("2, 2, false", "2, 1, true")
+    @DisplayName("회원을 모두 계산하지 못했으면 장애 문구에 일부라고 적지 않는다")
+    fun tellsWholeFailureFromPartial(
+        members: Int,
+        failedMembers: Int,
+        isPartial: Boolean,
+    ) {
+        every { service.refresh() } returns result(failedMembers = failedMembers).copy(members = members)
+
+        scheduler.refresh()
+
+        verify { incidents.raise(kind, match { ("일부" in it) == isPartial }, any()) }
     }
 
     @Test

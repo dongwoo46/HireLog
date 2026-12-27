@@ -55,6 +55,9 @@ class JobSummaryOpenSearchQuery(
     companion object {
         private const val POPULAR_CANDIDATE_LIMIT = 800
         private const val TECH_STACK_CANDIDATE_LIMIT = 300
+
+        // 색인이 한 번에 주는 가장 많은 건수(index.max_result_window 기본값)
+        private const val MAX_IDS = 10_000
         private const val PREVIEW_LINES = 2
         private const val PREVIEW_LENGTH = 120
         private const val BULLETS = "•-*·ㆍ■●▪✓–"
@@ -146,6 +149,7 @@ class JobSummaryOpenSearchQuery(
                 is SearchCursor.Relevance -> "relevance" to setOf(SortBy.RELEVANCE)
                 is SearchCursor.CreatedAt -> "createdAt" to setOf(SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC)
                 is SearchCursor.Deadline -> "deadline" to setOf(SortBy.DEADLINE_ASC)
+                is SearchCursor.Recommended -> "recommended" to setOf(SortBy.RECOMMENDED)
             }
         if (sortBy !in expected) {
             throw InvalidCursorException(
@@ -211,7 +215,8 @@ class JobSummaryOpenSearchQuery(
                 )
             }
 
-            is SearchCursor.Popular -> {
+            // 검색이 아니라 부른 쪽이 줄 세움
+            is SearchCursor.Popular, is SearchCursor.Recommended -> {
                 emptyList()
             }
         }
@@ -401,7 +406,7 @@ class JobSummaryOpenSearchQuery(
             }
 
         return when (query.sortBy) {
-            SortBy.SAVE_COUNT_DESC -> {
+            SortBy.SAVE_COUNT_DESC, SortBy.RECOMMENDED -> {
                 listOf(
                     SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
                     idTiebreaker,
@@ -453,7 +458,7 @@ class JobSummaryOpenSearchQuery(
         if (sortValues.isEmpty()) return null
 
         return when (sortBy) {
-            SortBy.SAVE_COUNT_DESC -> {
+            SortBy.SAVE_COUNT_DESC, SortBy.RECOMMENDED -> {
                 null
             }
 
@@ -474,6 +479,13 @@ class JobSummaryOpenSearchQuery(
                 SearchCursor.encode(SearchCursor.Relevance(score, createdAtMillis, id))
             }
         }
+    }
+
+    override fun findIds(query: JobSummarySearchQuery): List<Long> {
+        if (query.postingIds.include?.isEmpty() == true) return emptyList()
+        val hits = searchOrNull(newestFirst(buildQuery(query), MAX_IDS, listOf(Fields.ID)))?.hits()?.hits().orEmpty()
+        if (hits.size == MAX_IDS) log.warn("[OPENSEARCH_IDS_TRUNCATED] limit={}", MAX_IDS)
+        return hits.mapNotNull { (it.source()?.get(Fields.ID) as? Number)?.toLong() }
     }
 
     override fun searchTechStacks(
@@ -508,12 +520,15 @@ class JobSummaryOpenSearchQuery(
     private fun newestFirst(
         query: Query,
         size: Int,
+        /** 비우면 문서 전체를 읽음 */
+        fields: List<String> = emptyList(),
     ): SearchRequest =
         SearchRequest
             .Builder()
             .index(INDEX_NAME)
             .query(query)
             .size(size)
+            .source { source -> source.filter { it.includes(fields) } }
             .sort(
                 listOf(
                     SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },

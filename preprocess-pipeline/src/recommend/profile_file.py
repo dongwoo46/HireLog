@@ -13,10 +13,11 @@ from typing import Any, Dict, List, NamedTuple, Set
 
 import numpy as np
 
+from crawl.tech_stack import tech_names
 from recommend.embedding_model import DIMENSION, MODEL_KEY
 
 KIND = "hirelog-career-profile"
-VERSION = 1
+VERSION = 2
 
 # 커리어 기록의 주제 이름과 파일에 적는 값. 서버의 CareerTopic.kt 와 같은 목록
 TOPIC_CODES = {
@@ -51,9 +52,11 @@ _ROOT_KEYS = {
     "vectors",
     "topics",
     "classifier",
+    "skills",
 }
 _VECTOR_KEYS = {"interestWork", "interestRequirement", "career"}
 _TOPIC_KEYS = {"topic", "demand", "gap"}
+_SKILL_KEYS = {"skill", "postings"}
 
 
 class _Range(NamedTuple):
@@ -90,6 +93,14 @@ class TopicNeed(NamedTuple):
     gap: float
 
 
+class SkillCount(NamedTuple):
+    """관심 공고에 나온 기술과 그 기술이 나온 공고 수"""
+
+    # 기술 사전의 대표 표기
+    skill: str
+    postings: int
+
+
 class TopicClassifier(NamedTuple):
     """줄 벡터를 (x - mean) / scale 로 바꿔 넣는 주제별 로지스틱 회귀. 순서는 TOPIC_CODES"""
 
@@ -104,6 +115,7 @@ def build_profile(
     vectors: LineVectors,
     needs: List[TopicNeed],
     classifier: TopicClassifier,
+    skills: List[SkillCount],
 ) -> Dict[str, Any]:
     profile = {
         "kind": KIND,
@@ -119,6 +131,7 @@ def build_profile(
         "classifier": {
             name: _encode(values) for name, values in classifier._asdict().items()
         },
+        "skills": [skill._asdict() for skill in skills],
     }
     check_profile(profile)
     return profile
@@ -138,6 +151,7 @@ def check_profile(profile: Dict[str, Any]) -> None:
         _check_unit_rows(name, encoded)
     _check_topics(profile["topics"])
     _check_classifier(profile["classifier"])
+    _check_skills(profile["skills"])
 
 
 def _check_keys(value: Any, expected: Set[str], where: str) -> None:
@@ -180,6 +194,21 @@ def _check_classifier(classifier: Any) -> None:
             raise ProfileFileError(f"{name} 의 길이가 맞지 않음")
         if values.min() < expected.low or values.max() > expected.high:
             raise ProfileFileError(f"{name} 에 범위를 벗어난 값이 있음")
+
+
+def _check_skills(skills: Any) -> None:
+    """사전에 있는 이름과 횟수만. 회사명이나 문장이 기술 이름 자리에 들어가지 않게 막음."""
+    if not isinstance(skills, list):
+        raise ProfileFileError("skills 가 목록이 아님")
+    known = tech_names()
+    for item in skills:
+        _check_keys(item, _SKILL_KEYS, "skills")
+        if not isinstance(item["skill"], str) or item["skill"] not in known:
+            raise ProfileFileError("skills 에 기술 사전에 없는 이름이 있음")
+        if type(item["postings"]) is not int or item["postings"] < 1:
+            raise ProfileFileError("skills 의 공고 수가 1 이상이 아님")
+    if len({item["skill"] for item in skills}) != len(skills):
+        raise ProfileFileError("skills 에 같은 이름이 두 번 있음")
 
 
 def _is_ratio(value: Any) -> bool:

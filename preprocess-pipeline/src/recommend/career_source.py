@@ -9,7 +9,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Set
 
-from recommend.profile_file import TOPIC_CODES, TopicNeed
+from crawl.tech_stack import find_techs
+from recommend.profile_file import TOPIC_CODES, SkillCount, TopicNeed
 
 KIND_WORK = "업무"
 KIND_REQUIREMENT = "자격"
@@ -21,6 +22,7 @@ _ROW = re.compile(
 )
 _SUMMARY = re.compile(r"^## 한 줄 요약.*?\n+(.+)", re.MULTILINE)
 _TITLE = re.compile(r"^# (.+)", re.MULTILINE)
+_ORIGINAL = re.compile(r"^## 공고 원문.*?\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 _MAX_CAREER_LENGTH = 300
 
 
@@ -60,6 +62,17 @@ def read_career_lines(base: Path) -> List[str]:
         if found:
             lines.append(found.group(1).strip()[:_MAX_CAREER_LENGTH])
     return lines
+
+
+def read_interest_skills(base: Path) -> List[SkillCount]:
+    """관심 공고 원문에 나온 기술과 공고 수. 많이 나온 것부터."""
+    counts: Counter = Counter()
+    for path in (base / "jds").glob("*.md"):
+        found = _ORIGINAL.search(path.read_text(encoding="utf-8"))
+        if found:
+            counts.update(find_techs(found.group(1)))
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [SkillCount(skill, postings) for skill, postings in ordered]
 
 
 def read_topic_needs(base: Path) -> List[TopicNeed]:

@@ -10,8 +10,10 @@ import type {
   RatingFilter,
   SalesRange,
 } from "../types/jobSummary";
+import { RECOMMEND_CATEGORIES } from "../types/recommendation.ts";
 
 const DEFAULT_SORT = "CREATED_AT_DESC";
+export const RECOMMENDED_SORT = "RECOMMENDED";
 
 const splitCsv = (raw: string | null): string[] | undefined => {
   const items = (raw || "")
@@ -112,6 +114,10 @@ export const parseSearchParams = (
     sales: pickAll(params.get("sales"), SALES_RANGES),
     minSalary: parseCount(params.get("minSalary")),
     sortBy: text("sortBy") || DEFAULT_SORT,
+    recommendCategory: pick(
+      params.get("recommendCategory"),
+      RECOMMEND_CATEGORIES,
+    ),
   };
 };
 

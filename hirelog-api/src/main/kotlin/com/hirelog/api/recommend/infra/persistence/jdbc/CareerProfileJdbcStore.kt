@@ -18,14 +18,15 @@ class CareerProfileJdbcStore(
         private const val REPLACE_SQL = """
             INSERT INTO member_career_profile
                 (member_id, model, created_on, interest_work_vectors, interest_requirement_vectors, career_vectors,
-                 topics, topic_classifier, uploaded_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?)
+                 topics, topic_classifier, interest_skills, uploaded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?)
             ON CONFLICT (member_id) DO UPDATE
                SET model = EXCLUDED.model, created_on = EXCLUDED.created_on,
                    interest_work_vectors = EXCLUDED.interest_work_vectors,
                    interest_requirement_vectors = EXCLUDED.interest_requirement_vectors,
                    career_vectors = EXCLUDED.career_vectors, topics = EXCLUDED.topics,
-                   topic_classifier = EXCLUDED.topic_classifier, uploaded_at = EXCLUDED.uploaded_at
+                   topic_classifier = EXCLUDED.topic_classifier, interest_skills = EXCLUDED.interest_skills,
+                   uploaded_at = EXCLUDED.uploaded_at
         """
     }
 
@@ -50,6 +51,7 @@ class CareerProfileJdbcStore(
             profile.vectors.career,
             objectMapper.writeValueAsString(profile.topics),
             objectMapper.writeValueAsString(profile.classifier),
+            objectMapper.writeValueAsString(profile.skills),
             LocalDateTime.now(),
         )
     }

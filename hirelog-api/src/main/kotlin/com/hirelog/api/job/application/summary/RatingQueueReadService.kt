@@ -34,6 +34,7 @@ class RatingQueueReadService(
 
         val order = ids.withIndex().associate { (index, id) -> id to index }
         val found = searchPort.search(JobSummarySearchQuery(size = ids.size, postingIds = PostingIdFilter(include = ids.toSet())))
-        return RatingQueueView(TARGET, rated, cardReader.attach(found.items.sortedBy { order[it.id] }, memberId))
+        // 추천 단계를 보고 별점을 따라 매기지 않게 숨김
+        return RatingQueueView(TARGET, rated, cardReader.attach(found.items.sortedBy { order[it.id] }, memberId, board = null))
     }
 }

@@ -7,12 +7,13 @@ import {
 
 const PROFILE = {
   kind: "hirelog-career-profile",
-  version: 1,
+  version: 2,
   model: "m",
   createdOn: "2026-12-27",
   vectors: {},
   topics: [],
   classifier: {},
+  skills: [],
 };
 
 const read = (content: unknown) =>

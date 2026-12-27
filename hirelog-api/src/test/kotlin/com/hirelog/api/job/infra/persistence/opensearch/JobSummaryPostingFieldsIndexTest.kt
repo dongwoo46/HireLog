@@ -6,12 +6,12 @@ import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.job.application.summary.payload.JobSummaryOutboxPayload.Companion.INDEX_VERSION
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
 import com.hirelog.api.job.application.summary.query.DeadlineFilter
-import com.hirelog.api.job.application.summary.query.JobGroup
 import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.domain.model.JobSummary
 import com.hirelog.api.job.domain.model.PostingConditions
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.INDEX_NAME
 import io.mockk.every
@@ -188,6 +188,19 @@ class JobSummaryPostingFieldsIndexTest {
 
         assertThat(idsOf(PostingStatus.CLOSED)).containsExactlyInAnyOrder(1, 2)
         assertThat(idsOf(PostingStatus.OPEN)).containsExactly(3)
+    }
+
+    @Test
+    @DisplayName("조건에 맞는 번호를 모두 준다")
+    fun findsIds() {
+        (1L..3L).forEach(::putDocument)
+        putDocument(4, mapOf("postingStatus" to "CLOSED"))
+        val searchQuery = JobSummaryOpenSearchQuery(client, mockk())
+
+        assertThat(searchQuery.findIds(JobSummarySearchQuery(size = 1))).containsExactly(4, 3, 2, 1)
+        val open = JobSummarySearchQuery(postingStatus = PostingStatus.OPEN, postingIds = PostingIdFilter(exclude = setOf(2L)))
+        assertThat(searchQuery.findIds(open)).containsExactly(3, 1)
+        assertThat(searchQuery.findIds(JobSummarySearchQuery(postingIds = PostingIdFilter(include = emptySet())))).isEmpty()
     }
 
     @Test

@@ -7,6 +7,9 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 interface JobSearchPort {
     fun search(query: JobSummarySearchQuery): JobSummarySearchResult
 
+    /** 조건에 맞는 공고의 번호 전부. 최근 10,000건까지 */
+    fun findIds(query: JobSummarySearchQuery): List<Long>
+
     fun searchTechStacks(
         keyword: String?,
         size: Int,

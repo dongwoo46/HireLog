@@ -10,6 +10,7 @@ from pathlib import Path
 from recommend.career_source import (
     read_career_lines,
     read_interest_lines,
+    read_interest_skills,
     read_topic_needs,
 )
 
@@ -55,6 +56,13 @@ class CareerSourceTest(unittest.TestCase):
         self.write("entries/c.md", "본문만 있음")
 
         self.assertEqual(read_career_lines(self.base), ["예시 요약 문장", "제목 둘"])
+
+    def test_관심_공고_원문에_나온_기술을_공고_수로_센다(self):
+        original = "\n## 공고 원문\n\nKotlin과 Kafka 를 씁니다. 예시회사\n"
+        self.write("jds/alpha-server.md", POSTING + original + "\n## 메모\n\nRedis\n")
+        self.write("jds/beta-server.md", POSTING + original.replace("Kafka", "kotlin"))
+
+        self.assertEqual(read_interest_skills(self.base), [("kotlin", 2), ("kafka", 1)])
 
     def test_주제별_요구와_부족을_0에서_1로_맞춘다(self):
         self.write("jds/beta-server.md", POSTING.replace("!정합성", "대용량·동시성"))

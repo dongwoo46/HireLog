@@ -1,0 +1,146 @@
+package com.hirelog.api.recommend
+
+import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
+import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
+import com.hirelog.api.job.domain.type.JobGroup
+import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendWeights
+import com.hirelog.api.recommend.infra.persistence.jdbc.RecommendationJdbcStore
+import com.hirelog.api.testinfra.PostgresJpaTestBase
+import jakarta.persistence.EntityManager
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@DataJpaTest
+@Import(CrawlCandidateStoreDbTest.StoreConfig::class, RecommendationJdbcStore::class)
+@DisplayName("추천 점수와 비중 DB 테스트")
+class RecommendationStoreDbTest : PostgresJpaTestBase() {
+    @Autowired
+    private lateinit var store: RecommendationJdbcStore
+
+    @Autowired
+    private lateinit var submitService: CrawlCandidateSubmitService
+
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
+    @Autowired
+    private lateinit var entityManager: EntityManager
+
+    private val first = LocalDateTime.of(2026, 12, 27, 7, 40, 0, 123_456_000)
+    private var jobId = 0L
+    private var memberId = 0L
+
+    private fun idOf(
+        sql: String,
+        vararg args: Any,
+    ): Long = jdbc.queryForObject(sql, Long::class.java, *args)!!
+
+    private fun memberOf(name: String) =
+        idOf(
+            "INSERT INTO member (email, username, role, status, created_at, updated_at, version)" +
+                " VALUES (?, ?, 'USER', 'ACTIVE', now(), now(), 0) RETURNING id",
+            "$name@example.com",
+            name,
+        )
+
+    @BeforeEach
+    fun storePosting() {
+        val candidateId =
+            idOf(
+                "INSERT INTO crawl_candidate (url, platform, brand_name, position_name, status, detail)" +
+                    " VALUES ('https://www.wanted.co.kr/wd/1', 'WANTED', '예시회사', '백엔드 개발자', 'PENDING', ?::jsonb) RETURNING id",
+                javaClass.getResource("/crawl/wanted_detail.json")!!.readText(),
+            )
+        submitService.submit(candidateId)
+        entityManager.flush()
+        jobId = idOf("SELECT id FROM job_summary")
+        memberId = memberOf("a")
+    }
+
+    private fun score(
+        growth: Double,
+        at: LocalDateTime,
+        owner: Long = memberId,
+    ) = jdbc.update(
+        "INSERT INTO recommend_prediction (member_id, job_summary_id, scorer, scores, evidence, readiness, computed_at)" +
+            " VALUES (?, ?, 'start-1', ?::jsonb, '{\"GROWTH\": {\"topics\": [\"CONSISTENCY\"]}}', '{\"isReady\": true}', ?)",
+        owner,
+        jobId,
+        "{\"GROWTH\": $growth}",
+        at,
+    )
+
+    private fun growthAt(asOf: LocalDateTime) =
+        store
+            .findScores(memberId, asOf)
+            .singleOrNull()
+            ?.scores
+            ?.get(RecommendCategory.GROWTH)
+
+    @Test
+    @DisplayName("그 시각까지의 마지막 점수를 읽고, 다른 회원의 점수는 읽지 않는다")
+    fun readsScoresAsOf() {
+        assertThat(store.findLatestTime(memberId)).isNull()
+        score(0.2, first)
+        score(0.9, first.plusHours(1))
+        score(0.5, first.plusHours(2), memberOf("b"))
+
+        assertThat(store.findLatestTime(memberId)).isEqualTo(first.plusHours(1))
+        assertThat(growthAt(first.minusNanos(1000))).isNull()
+        assertThat(growthAt(first)).isEqualTo(0.2)
+        assertThat(growthAt(first.plusHours(3))).isEqualTo(0.9)
+    }
+
+    @Test
+    @DisplayName("직군과 열린 공고인지를 함께 읽고 내린 공고는 뺀다")
+    fun readsPosting() {
+        score(0.2, first)
+        jdbc.update("UPDATE job_summary SET position_category_name = 'Product / Planning', closed_date = NULL")
+
+        val prediction = store.findScores(memberId, first).single()
+        assertThat(prediction.jobGroup).isEqualTo(JobGroup.PLANNING)
+        assertThat(prediction.isOpen).isTrue()
+
+        jdbc.update("UPDATE job_summary SET position_category_name = 'HR', closed_date = ?", LocalDate.now().minusDays(1))
+        assertThat(store.findScores(memberId, first).single().isOpen).isFalse()
+        assertThat(store.findScores(memberId, first).single().jobGroup).isNull()
+        jdbc.update("UPDATE job_summary SET is_active = FALSE")
+        assertThat(store.findScores(memberId, first)).isEmpty()
+    }
+
+    @Test
+    @DisplayName("근거는 고른 공고만 그 시각까지의 마지막 것을 읽고, 다른 회원의 것은 읽지 않는다")
+    fun readsReasons() {
+        score(0.2, first)
+        jdbc.update("UPDATE recommend_prediction SET evidence = '{}'")
+        score(0.9, first.plusHours(1))
+
+        val reason = store.findReasons(memberId, first.plusHours(1), listOf(jobId, 999)).getValue(jobId)
+        assertThat(reason.evidence[RecommendCategory.GROWTH]).isEqualTo(mapOf("topics" to listOf("CONSISTENCY")))
+        assertThat(reason.readiness).containsEntry("isReady", true)
+        assertThat(store.findReasons(memberId, first, listOf(jobId)).getValue(jobId).evidence).isEmpty()
+        assertThat(store.findReasons(memberId, first, listOf(999))).isEmpty()
+        assertThat(store.findReasons(memberOf("b"), first, listOf(jobId))).isEmpty()
+    }
+
+    @Test
+    @DisplayName("비중은 회원마다 하나만 두고 새로 저장하면 바꾼다")
+    fun savesWeights() {
+        assertThat(store.findWeights(memberId)).isNull()
+        val changed = RecommendWeights(RecommendWeights.DEFAULT.values + (RecommendCategory.PAY to 40))
+
+        store.saveWeights(memberId, RecommendWeights.DEFAULT)
+        store.saveWeights(memberId, changed)
+
+        assertThat(store.findWeights(memberId)).isEqualTo(changed)
+    }
+}

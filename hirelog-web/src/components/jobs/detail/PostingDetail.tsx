@@ -16,6 +16,7 @@ import { recordJobEvent } from "../../../hooks/useJobEvents";
 import type { JobScreen } from "../../../types/jobCard";
 import type { JobSummaryDetailView } from "../../../types/jobSummary";
 import { CompanyInfoSection } from "../../CompanyInfoSection";
+import { RecommendationDetail } from "../RecommendationDetail";
 import { PostingText } from "../../PostingText";
 import { AnalysisBlock as Block } from "./AnalysisBlock";
 
@@ -246,6 +247,8 @@ export const PostingDetail = ({
       opensInNewTab={screen === "RATING"}
     />
     <PostingDocument techTags={techTagsOf(jd)} sections={sectionsOf(jd)} />
+    {/* 평가 화면에서는 숨김. 추천을 따라 별점을 매기지 않게 함 */}
+    {screen === "DETAIL" && <RecommendationDetail jobSummaryId={jd.id} />}
     {hasAny([jd.technicalContext, jd.keyChallenges]) && (
       <ContextBlocks jd={jd} />
     )}

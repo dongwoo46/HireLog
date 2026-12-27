@@ -10,6 +10,9 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.application.summary.query.RatingFilter
 import com.hirelog.api.member.application.port.MemberQuery
+import com.hirelog.api.recommend.application.ranking.RecommendationReader
+import com.hirelog.api.recommend.domain.RecommendWeights
+import com.hirelog.api.recommend.domain.RecommendationBoard
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
 import io.mockk.every
@@ -33,6 +36,9 @@ class JobSummaryReadServiceTest {
     private lateinit var cardReader: JobCardReader
     private lateinit var preferences: JobPreferenceService
     private lateinit var members: MemberQuery
+    private val board = RecommendationBoard(null, RecommendWeights.DEFAULT, emptyList())
+    private val recommended = mockk<RecommendedPostingReader>()
+    private val recommendations = mockk<RecommendationReader> { every { readLatest(any()) } returns board }
 
     @BeforeEach
     fun setUp() {
@@ -42,7 +48,15 @@ class JobSummaryReadServiceTest {
         cardReader = mockk()
         preferences = mockk()
         members = mockk()
-        service = JobSummaryReadService(jobSummaryQuery, searchPort, idResolver, cardReader, preferences, members)
+        service =
+            JobSummaryReadService(
+                jobSummaryQuery,
+                searchPort,
+                SearchConditionResolver(idResolver, preferences, members),
+                cardReader,
+                recommended,
+                recommendations,
+            )
     }
 
     private fun searchItem(id: Long) =
@@ -79,7 +93,7 @@ class JobSummaryReadServiceTest {
             every { searchPort.search(query) } returns found
             every { idResolver.resolve(query.conditions, 7L) } returns hidden
             every { searchPort.search(query.copy(postingIds = hidden)) } returns found
-            every { cardReader.attach(found.items, 7L) } returns listOf(searchItem(1L).copy(isSaved = true))
+            every { cardReader.attach(found.items, 7L, board) } returns listOf(searchItem(1L).copy(isSaved = true))
 
             assertThat(service.search(query, memberId = null)).isEqualTo(found)
             val result = service.search(query, memberId = 7L)
@@ -99,6 +113,20 @@ class JobSummaryReadServiceTest {
         }
 
         @Test
+        @DisplayName("추천순은 로그인한 회원만 쓰고, 조건을 푼 다음 추천순 조회에 넘긴다")
+        fun delegatesRecommended() {
+            val query = JobSummarySearchQuery(sortBy = JobSummarySearchQuery.SortBy.RECOMMENDED)
+            val hidden = PostingIdFilter(exclude = setOf(9L))
+            val found = searchResultOf(searchItem(1L))
+            every { idResolver.resolve(query.conditions, 7L) } returns hidden
+            every { recommended.search(query.copy(postingIds = hidden), 7L) } returns found
+
+            assertThat(service.search(query, memberId = 7L)).isEqualTo(found)
+            assertThatThrownBy { service.search(query, memberId = null) }.isInstanceOf(BusinessException::class.java)
+            verify(exactly = 0) { searchPort.search(any()) }
+        }
+
+        @Test
         @DisplayName("DB 에서 찾은 번호와 내 기술을 검색에 넘긴다")
         fun passesResolvedConditions() {
             val conditions = JobCardConditions(minSalary = 1, matchesMySkills = true)
@@ -107,7 +135,7 @@ class JobSummaryReadServiceTest {
             every { idResolver.resolve(conditions, 7L) } returns ids
             every { preferences.get(7L) } returns JobPreference(skills = listOf("Kotlin"))
             every { searchPort.search(capture(searched)) } returns searchResultOf()
-            every { cardReader.attach(emptyList(), 7L) } returns emptyList()
+            every { cardReader.attach(emptyList(), 7L, board) } returns emptyList()
 
             service.search(JobSummarySearchQuery(conditions = conditions), memberId = 7L)
 
@@ -124,7 +152,7 @@ class JobSummaryReadServiceTest {
             every { idResolver.resolve(any(), 7L) } returns PostingIdFilter()
             every { members.findDetailById(7L) } returns mockk { every { this@mockk.careerYears } returns careerYears }
             every { searchPort.search(capture(searched)) } returns searchResultOf()
-            every { cardReader.attach(emptyList(), 7L) } returns emptyList()
+            every { cardReader.attach(emptyList(), 7L, board) } returns emptyList()
             service.search(JobSummarySearchQuery(conditions = JobCardConditions(matchesMyYears = true)), memberId = 7L)
             return searched.captured.memberYears
         }

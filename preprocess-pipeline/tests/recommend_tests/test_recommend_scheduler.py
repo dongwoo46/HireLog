@@ -13,7 +13,13 @@ from unittest import mock
 import psycopg
 
 from recommend import scheduler
-from recommend.scheduler import next_run_after, run_forever, run_in_child
+from recommend.scheduler import (
+    ComputeJob,
+    next_run_after,
+    run_forever,
+    run_in_child,
+    run_jobs,
+)
 
 
 # spawn 이 이름으로 찾으므로 모듈 최상위에 둠
@@ -33,6 +39,10 @@ def never_finish():
     time.sleep(60)
 
 
+def job(target):
+    return ComputeJob("recommend-score", "SCORE_CRASHED", "추천 점수", target)
+
+
 class RecommendSchedulerTest(unittest.TestCase):
     def test_매시_40분에_돈다(self):
         cases = (
@@ -50,12 +60,12 @@ class RecommendSchedulerTest(unittest.TestCase):
         times = iter(datetime(2026, 12, 27, hour, 40) for hour in range(1, 9))
         calls = []
 
-        def job():
+        def fail():
             calls.append(1)
             raise OSError("spawn failed")
 
         with self.assertLogs("recommend.scheduler", level="ERROR"):
-            run_forever(stop, job, now_fn=lambda: next(times))
+            run_forever(stop, fail, now_fn=lambda: next(times))
 
         self.assertEqual(len(calls), 2)
 
@@ -73,14 +83,15 @@ class RunInChildTest(unittest.TestCase):
 
     def assert_crash_reported(self, target):
         with self.assertLogs("recommend.scheduler", level="ERROR"):
-            run_in_child(self.stop, target)
+            run_in_child(self.stop, job(target))
         dsn, job_name, incident = self.close.call_args.args
-        self.assertEqual((dsn, job_name), ("dsn", "recommend-vector"))
-        self.assertEqual(incident.type, "VECTOR_CRASHED")
+        self.assertEqual((dsn, job_name), ("dsn", "recommend-score"))
+        self.assertEqual(incident.type, "SCORE_CRASHED")
+        self.assertIn("추천 점수", incident.message)
         return incident
 
     def test_잘_끝나면_아무것도_고치지_않는다(self):
-        run_in_child(self.stop, finish_well)
+        run_in_child(self.stop, job(finish_well))
 
         self.close.assert_not_called()
 
@@ -110,15 +121,35 @@ class RunInChildTest(unittest.TestCase):
     def test_종료_신호가_오면_장애_없이_실행만_닫는다(self):
         self.stop.set()
 
-        run_in_child(self.stop, never_finish)
+        run_in_child(self.stop, job(never_finish))
 
         self.assertIsNone(self.close.call_args.args[2])
+
+    def test_벡터가_실패해도_이어서_점수를_매긴다(self):
+        jobs = (job(exit_with_error), job(finish_well))
+        with (
+            mock.patch.object(scheduler, "JOBS", jobs),
+            mock.patch.object(scheduler, "run_in_child") as run,
+        ):
+            run_jobs(self.stop)
+            self.assertEqual([call.args[1] for call in run.call_args_list], list(jobs))
+            self.stop.set()
+            run_jobs(self.stop)
+
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            [(item.name, item.crashed) for item in scheduler.JOBS],
+            [
+                ("recommend-vector", "VECTOR_CRASHED"),
+                ("recommend-score", "SCORE_CRASHED"),
+            ],
+        )
 
     def test_장애를_저장하지_못해도_다음_시각을_기다린다(self):
         self.close.side_effect = psycopg.OperationalError("password=secret")
 
         with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
-            run_in_child(self.stop, exit_with_error)
+            run_in_child(self.stop, job(exit_with_error))
 
         self.assertIn("[RECOMMEND_CRASH_NOT_RECORDED]", str(logs.output))
         self.assertNotIn("secret", str(logs.output))
@@ -137,7 +168,7 @@ class ComputeTest(unittest.TestCase):
             self.assertLogs("recommend.scheduler", level="ERROR"),
             self.assertRaises(SystemExit) as raised,
         ):
-            scheduler.compute()
+            scheduler.compute_vectors()
 
         self.assertEqual(raised.exception.code, 1)
 

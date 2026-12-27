@@ -8,11 +8,13 @@ from pathlib import Path
 
 import numpy as np
 
+from crawl.tech_stack import tech_names
 from recommend.embedding_model import DIMENSION, MODEL_KEY, MODEL_NAME, MODEL_REVISION
 from recommend.profile_file import (
     TOPIC_CODES,
     LineVectors,
     ProfileFileError,
+    SkillCount,
     TopicClassifier,
     TopicNeed,
     build_profile,
@@ -37,6 +39,7 @@ def make_profile():
             coefficients=np.zeros((count, DIMENSION)),
             intercepts=np.zeros(count),
         ),
+        skills=[SkillCount("kotlin", 3), SkillCount("kafka", 1)],
     )
 
 
@@ -66,6 +69,24 @@ class ProfileFileTest(unittest.TestCase):
             / "hirelog-api/src/test/resources/recommend/career-profile.json"
         )
         check_profile(json.loads(path.read_text(encoding="utf-8")))
+
+    def test_서버가_아는_기술_이름은_사전과_같다(self):
+        path = (
+            Path(__file__).resolve().parents[3]
+            / "hirelog-api/src/main/resources/recommend/skill-names.txt"
+        )
+        names = path.read_text(encoding="utf-8").split("\n")
+
+        self.assertEqual([name for name in names if name], sorted(tech_names()))
+
+    def test_사전에_없는_기술은_거절한다(self):
+        self.assert_rejected(lambda p: p["skills"][0].update(skill="예시회사"))
+        self.assert_rejected(lambda p: p["skills"][0].update(skill=["kotlin"]))
+        self.assert_rejected(lambda p: p["skills"][0].update(postings=0))
+        self.assert_rejected(lambda p: p["skills"][0].update(postings=True))
+        self.assert_rejected(lambda p: p["skills"][0].update(sentence="문장"))
+        self.assert_rejected(lambda p: p["skills"][1].update(skill="kotlin"))
+        self.assert_rejected(lambda p: p.pop("skills"))
 
     def test_정해지지_않은_칸이_있으면_거절한다(self):
         changes = (
