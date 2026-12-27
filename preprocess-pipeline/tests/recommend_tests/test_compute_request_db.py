@@ -103,7 +103,8 @@ class ComputeRequestDbTest(ScoreDbCase):
         self.request()
         claim_requests(DSN)
         start_run(DSN, score_job.JOB_NAME)
-        close_open_runs(DSN, score_job.JOB_NAME)
+        self.assertTrue(close_open_runs(DSN, score_job.JOB_NAME))
+        self.assertFalse(close_open_runs(DSN, score_job.JOB_NAME))
 
         finish_requests(DSN, True)
 

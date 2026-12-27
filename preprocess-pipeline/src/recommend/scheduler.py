@@ -183,6 +183,21 @@ def _report_crash(
     _close_run(job, Incident(job.crashed, message, detail))
 
 
+def report_interrupted() -> None:
+    """
+    수집기가 계산 도중 꺼져 «실행 중» 으로 남은 기록을 닫고 장애로 올림. 시작할 때 한 번
+
+    그대로 두면 Spring 이 도는 계산으로 보아 밀린 요청을 알리지 못함. 정상 종료는 스스로 닫아 남지 않음
+    """
+    try:
+        interrupted = [job for job in JOBS if close_open_runs(read_dsn(), job.name)]
+    except psycopg.Error as exc:
+        log_error(logger, "[RECOMMEND_INTERRUPTED_CHECK_FAILED]", exc)
+        return
+    for job in interrupted:
+        _report_crash(job, "계산 도중 수집기가 꺼짐")
+
+
 def _stop(process) -> None:
     process.terminate()
     process.join(_TERMINATE_SECONDS)
@@ -245,6 +260,7 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
+    report_interrupted()
     run_forever(
         stop_event,
         Ticker(stop_event, datetime.now()),

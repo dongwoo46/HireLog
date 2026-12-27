@@ -24,7 +24,7 @@ class RecommendRequestJdbcStore(
                        AND status = 'RUNNING' AND started_at > $NOW - interval '1 hour')
         """
 
-        // 계산은 한 번에 하나라 앞 계산을 기다리는 것은 지연이 아님. 되풀이해 꺼지면 시작 시각이 새로 찍혀 누른 시각으로 셈
+        // 계산은 한 번에 하나라 앞 계산을 기다리는 것은 지연이 아님. 되풀이해 꺼지는 것은 수집기가 다시 켜질 때 장애로 올림
         private const val IS_DELAYED = """
             (NOT $IS_COMPUTING
              AND (status = 'WAITING' AND requested_at < $NOW - interval '10 minutes'

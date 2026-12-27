@@ -174,6 +174,27 @@ class RunInChildTest(unittest.TestCase):
             ],
         )
 
+    def test_꺼지며_남긴_실행이_있을_때만_닫고_장애로_올린다(self):
+        self.close.return_value = False
+        scheduler.report_interrupted()
+        self.assertTrue(all(len(call.args) == 2 for call in self.close.call_args_list))
+
+        self.close.side_effect = lambda _dsn, name, *_: name == "recommend-vector"
+        with self.assertLogs("recommend.scheduler", level="ERROR"):
+            scheduler.report_interrupted()
+
+        raised = [call.args[2] for call in self.close.call_args_list if call.args[2:]]
+        self.assertEqual([incident.type for incident in raised], ["VECTOR_CRASHED"])
+        self.assertIn("수집기가 꺼짐", raised[0].message)
+
+    def test_남은_실행을_확인하지_못해도_스케줄러는_시작한다(self):
+        self.close.side_effect = psycopg.OperationalError("password=secret")
+
+        with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
+            scheduler.report_interrupted()
+
+        self.assertNotIn("secret", str(logs.output))
+
     def test_장애를_저장하지_못해도_다음_시각을_기다린다(self):
         self.close.side_effect = psycopg.OperationalError("password=secret")
 
