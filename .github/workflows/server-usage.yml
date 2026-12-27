@@ -25,6 +25,20 @@ env:
     docker ps -a --format 'table {{.Names}}\t{{.Status}}'
     echo "== 다시 시작한 횟수, 메모리 부족으로 종료됐는지"
     docker ps -aq | xargs docker inspect --format '{{.Name}} {{.RestartCount}} {{.State.OOMKilled}}'
+    echo "== 도커가 쓰는 디스크(RECLAIMABLE = 지워도 되는 크기)"
+    docker system df
+    echo "== 이미지(큰 순)"
+    docker image ls --format '{{.Size}}\t{{.Repository}}:{{.Tag}}\t{{.CreatedSince}}' | sort -rh | head -30
+    echo "== 컨테이너 로그(큰 순)"
+    docker ps -aq | xargs docker inspect --format '{{.LogPath}} {{.Name}}' | while read -r path name; do
+      printf '%s\t%s\n' "$(sudo sh -c "du -ch $path* 2>/dev/null | tail -1 | cut -f1")" "$name"
+    done | sort -rh
+    echo "== 쌓이는 자료"
+    for dir in /home/hirelog/data/* /home/hirelog/data/postgres/log /var/log "$HOME/.gradle"; do
+      if sudo test -d "$dir"; then sudo du -sh "$dir"; fi
+    done
+    echo "== 90일 지난 DB 로그 파일"
+    sudo find /home/hirelog/data/postgres/log -type f -mtime +90 -printf '%s\n' 2>/dev/null | awk '{n++; s+=$1} END {printf "%d개 %.0fMB\n", n, s/1048576}'
 
 jobs:
   usage:
