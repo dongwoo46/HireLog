@@ -228,6 +228,31 @@ class LookupCertificateTest(unittest.TestCase):
 
         self.assertEqual((found.payload, found.unchanged), (stored, True))
 
+    def test_지역만으로_저장한_영문_대표자_줄은_대표자까지_맞은_줄로_바꾼다(self):
+        self.publish(row(owner="J**"))
+        known = wanted(owner="정가나")
+        stored = _payload_of(self.lookup(WANTED=known))
+        self.client.listed_on.return_value = "2027-05-21"
+        checked = row(owner="정**", start="2028-12-29")
+        self.publish(checked)
+
+        found = self.lookup(WANTED=known, VENTURE=stored)
+
+        self.assertFalse(found.unchanged)
+        self.assertEqual(
+            found.payload,
+            {
+                "listed_on": "2027-05-21",
+                "evidence": ["DISTRICT", "REPRESENTATIVE"],
+                "certificates": [checked],
+            },
+        )
+
+        # 대표자까지 맞았던 값은 지역만 맞은 줄로 바꾸지 않음
+        self.publish(row(owner="J**", start="2029-12-29"))
+        kept = self.lookup(WANTED=known, VENTURE=_payload_of(found))
+        self.assertEqual((kept.payload, kept.unchanged), (found.payload, True))
+
     def test_영문_대표자는_적힌_글자가_같을_때만_합친다(self):
         self.publish(row(owner="J**"))
         stored = _payload_of(self.lookup())

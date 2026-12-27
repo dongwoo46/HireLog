@@ -134,6 +134,9 @@ def _merge(stored: Dict[str, Any], found: Dict[str, Any]) -> Lookup:
         REPRESENTATIVE in found["evidence"]
     )
     if not both_checked and not _has_same_owner(stored, found):
+        if REPRESENTATIVE in found["evidence"]:
+            # 앞의 값은 지역만 맞았음. 같은 회사인지 모르므로 합치지 않고 바꿈
+            return Lookup(found)
         # 대표자를 몰라 대표가 바뀐 것인지 다른 회사인지 가릴 수 없음
         return Lookup(stored, unchanged=True)
     listed = {_certificate_key(row) for row in found["certificates"]}
