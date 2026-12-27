@@ -16,6 +16,14 @@ interface CompanyInfoQuery {
     ): List<CompanyRecord>
 
     fun count(name: String?): Long
+
+    /** 원티드 정보를 모은 회사 전부 */
+    fun findAll(): List<CompanyRecord>
+
+    /** 공고 번호마다 그 회사. 회사를 모르는 공고는 빠짐 */
+    fun findByPostingIds(postingIds: Collection<Long>): Map<Long, CompanyRecord>
+
+    fun findPostingIds(companyIds: Collection<Long>): List<Long>
 }
 
 data class CompanyRecord(

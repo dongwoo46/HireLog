@@ -41,6 +41,9 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
     private lateinit var service: CompanyInfoReadService
 
     @Autowired
+    private lateinit var query: CompanyInfoJdbcQuery
+
+    @Autowired
     private lateinit var jdbc: JdbcTemplate
 
     private val postingUrl = "https://www.wanted.co.kr/wd/1"
@@ -140,4 +143,38 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
 
         assertThat(service.findByPostingUrl(postingUrl)).isNull()
     }
+
+    @Test
+    @DisplayName("여러 공고의 회사를 한 번에 찾고, 회사를 모르는 공고는 뺀다")
+    fun findsCompaniesByPostings() {
+        insertPosting()
+        insertCompany("""{"info": {"name": "예시회사"}}""")
+        val known = insertSummary(postingUrl)
+        val unknown = insertSummary("https://www.wanted.co.kr/wd/2")
+
+        val found = query.findByPostingIds(listOf(known, unknown))
+
+        assertThat(found.keys).containsExactly(known)
+        assertThat(found.getValue(known).sources).hasSize(1)
+        assertThat(query.findPostingIds(listOf(found.getValue(known).id))).containsExactly(known)
+        assertThat(query.findAll().map { it.name }).containsExactly("예시회사")
+        assertThat(query.findByPostingIds(emptyList())).isEmpty()
+        assertThat(query.findPostingIds(emptyList())).isEmpty()
+    }
+
+    // 외래 키가 없는 칸은 아무 값이나 넣음
+    private fun insertSummary(url: String): Long =
+        jdbc.queryForObject(
+            """
+            INSERT INTO job_summary (job_snapshot_id, brand_id, brand_name, position_id, position_name, brand_position_id,
+                                     brand_position_name, position_category_id, position_category_name, career_type, summary_text,
+                                     responsibilities, required_qualifications, llm_provider, llm_model, source_url, is_active,
+                                     created_at, updated_at, version)
+            VALUES ((SELECT count(*) + 1 FROM job_summary), 1, '예시회사', 1, 'x', 1, 'x', 1, 'x', 'BOTH', '', '', '', 'NONE', 'NONE', ?, true,
+                    now(), now(), 0)
+            RETURNING id
+            """,
+            Long::class.java,
+            url,
+        )!!
 }

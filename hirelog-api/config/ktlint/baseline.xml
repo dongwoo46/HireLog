@@ -7602,12 +7602,6 @@
         <error line="271" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="290" column="1" source="standard:final-newline" />
     </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/domain/model/MemberJobSummary.kt">
-        <error line="7" column="1" source="standard:no-wildcard-imports" />
-    </file>
-    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/MemberJobSummaryJpaQueryDsl.kt">
-        <error line="5" column="1" source="standard:no-wildcard-imports" />
-    </file>
     <file name="src/main/kotlin/com/hirelog/api/relation/presentation/controller/MemberJobSummaryController.kt">
         <error line="12" column="1" source="standard:no-wildcard-imports" />
         <error line="18" column="1" source="standard:no-wildcard-imports" />
@@ -7615,5 +7609,11 @@
     <file name="src/test/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadServiceTest.kt">
         <error line="11" column="1" source="standard:no-wildcard-imports" />
         <error line="13" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/hirelog/api/relation/domain/model/MemberJobSummary.kt">
+        <error line="7" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/hirelog/api/relation/infra/persistence/jpa/repository/MemberJobSummaryJpaQueryDsl.kt">
+        <error line="5" column="1" source="standard:no-wildcard-imports" />
     </file>
 </baseline>
