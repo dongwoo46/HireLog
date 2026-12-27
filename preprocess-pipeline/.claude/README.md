@@ -46,10 +46,7 @@
 - PaddleOCR은 첫 `.ocr()` 호출(모델 weight lazy load) 시 내부에서 `logging.disable()`을 호출함
 - `_init_process_logging()`으로 JSON handler를 세팅해도 OCR 첫 추론 시점에 통째로 무력화됨
 - **해결**: `main_kafka.py` `_run_ocr_process()`에서
-  1. import 전 1차 `setup_logging()` 호출 (startup 로그용)
-  2. import 후 2차 `setup_logging()` + `logging.disable(logging.NOTSET)` 호출 (ppocr import 개입 override)
-  3. 워밍업 더미 추론(`np.zeros(64,64,3)`)으로 모델 로드를 worker.run() 전에 완료
-  4. 워밍업 후 3차 `setup_logging()` + `logging.disable(logging.NOTSET)` 재적용
+  초기화 순서 4단계: `rules/domains/jd-preprocess.md`
 
 **원인 2: `jobkorea_url_support.py` 모듈 레벨 OCR import**
 - `from ocr.pipeline import process_ocr_input`이 모듈 최상단에 있어서
@@ -76,5 +73,5 @@
 1. **`preferred` 섹션 누락이 Spring에서 파이프라인 차단** → 가장 자주 발생하는 이슈
 2. **URL 파이프라인**: `_get_matched_header_keyword` 에서 short keyword + bracket 오탐 주의
 3. **TEXT/OCR 파이프라인**: `is_text_header_candidate` Rule 6 (bullet follows) → 한국어 소제목이 헤더로 잘못 판정될 수 있음
-4. **validate Rule 1**: coverage < 40% 섹션은 intro로 흡수됨 → 의도치 않은 섹션 손실 주의
+4. **validate Rule 1**: `rules/domains/jd-preprocess.md` 에 있음
 5. **캐시**: 키워드 YML 수정 후 `clear_keyword_cache()` 또는 프로세스 재시작 필요

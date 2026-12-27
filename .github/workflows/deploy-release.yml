@@ -1,0 +1,70 @@
+name: Deploy Release
+
+# develop → main 머지 때 바뀐 것만 API → 수집기 → 웹 순서로 배포
+# 따로 동시에 돌면 새 웹·수집기가 옛 API 를 부름(2026-12-28 웹이 API 보다 12분 먼저 배포)
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+concurrency:
+  group: deploy-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # 짧지만 따로 둠: 워크플로를 부르는 잡에는 스텝을 넣을 수 없음
+  changes:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'develop'
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.diff.outputs.api }}
+      preprocess: ${{ steps.diff.outputs.preprocess }}
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 2
+
+      - name: Find changed services
+        id: diff
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          changed() { grep -q "^$1/" <<<"$files" && echo true || echo false; }
+          {
+            echo "api=$(changed hirelog-api)"
+            echo "preprocess=$(changed preprocess-pipeline)"
+            echo "web=$(changed hirelog-web)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/deploy-api.yml
+    secrets: inherit
+
+  # 앞 단계가 건너뜀(바뀐 것 없음)이면 이어 가고, 실패·취소면 멈춤
+  preprocess:
+    needs: [changes, api]
+    if: >-
+      !cancelled() &&
+      needs.changes.outputs.preprocess == 'true' &&
+      (needs.api.result == 'success' || needs.api.result == 'skipped')
+    uses: ./.github/workflows/deploy-preprocess.yml
+    secrets: inherit
+
+  web:
+    needs: [changes, api, preprocess]
+    if: >-
+      !cancelled() &&
+      needs.changes.outputs.web == 'true' &&
+      (needs.api.result == 'success' || needs.api.result == 'skipped') &&
+      (needs.preprocess.result == 'success' || needs.preprocess.result == 'skipped')
+    uses: ./.github/workflows/deploy-web.yml
+    secrets: inherit

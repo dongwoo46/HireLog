@@ -3,7 +3,7 @@ name: Connect Home Relay
 # API 서버를 Tailscale 에 연결해 집 중계기를 쓸 수 있게 함. 수동 실행 전용, 처음 한 번만 필요
 # 시크릿 TAILSCALE_AUTH_KEY: tag:hirelog-server 가 붙은 1회용 키
 # 시크릿 CRAWL_RELAYS: 데스크탑주소:8899,맥북주소:8899
-# Tailscale 접근 규칙을 먼저 바꿔야 함: preprocess-pipeline/src/relay/README.md
+# Tailscale 접근 규칙을 먼저 바꿔야 함: rules/guides/infra-how.md
 on:
   workflow_dispatch:
 

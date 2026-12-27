@@ -131,7 +131,6 @@ multiplier = (cohortCount / cohortTotal) / (baselineCount / baselineTotal)
 
 - multiplier > 1.0 → cohort가 전체 평균보다 해당 항목 비율이 높음
 - baseline에 없는 항목 → multiplier = null
-- LLM에 raw 수치 전달 금지 — Executor가 계산 완료 후 `AggregationEntry`로만 전달 (hallucination 방지)
 
 ### 5-3. LLM Feature Extractor — 역할 분리
 

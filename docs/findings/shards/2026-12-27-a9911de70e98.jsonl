@@ -1,0 +1,1 @@
+{"source":"rule-migration","category":"other","severity":"low","file":"preprocess-pipeline/.dockerignore","title":"옛 입구 파일·옮긴 문서 인용 1건이 목적지 없이 남음 — preprocess-pipeline/.dockerignore","context":"rule-migration finish","detail":"짝 못 찾은 인용(목적지를 짓지 않음 · 후보는 사람이 확인 뒤 to 로 고침): preprocess-pipeline/.dockerignore:30 «CLAUDE.md»"}

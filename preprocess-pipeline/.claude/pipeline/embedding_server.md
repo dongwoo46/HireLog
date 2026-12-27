@@ -31,7 +31,6 @@ src/embedding/
 | 차원 | 768 |
 | 환경변수 | `EMBEDDING_MODEL` (기본값: `jhgan/ko-sroberta-multitask`) |
 
-- 문서 저장 모델 = 쿼리 임베딩 모델 (반드시 동일)
 - 모델 변경 시 OpenSearch 전체 재인덱싱 필요
 
 ---

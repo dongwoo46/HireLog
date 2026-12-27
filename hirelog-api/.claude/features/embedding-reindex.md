@@ -132,6 +132,5 @@ EMBEDDING_MODEL=jhgan/ko-sroberta-multitask
 
 ## OpenSearch 인덱스 재생성 주의사항
 
-- `knn_vector` 필드는 생성 후 수정 불가 → 매핑 변경 시 반드시 `reindexAll` 호출
 - `reindexAll`은 기존 인덱스 전체 삭제 → 호출 전 데이터 손실 감수 필요
 - 재인덱싱 완료 전까지 k-NN 검색 불가 (BM25는 동작)
