@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { visibleNavLinks } from "./navLinks";
 
 interface DesktopNavProps {
@@ -7,7 +7,6 @@ interface DesktopNavProps {
 }
 
 export function DesktopNav({ isAuthenticated, isAdmin }: DesktopNavProps) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
 
   return (
@@ -25,13 +24,6 @@ export function DesktopNav({ isAuthenticated, isAdmin }: DesktopNavProps) {
           {link.label}
         </Link>
       ))}
-
-      <button
-        onClick={() => navigate("/service-intro")}
-        className="transition-colors hover:text-[#4CDFD5]"
-      >
-        서비스 소개
-      </button>
 
       {isAdmin && (
         <Link to="/admin" className="font-bold text-[#3FB6B2]">
