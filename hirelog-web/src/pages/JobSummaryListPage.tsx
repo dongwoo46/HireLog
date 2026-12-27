@@ -132,7 +132,7 @@ const JobSummaryListPage = () => {
         <div className="mt-3 items-start gap-5 lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
           <aside
             aria-label="필터"
-            className="hidden rounded-xl border border-gray-200 bg-white px-4 lg:block"
+            className="hidden rounded-xl border border-gray-200 bg-white px-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain"
           >
             <JobFilterPanel req={req} onChange={change} />
           </aside>
