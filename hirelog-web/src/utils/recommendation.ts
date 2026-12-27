@@ -229,6 +229,12 @@ export const learnedPercent = (
   return Math.abs(used - percentOf(chosen)) >= MIN_WEIGHT_GAP ? used : null;
 };
 
+/** 카테고리 절반 넘게 모르면 순위를 덜 믿을 만함 */
+export const lacksInfo = ({ categories }: Recommendation): boolean =>
+  categories.filter(({ score }) => score === null || score === undefined)
+    .length >
+  categories.length / 2;
+
 export interface RecommendReason {
   category: RecommendCategory;
   label: string;

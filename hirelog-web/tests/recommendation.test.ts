@@ -15,6 +15,7 @@ import {
 import {
   accuracyLabel,
   describeCategory,
+  lacksInfo,
   learnedPercent,
   learningLabel,
   learningNotice,
@@ -239,4 +240,17 @@ test("추천 기준을 주소에 담고, 모르는 값은 종합으로 본다", 
       .recommendCategory,
     "PAY",
   );
+});
+
+test("카테고리를 절반 넘게 모를 때만 정보 부족으로 본다", () => {
+  const known = (count: number): Recommendation => ({
+    total: 0.5,
+    categories: RECOMMEND_CATEGORIES.map((category, index) =>
+      score(category, index < count ? 0.5 : null),
+    ),
+    readiness: {},
+  });
+
+  assert.equal(lacksInfo(known(6)), false);
+  assert.equal(lacksInfo(known(5)), true);
 });

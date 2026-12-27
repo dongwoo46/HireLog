@@ -1,5 +1,6 @@
 import type {
   Recommendation,
+  RecommendCompute,
   RecommendLearning,
   RecommendWeights,
 } from "../types/recommendation";
@@ -27,6 +28,21 @@ export const recommendationService = {
   getWeights: async (): Promise<RecommendWeightsRes> => {
     const response = await apiClient.get<RecommendWeightsRes>(
       "/recommendation/weights",
+    );
+    return response.data;
+  },
+
+  getCompute: async (): Promise<RecommendCompute> => {
+    const response = await apiClient.get<RecommendCompute>(
+      "/recommendation/compute",
+    );
+    return response.data;
+  },
+
+  /** 이미 기다리거나 계산 중이면 그 상태를 줌 */
+  compute: async (): Promise<RecommendCompute> => {
+    const response = await apiClient.post<RecommendCompute>(
+      "/recommendation/compute",
     );
     return response.data;
   },
