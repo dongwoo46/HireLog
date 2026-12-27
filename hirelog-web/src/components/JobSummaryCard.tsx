@@ -1,60 +1,85 @@
-import { useNavigate } from "react-router-dom";
-import { TbBookmark, TbBookmarkFilled } from "react-icons/tb";
-import { useBookmark } from "../hooks/useBookmark";
+import { Link } from "react-router-dom";
 import type { JobSummaryView } from "../types/jobSummary";
-import { JobCardTags, JobCardTechStack } from "./jobs/JobCardTags";
+import { deadlineOf } from "../utils/jobCard";
+import { openingPath, type OpenedFrom } from "../utils/jobOpening";
+import { InterestSelect } from "./jobs/InterestSelect";
+import {
+  CompanyFacts,
+  CompanyIntro,
+  JudgementLines,
+  PostingMeta,
+  PreviewLines,
+  TechList,
+} from "./jobs/JobCardSections";
+import { JobRatingControl } from "./jobs/rating/JobRatingControl";
 
 interface Props {
   summary: JobSummaryView;
+  /** 상세를 연 기록에 함께 남김 */
+  openedFrom: OpenedFrom;
+  /** 평가 화면처럼 별점 입력이 따로 있으면 false */
+  canRate?: boolean;
 }
 
-export const JobSummaryCard = ({ summary }: Props) => {
-  const navigate = useNavigate();
-  const { isSaved, isAuthenticated, toggle } = useBookmark(summary);
-
-  const handleBookmark = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    toggle();
-  };
-
+const CardFooter = ({ summary, canRate }: Omit<Props, "openedFrom">) => {
+  const deadline = deadlineOf(summary);
   return (
-    <div
-      onClick={() => navigate(`/jd/${summary.id}`)}
-      className="flex h-full cursor-pointer flex-col rounded-xl border border-gray-100 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg sm:rounded-2xl sm:p-6"
-    >
-      <div>
-        <div className="mb-3 flex items-start justify-between sm:mb-5">
-          <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-2">
-            <h3 className="min-h-[2.3rem] text-sm font-bold leading-tight text-gray-900 sm:min-h-[3.4rem] sm:text-lg">
-              {summary.brandPositionName}
-            </h3>
-            <span className="truncate text-xs font-medium text-gray-500 sm:text-sm">
-              {summary.brandName}
-            </span>
-          </div>
-
-          <button
-            onClick={handleBookmark}
-            className="text-gray-300 transition-colors hover:text-[#4CDFD5]"
-            title={isAuthenticated ? "저장" : "로그인 필요"}
-          >
-            {isSaved ? (
-              <TbBookmarkFilled className="h-4 w-4 text-[#4CDFD5] sm:h-[22px] sm:w-[22px]" />
-            ) : (
-              <TbBookmark className="h-4 w-4 sm:h-[22px] sm:w-[22px]" />
-            )}
-          </button>
+    <div className="mt-auto flex items-center gap-2 border-t border-gray-100 pt-2.5 text-xs text-gray-500">
+      <span
+        className={`font-bold ${deadline.urgent ? "text-rose-700" : "text-gray-700"}`}
+      >
+        {deadline.label}
+      </span>
+      {summary.createdAt && (
+        <span>{summary.createdAt.slice(5, 10).replace("-", ".")} 등록</span>
+      )}
+      {/* 회원별 값이 붙은 응답에만 judgement 가 있음 */}
+      {canRate && summary.judgement && (
+        <div className="relative z-10 ml-auto">
+          <JobRatingControl
+            jobSummaryId={summary.id}
+            title={`${summary.brandName} · ${summary.brandPositionName}`}
+            saved={summary.rating}
+          />
         </div>
-
-        <JobCardTags summary={summary} />
-        <JobCardTechStack summary={summary} />
-      </div>
-
-      <div className="mt-auto flex items-center justify-end border-t border-gray-100 pt-3 text-[10px] text-gray-400 sm:pt-4 sm:text-xs">
-        <span>
-          {summary.createdAt?.slice(0, 10).replace(/-/g, ".") || "2024.01.01"}
-        </span>
-      </div>
+      )}
     </div>
   );
 };
+
+export const JobSummaryCard = ({
+  summary,
+  openedFrom,
+  canRate = true,
+}: Props) => (
+  <article
+    className={`relative flex h-full min-w-0 flex-col gap-2.5 rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md ${summary.closed ? "opacity-70" : ""}`}
+  >
+    <div className="flex items-center gap-2">
+      <span className="truncate text-sm font-bold text-gray-900">
+        {summary.brandName}
+      </span>
+      <div className="relative z-10 ml-auto shrink-0">
+        <InterestSelect summary={summary} />
+      </div>
+    </div>
+    <CompanyIntro summary={summary} />
+
+    <h3 className="border-t border-gray-100 pt-2.5 text-base font-bold leading-snug text-gray-900">
+      {/* 카드 전체가 눌리게 링크 영역을 넓힘. 위의 단추들은 z-10 */}
+      <Link
+        to={openingPath(summary.id, openedFrom)}
+        className="line-clamp-2 break-keep after:absolute after:inset-0 after:rounded-xl"
+      >
+        {summary.brandPositionName}
+      </Link>
+    </h3>
+    <PostingMeta summary={summary} />
+    <TechList summary={summary} />
+    <PreviewLines title="주요 업무" lines={summary.responsibilityLines} />
+    <PreviewLines title="자격 요건" lines={summary.requirementLines} />
+    {summary.judgement && <CompanyFacts summary={summary} />}
+    <JudgementLines summary={summary} />
+    <CardFooter summary={summary} canRate={canRate} />
+  </article>
+);

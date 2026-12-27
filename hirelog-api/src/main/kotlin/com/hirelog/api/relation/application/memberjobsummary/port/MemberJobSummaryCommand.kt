@@ -25,6 +25,18 @@ interface MemberJobSummaryCommand {
         jobSummaryId: Long,
     ): MemberJobSummary?
 
+    /** 같은 행을 함께 바꾸는 요청을 줄 세움 */
+    fun findEntityForUpdate(
+        memberId: Long,
+        jobSummaryId: Long,
+    ): MemberJobSummary?
+
+    /** 행이 없으면 저장 해제 상태로 만듦. 없는 공고면 만들지 않음 */
+    fun insertUnsavedIfAbsent(
+        memberId: Long,
+        jobSummaryId: Long,
+    )
+
     /**
      * Aggregate 저장
      */

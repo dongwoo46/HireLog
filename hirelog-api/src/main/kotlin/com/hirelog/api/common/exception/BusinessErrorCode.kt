@@ -5,21 +5,26 @@ import org.springframework.http.HttpStatus
 enum class BusinessErrorCode(
     val status: HttpStatus,
     val code: String,
-    val defaultMessage: String
+    val defaultMessage: String,
 ) {
     INVALID_REVIEW_FILTER(
         status = HttpStatus.BAD_REQUEST,
         code = "INVALID_REVIEW_FILTER",
-        defaultMessage = "리뷰 필터 조건이 올바르지 않습니다."
+        defaultMessage = "리뷰 필터 조건이 올바르지 않습니다.",
     ),
     INVALID_REQUEST_PARAMETER(
         status = HttpStatus.BAD_REQUEST,
         code = "INVALID_REQUEST_PARAMETER",
-        defaultMessage = "요청 파라미터가 올바르지 않습니다."
+        defaultMessage = "요청 파라미터가 올바르지 않습니다.",
+    ),
+    LOGIN_REQUIRED(
+        status = HttpStatus.UNAUTHORIZED,
+        code = "LOGIN_REQUIRED",
+        defaultMessage = "로그인이 필요합니다.",
     ),
     RAG_RATE_LIMIT_EXCEEDED(
         status = HttpStatus.TOO_MANY_REQUESTS,
         code = "RAG_RATE_LIMIT_EXCEEDED",
-        defaultMessage = "RAG 일일 질문 횟수(3회)를 초과했습니다. 내일 다시 시도해주세요."
-    )
+        defaultMessage = "RAG 일일 질문 횟수(3회)를 초과했습니다. 내일 다시 시도해주세요.",
+    ),
 }

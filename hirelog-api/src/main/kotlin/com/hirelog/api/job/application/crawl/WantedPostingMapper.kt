@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.hirelog.api.common.logging.log
 import com.hirelog.api.job.application.summary.command.JobSummaryGenerateCommand
+import com.hirelog.api.job.domain.model.PostingConditions
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.JobSourceType
 import com.hirelog.api.job.domain.type.RecruitmentPeriodType
@@ -30,6 +31,7 @@ class WantedPostingMapper(
         val jobTags: List<String>,
         val careerType: CareerType,
         val careerYears: String?,
+        val conditions: PostingConditions,
     )
 
     fun map(
@@ -58,7 +60,7 @@ class WantedPostingMapper(
                 occurredAt = System.currentTimeMillis(),
             )
         val (careerType, careerYears) = readCareer(payload.career)
-        return WantedPosting(externalId, command, jobTagsOf(payload), careerType, careerYears)
+        return WantedPosting(externalId, command, jobTagsOf(payload), careerType, careerYears, conditionsOf(payload, careerType))
     }
 
     private fun toSections(payload: Payload): Map<String, List<String>> =
@@ -93,6 +95,35 @@ class WantedPostingMapper(
                 else -> CareerType.UNKNOWN
             }
         return type to careerYearsOf(type, career.annualFrom, career.annualTo)
+    }
+
+    private fun conditionsOf(
+        payload: Payload,
+        careerType: CareerType,
+    ): PostingConditions {
+        val (from, to) = yearRangeOf(careerType, payload.career)
+        return PostingConditions(
+            minYears = from?.toShort(),
+            maxYears = to?.toShort(),
+            location =
+                listOfNotNull(payload.address?.location, payload.address?.district)
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .joinToString(" ")
+                    .take(PostingConditions.MAX_LOCATION_LENGTH)
+                    .ifEmpty { null },
+            isRemote = payload.isRemoteWork,
+        )
+    }
+
+    /** 뒤가 앞보다 작거나 음수인 값은 모르는 것으로 봄 */
+    private fun yearRangeOf(
+        type: CareerType,
+        career: Career?,
+    ): Pair<Int?, Int?> {
+        if (type == CareerType.NEW) return 0 to 0
+        val from = career?.annualFrom?.takeIf { type != CareerType.UNKNOWN && it in 0 until NO_YEAR_LIMIT }
+        return from to career?.annualTo?.takeIf { from != null && it in from until NO_YEAR_LIMIT }
     }
 
     private fun careerYearsOf(
@@ -154,6 +185,14 @@ class WantedPostingMapper(
         @JsonProperty("due_time") val dueTime: String? = null,
         @JsonProperty("category_tag") val categoryTag: CategoryTag? = null,
         val career: Career? = null,
+        val address: Address? = null,
+        @JsonProperty("is_remote_work") val isRemoteWork: Boolean? = null,
+    )
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private data class Address(
+        val location: String? = null,
+        val district: String? = null,
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)

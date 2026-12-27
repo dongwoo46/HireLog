@@ -16,4 +16,5 @@ data class PostingContent(
     val careerType: CareerType,
     val careerYears: String?,
     val closedDate: LocalDate?,
+    val conditions: PostingConditions,
 )

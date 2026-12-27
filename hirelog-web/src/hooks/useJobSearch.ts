@@ -1,73 +1,85 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jdSummaryService } from "../services/jdSummaryService";
+import { useCompanyInterestStore } from "../store/companyInterestStore";
 import type { JobSummarySearchReq, JobSummaryView } from "../types/jobSummary";
 
 const PAGE_SIZE = 12;
 
-/** 화면 끝의 표시가 보이면 onReach 를 부름. 감시는 처음 한 번만 등록 */
+/** 화면 끝의 표시가 보이면 onReach 를 부름. onReach 가 바뀌면 다시 감시해, 표시가 계속 보여도 이어서 부름 */
 const useReachEnd = (onReach: () => void) => {
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const onReachRef = useRef(onReach);
-
-  useEffect(() => {
-    onReachRef.current = onReach;
-  }, [onReach]);
-
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) onReachRef.current();
+        if (entries[0].isIntersecting) onReach();
       },
       { threshold: 0.1 },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, []);
+  }, [onReach]);
 
   return sentinelRef;
 };
 
+interface Page {
+  /** 이 목록을 읽은 조건 */
+  req: JobSummarySearchReq | null;
+  items: JobSummaryView[];
+  hasNext: boolean;
+  nextCursor: string | null;
+}
+
+const EMPTY_PAGE: Page = {
+  req: null,
+  items: [],
+  hasNext: false,
+  nextCursor: null,
+};
+
+const fetchPage = async (
+  req: JobSummarySearchReq,
+  cursor?: string | null,
+): Promise<Page> => {
+  const result = await jdSummaryService.search({
+    ...req,
+    size: PAGE_SIZE,
+    cursor: cursor || undefined,
+  });
+  return {
+    req,
+    items: result?.items || [],
+    hasNext: result?.hasNext || false,
+    nextCursor: result?.nextCursor || null,
+  };
+};
+
 /** 조건이 바뀌면 처음부터, 화면 끝에 닿으면 다음 쪽을 읽는 공고 목록. req 는 내용이 같으면 같은 객체여야 함 */
 export const useJobSearch = (req: JobSummarySearchReq) => {
-  const [jds, setJds] = useState<JobSummaryView[]>([]);
+  const [page, setPage] = useState(EMPTY_PAGE);
   const [isLoading, setIsLoading] = useState(true);
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-
-  const fetchPage = useCallback(
-    async (cursor?: string | null) => {
-      const result = await jdSummaryService.search({
-        ...req,
-        size: PAGE_SIZE,
-        cursor: cursor || undefined,
-      });
-      return {
-        items: result?.items || [],
-        hasNext: result?.hasNext || false,
-        nextCursor: result?.nextCursor || null,
-      };
-    },
-    [req],
+  /** 다음 쪽을 읽는 중이거나 읽지 못한 조건 */
+  const [fetchingFor, setFetchingFor] = useState<JobSummarySearchReq | null>(
+    null,
   );
+  const [failedFor, setFailedFor] = useState<JobSummarySearchReq | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const fetchFirst = async () => {
       setIsLoading(true);
-      setJds([]);
-      setNextCursor(null);
-      setHasNext(false);
+      setPage(EMPTY_PAGE);
+      setHasFailed(false);
+      useCompanyInterestStore.getState().reset();
       try {
-        const page = await fetchPage();
-        if (cancelled) return;
-        setJds(page.items);
-        setHasNext(page.hasNext);
-        setNextCursor(page.nextCursor);
+        const first = await fetchPage(req);
+        if (!cancelled) setPage(first);
       } catch (error) {
         console.error(error);
+        if (!cancelled) setHasFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -76,33 +88,58 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     return () => {
       cancelled = true;
     };
-  }, [fetchPage]);
+  }, [req]);
 
+  const { hasNext, nextCursor } = page;
+  const isFetchingMore = fetchingFor === req;
+  const hasMoreFailed = failedFor === req;
   const fetchMore = useCallback(async () => {
+    // 조건이 바뀐 직후에는 앞 목록의 커서를 쥐고 있음
+    if (page.req !== req) return;
     if (!hasNext || isFetchingMore || isLoading) return;
-    setIsFetchingMore(true);
+    setFetchingFor(req);
+    setFailedFor(null);
     try {
-      const page = await fetchPage(nextCursor);
-      setJds((prev) => [...prev, ...page.items]);
-      setHasNext(page.hasNext);
-      setNextCursor(page.nextCursor);
+      const next = await fetchPage(req, nextCursor);
+      // 읽는 사이 조건이 바뀌었으면 옛 조건의 공고라 버림
+      setPage((prev) =>
+        prev.req === req
+          ? { ...next, items: [...prev.items, ...next.items] }
+          : prev,
+      );
     } catch (error) {
       console.error(error);
+      setFailedFor(req);
     } finally {
-      setIsFetchingMore(false);
+      setFetchingFor((current) => (current === req ? null : current));
     }
-  }, [hasNext, isFetchingMore, isLoading, nextCursor, fetchPage]);
+  }, [page.req, hasNext, isFetchingMore, isLoading, nextCursor, req]);
 
   const markUnsaved = useCallback((id: number) => {
-    setJds((prev) =>
-      prev.map((item) =>
+    setPage((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
         item.id === id
           ? { ...item, isSaved: false, memberSaveType: "UNSAVED" }
           : item,
       ),
-    );
+    }));
   }, []);
 
-  const sentinelRef = useReachEnd(fetchMore);
-  return { jds, isLoading, isFetchingMore, hasNext, sentinelRef, markUnsaved };
+  // 실패하면 저절로 되풀이하지 않고 사람이 다시 누르게 함
+  const reachEnd = useCallback(() => {
+    if (!hasMoreFailed) void fetchMore();
+  }, [hasMoreFailed, fetchMore]);
+  const sentinelRef = useReachEnd(reachEnd);
+  return {
+    jds: page.items,
+    isLoading,
+    hasFailed,
+    isFetchingMore,
+    hasMoreFailed,
+    onRetryMore: fetchMore,
+    hasNext,
+    sentinelRef,
+    markUnsaved,
+  };
 };

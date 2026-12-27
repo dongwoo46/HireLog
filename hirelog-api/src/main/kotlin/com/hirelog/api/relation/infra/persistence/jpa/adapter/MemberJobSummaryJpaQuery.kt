@@ -23,9 +23,8 @@ import org.springframework.transaction.annotation.Transactional
 @Component
 @Transactional(readOnly = true)
 class MemberJobSummaryJpaQuery(
-    private val querydslRepository: MemberJobSummaryJpaQueryDsl
+    private val querydslRepository: MemberJobSummaryJpaQueryDsl,
 ) : MemberJobSummaryQuery {
-
     override fun findMySummaries(
         memberId: Long,
         saveType: MemberJobSummarySaveType?,
@@ -33,64 +32,58 @@ class MemberJobSummaryJpaQuery(
         stage: HiringStage?,
         stageResult: HiringStageResult?,
         page: Int,
-        size: Int
-    ): PagedResult<MemberJobSummaryListView> {
-        return querydslRepository.findMySummaries(
+        size: Int,
+    ): PagedResult<MemberJobSummaryListView> =
+        querydslRepository.findMySummaries(
             memberId = memberId,
             saveType = saveType,
             brandName = brandName,
             stage = stage,
             stageResult = stageResult,
             page = page,
-            size = size
+            size = size,
         )
-    }
 
-    override fun existsAnyByMemberId(memberId: Long): Boolean {
-        return querydslRepository.existsAnyByMemberId(memberId)
-    }
+    override fun existsAnyByMemberId(memberId: Long): Boolean = querydslRepository.existsAnyByMemberId(memberId)
 
     override fun findStages(
         memberId: Long,
-        jobSummaryId: Long
-    ): List<HiringStageView> {
-        return querydslRepository.findStages(
+        jobSummaryId: Long,
+    ): List<HiringStageView> =
+        querydslRepository.findStages(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     override fun exists(
         memberId: Long,
-        jobSummaryId: Long
-    ): Boolean {
-        return querydslRepository.exists(
+        jobSummaryId: Long,
+    ): Boolean =
+        querydslRepository.exists(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     override fun findCoverLetters(
         memberId: Long,
-        jobSummaryId: Long
-    ): List<CoverLetterView> {
-        return querydslRepository.findCoverLetters(
+        jobSummaryId: Long,
+    ): List<CoverLetterView> =
+        querydslRepository.findCoverLetters(
             memberId = memberId,
-            jobSummaryId = jobSummaryId
+            jobSummaryId = jobSummaryId,
         )
-    }
 
     override fun findSavedStatesByJobSummaryIds(
         memberId: Long,
-        jobSummaryIds: Set<Long>
-    ): Map<Long, JobSummarySavedStateView> {
-        return querydslRepository.findSavedStatesByJobSummaryIds(
+        jobSummaryIds: Set<Long>,
+    ): Map<Long, JobSummarySavedStateView> =
+        querydslRepository.findSavedStatesByJobSummaryIds(
             memberId = memberId,
-            jobSummaryIds = jobSummaryIds
+            jobSummaryIds = jobSummaryIds,
         )
-    }
 
-    override fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long> {
-        return querydslRepository.countSavedByJobSummaryIds(jobSummaryIds)
-    }
+    override fun findRatedTotals(memberId: Long): Map<Long, Int> = querydslRepository.findRatedTotals(memberId)
+
+    override fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long> =
+        querydslRepository.countSavedByJobSummaryIds(jobSummaryIds)
 }

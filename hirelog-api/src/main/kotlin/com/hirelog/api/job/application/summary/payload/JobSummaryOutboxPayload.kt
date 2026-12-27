@@ -55,8 +55,17 @@ data class JobSummaryOutboxPayload(
     // 배포 전에 쌓인 메시지에는 없음. OPEN 으로 메우면 마감일을 잃은 채 색인됨
     val postingStatus: String? = null,
     val closedDate: String? = null,
+    val minYears: Int? = null,
+    val maxYears: Int? = null,
+    val location: String? = null,
+    val isRemote: Boolean? = null,
+    // 배포 전에 쌓인 메시지에는 없음. 낮거나 없으면 다음 시작 때 JobSummaryPostingFieldsBackfill 이 채움
+    val indexVersion: Int? = null,
 ) {
     companion object {
+        /** 색인에 필드를 더할 때 1씩 올림 */
+        const val INDEX_VERSION = 2
+
         private val ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
         /**
@@ -105,6 +114,11 @@ data class JobSummaryOutboxPayload(
                 createdAt = entity.createdAt.format(ISO_FORMATTER),
                 postingStatus = entity.postingStatus.name,
                 closedDate = entity.closedDate?.toString(),
+                minYears = entity.conditions.minYears?.toInt(),
+                maxYears = entity.conditions.maxYears?.toInt(),
+                location = entity.conditions.location,
+                isRemote = entity.conditions.isRemote,
+                indexVersion = INDEX_VERSION,
             )
 
         private fun parseTechStack(techStack: String?): List<String>? {

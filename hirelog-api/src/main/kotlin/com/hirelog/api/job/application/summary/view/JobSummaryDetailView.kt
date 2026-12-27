@@ -3,6 +3,7 @@ package com.hirelog.api.job.application.summary.view
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.relation.domain.model.JobRating
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -65,6 +66,7 @@ data class JobSummaryDetailView(
     // 현재 사용자의 저장 상태
     val memberJobSummaryId: Long? = null,
     val memberSaveType: String? = null,
+    val rating: JobRating? = null,
     val createdAt: LocalDateTime = LocalDateTime.now(),
     @JsonIgnore
     val postingStatus: PostingStatus = PostingStatus.OPEN,

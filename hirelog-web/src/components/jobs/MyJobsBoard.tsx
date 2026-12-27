@@ -54,7 +54,7 @@ export const MyJobsBoard = ({
       {isAuthenticated && !isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-24 right-0 z-50 md:bottom-auto md:top-48 rounded-l-2xl bg-[#3FB6B2] px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#35A09D]"
+          className="fixed bottom-24 right-0 z-50 rounded-l-2xl bg-[#3FB6B2] px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#35A09D]"
         >
           내 저장/지원 공고
         </button>

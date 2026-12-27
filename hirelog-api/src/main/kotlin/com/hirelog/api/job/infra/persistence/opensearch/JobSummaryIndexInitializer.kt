@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
  *
  * 멱등성:
  * - 인덱스가 이미 존재하면 생성하지 않음
- * - 마감 여부는 값이 없는 문서에만 채움
+ * - 마감 여부와 공고 조건은 색인 판이 낮은 문서에만 채움
  * - 다중 인스턴스 동시 시작 시에도 안전
  */
 @Component

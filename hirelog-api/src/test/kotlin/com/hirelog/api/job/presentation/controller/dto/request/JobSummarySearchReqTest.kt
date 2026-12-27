@@ -1,5 +1,7 @@
 package com.hirelog.api.job.presentation.controller.dto.request
 
+import com.hirelog.api.job.application.summary.query.DeadlineFilter
+import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -7,13 +9,13 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 
 class JobSummarySearchReqTest {
-
     @Test
     fun `등록일 범위가 검색 조건으로 그대로 전달된다`() {
-        val query = JobSummarySearchReq(
-            createdFrom = LocalDate.of(2026, 12, 1),
-            createdTo = LocalDate.of(2026, 12, 15)
-        ).toQuery()
+        val query =
+            JobSummarySearchReq(
+                createdFrom = LocalDate.of(2026, 12, 1),
+                createdTo = LocalDate.of(2026, 12, 15),
+            ).toQuery()
 
         assertEquals(LocalDate.of(2026, 12, 1), query.createdFrom)
         assertEquals(LocalDate.of(2026, 12, 15), query.createdTo)
@@ -54,11 +56,30 @@ class JobSummarySearchReqTest {
     }
 
     @Test
+    fun `연차 6 부터는 그 이상을 모두 찾는다`() {
+        assertEquals(0..0, JobSummarySearchReq(years = 0).toQuery().years)
+        assertEquals(5..5, JobSummarySearchReq(years = 5).toQuery().years)
+        assertEquals(6..Int.MAX_VALUE, JobSummarySearchReq(years = 6).toQuery().years)
+        assertNull(JobSummarySearchReq().toQuery().years)
+        assertThrows<IllegalArgumentException> { JobSummarySearchReq(years = -1).toQuery() }
+    }
+
+    @Test
+    fun `상시채용은 마감 임박순 대신 최신순으로 준다`() {
+        val req = JobSummarySearchReq(sortBy = "DEADLINE_ASC")
+
+        assertEquals(SortBy.DEADLINE_ASC, req.toQuery().sortBy)
+        assertEquals(SortBy.CREATED_AT_DESC, req.copy(deadline = DeadlineFilter.OPEN_ENDED).toQuery().sortBy)
+        assertEquals(SortBy.CREATED_AT_DESC, req.copy(sortBy = "NOPE").toQuery().sortBy)
+    }
+
+    @Test
     fun `시작일이 종료일보다 늦으면 거절한다`() {
-        val req = JobSummarySearchReq(
-            createdFrom = LocalDate.of(2026, 12, 16),
-            createdTo = LocalDate.of(2026, 12, 15)
-        )
+        val req =
+            JobSummarySearchReq(
+                createdFrom = LocalDate.of(2026, 12, 16),
+                createdTo = LocalDate.of(2026, 12, 15),
+            )
 
         assertThrows<IllegalArgumentException> { req.toQuery() }
     }

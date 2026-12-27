@@ -106,7 +106,8 @@ class _RecheckVisitor:
         detail = parse_wanted_detail(html, job_id_of(target.url))
         status = detail.payload.get("status")
         new_hash = content_hash(detail.payload)
-        previous = target.raw_hash or content_hash(target.detail.get("payload") or {})
+        # 저장한 raw_hash 와 비교하면 비교 항목을 더한 날 모든 공고가 바뀐 것으로 나옴
+        previous = content_hash(target.detail.get("payload") or {})
         checked = Checked(
             raw_hash=new_hash,
             record=to_record(detail),

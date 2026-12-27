@@ -52,6 +52,7 @@ class JobSummaryFactory(
             llmModel = if (withoutLlm) LlmProvider.NONE.name else llmProperties.model,
             sourceUrl = sourceUrl,
             closedDate = snapshot.closedDate,
+            conditions = result.conditions,
         )
     }
 

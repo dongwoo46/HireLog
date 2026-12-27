@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { jdSummaryService } from "../services/jdSummaryService";
+import { useCompanyInterestStore } from "../store/companyInterestStore";
 import type { JobSummaryView } from "../types/jobSummary";
 
 export type MyJobsFilter = "SAVED" | "APPLY";
@@ -13,6 +14,7 @@ export const useMyJobs = (
   filter: MyJobsFilter,
   onUnsaved: (id: number) => void,
 ) => {
+  const changeInterest = useCompanyInterestStore(({ change }) => change);
   const [items, setItems] = useState<JobSummaryView[]>([]);
   const [loading, setLoading] = useState(false);
   const [unsavingId, setUnsavingId] = useState<number | null>(null);
@@ -41,7 +43,11 @@ export const useMyJobs = (
       if (unsavingId === id) return;
       setUnsavingId(id);
       try {
-        await jdSummaryService.unsave(id);
+        const remaining = await jdSummaryService.unsave(id);
+        const companyId = items.find(
+          (item) => item.id === id,
+        )?.companyProfileId;
+        if (companyId) changeInterest(companyId, remaining);
         setItems((prev) => prev.filter((item) => item.id !== id));
         onUnsaved(id);
         toast.info("저장을 해제했습니다.");
@@ -52,7 +58,7 @@ export const useMyJobs = (
         setUnsavingId(null);
       }
     },
-    [unsavingId, onUnsaved],
+    [unsavingId, onUnsaved, items, changeInterest],
   );
 
   return { items, loading, unsavingId, unsave };

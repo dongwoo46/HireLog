@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  appliedFilters,
+  clearFilters,
+} from "../src/components/jobs/filterLabels.ts";
+import { inJobGroup } from "../src/components/jobs/filterOptions.ts";
+import {
   parseSearchParams,
   toSearchParams,
 } from "../src/utils/jobSearchFilter.ts";
@@ -18,4 +23,83 @@ test("모집 상태가 없거나 모르는 값이면 전체 공고로 본다", (
 
   assert.equal(read(""), undefined);
   assert.equal(read("postingStatus=ALL"), undefined);
+});
+
+test("새 조건을 주소에 담고 그대로 다시 읽는다", () => {
+  const req = {
+    years: 0,
+    deadline: "OPEN_ENDED",
+    regions: ["SEOUL", "REMOTE"],
+    matchesMySkills: true,
+    jobGroup: "PLANNING",
+    interestLevels: ["TOP", "EXCLUDED"],
+    ratings: ["UNRATED", "HIGH"],
+    domains: ["FINTECH"],
+    employees: ["FROM_50"],
+    sales: ["FROM_10B"],
+    minSalary: 50_000_000,
+  } as const;
+  const parsed = parseSearchParams(
+    toSearchParams(req as unknown as Parameters<typeof toSearchParams>[0]),
+  );
+
+  for (const [key, value] of Object.entries(req)) {
+    assert.deepEqual(parsed[key as keyof typeof parsed], value, key);
+  }
+});
+
+test("모르는 값과 숫자가 아닌 값은 버린다", () => {
+  const parsed = parseSearchParams(
+    new URLSearchParams(
+      "regions=SEOUL,BUSAN&ratings=BEST&years=-1&minSalary=x",
+    ),
+  );
+
+  assert.deepEqual(parsed.regions, ["SEOUL"]);
+  assert.equal(parsed.ratings, undefined);
+  assert.equal(parsed.years, undefined);
+  assert.equal(parsed.minSalary, undefined);
+});
+
+test("직무 목록은 고른 직군만, 고르지 않으면 개발과 기획만 보인다", () => {
+  const manager = { category: { name: "Product / Planning" } };
+  const sales = { category: { name: "Sales" } };
+
+  assert.equal(inJobGroup(manager, "PLANNING"), true);
+  assert.equal(inJobGroup(manager, "DEVELOPMENT"), false);
+  assert.equal(inJobGroup(manager), true);
+  assert.equal(inJobGroup(sales), false);
+  assert.equal(inJobGroup({}), false);
+});
+
+test("걸린 조건을 하나씩 지우고, 지운 조건만 사라진다", () => {
+  const req = parseSearchParams(
+    new URLSearchParams(
+      "keyword=결제&postingStatus=OPEN&deadline=WITHIN_7_DAYS&years=0&techStacks=Kotlin,Java&companySizes=SEED",
+    ),
+  );
+  const applied = appliedFilters(req);
+
+  assert.deepEqual(
+    applied.map(({ label }) => label),
+    ["7일 안 마감", "연차 신입", "Kotlin", "Java", "시드 스타트업"],
+  );
+  assert.equal(applied[0].next.postingStatus, undefined);
+  assert.equal(applied[0].next.years, 0);
+  assert.deepEqual(applied[2].next.techStacks, ["Java"]);
+  assert.deepEqual(appliedFilters(clearFilters(req)), []);
+  assert.equal(clearFilters(req).keyword, "결제");
+});
+
+test("옛 주소의 값 하나짜리 조건도 고른 조건에 보이고 지울 수 있다", () => {
+  const req = parseSearchParams(
+    new URLSearchParams(
+      "positionName=Backend&positionNames=Backend,Data&brandName=A&careerTypes=NEW&matchesMyYears=true",
+    ),
+  );
+  assert.deepEqual(req.positionNames, ["Backend", "Data"]);
+  assert.deepEqual(req.brandNames, ["A"]);
+  const labels = appliedFilters(req).map(({ label }) => label);
+  for (const label of ["Backend", "Data", "A", "신입", "내 연차에 맞음"])
+    assert.ok(labels.includes(label), `${label} 없음`);
 });
