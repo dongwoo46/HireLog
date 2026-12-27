@@ -1,19 +1,16 @@
 name: Deploy Web
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
-    paths:
-      - 'hirelog-web/**'
+  workflow_call: # deploy-release.yml 이 순서대로 부름
   workflow_dispatch:
 
 jobs:
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.merged == true &&
-       github.event.pull_request.head.ref == 'develop')
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        github.event.pull_request.head.ref == 'develop'))
     runs-on: ubuntu-latest
 
     steps:

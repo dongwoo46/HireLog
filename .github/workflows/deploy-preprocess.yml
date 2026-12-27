@@ -1,11 +1,7 @@
 name: Deploy Preprocess
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
-    paths:
-      - "preprocess-pipeline/**"
+  workflow_call: # deploy-release.yml 이 순서대로 부름
   workflow_dispatch:
 
 env:
@@ -14,9 +10,10 @@ env:
 jobs:
   build:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.merged == true &&
-       github.event.pull_request.head.ref == 'develop')
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        github.event.pull_request.head.ref == 'develop'))
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -54,6 +51,7 @@ jobs:
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
