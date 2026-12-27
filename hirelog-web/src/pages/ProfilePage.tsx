@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useAuthStore } from "../store/authStore";
 import { memberService } from "../services/memberService";
 import { TbEdit, TbX } from "react-icons/tb";
+import { CareerProfileSection } from "../components/profile/CareerProfileSection";
 import { JobPreferenceSection } from "../components/profile/JobPreferenceSection";
 
 const ProfilePage = () => {
@@ -124,6 +125,7 @@ const ProfilePage = () => {
         </div>
 
         <JobPreferenceSection />
+        <CareerProfileSection />
       </div>
 
       {/* 수정 모달 */}

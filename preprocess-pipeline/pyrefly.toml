@@ -36,6 +36,7 @@ ignore-missing-imports = [
   "redis.*",
   "requests.*",
   "sentence_transformers.*",
+  "sklearn.*",
   "symspellpy.*",
   "tiktoken.*",
   "torch.*",

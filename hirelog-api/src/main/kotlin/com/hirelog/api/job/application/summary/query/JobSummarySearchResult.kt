@@ -39,10 +39,10 @@ data class JobSummarySearchItem(
     val brandPositionName: String?,
     val positionCategoryName: String,
     val careerType: String,
-    val companyDomain: String?,
+    override val companyDomain: String?,
     val companySize: String?,
     val summaryText: String,
-    val techStackParsed: List<String>?,
+    override val techStackParsed: List<String>?,
     val createdAt: LocalDateTime,
     val isSaved: Boolean = false,
     val memberJobSummaryId: Long? = null,
@@ -52,8 +52,8 @@ data class JobSummarySearchItem(
     val closedDate: LocalDate? = null,
     val positionName: String? = null,
     val careerYears: String? = null,
-    val minYears: Int? = null,
-    val maxYears: Int? = null,
+    override val minYears: Int? = null,
+    override val maxYears: Int? = null,
     val location: String? = null,
     // JSON 이름에서 is 가 빠지지 않게 고정
     @get:JsonProperty("isRemote")
@@ -66,7 +66,7 @@ data class JobSummarySearchItem(
     val company: CompanyBriefView? = null,
     val interestLevel: CompanyInterestLevel? = null,
     val judgement: JobJudgement? = null,
-) {
+) : JudgedPosting {
     /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
     val closed: Boolean
         get() = postingStatus.isClosedOn(LocalDate.now(), closedDate)

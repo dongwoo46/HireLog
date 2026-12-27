@@ -208,6 +208,8 @@ services:
     environment:
       # 원티드 새 공고 수집 (매시간). 끄려면 'false'
       CRAWL_SCHEDULE_ENABLED: 'true'
+      # 추천 계산 (매시 40분). 끄려면 'false'
+      RECOMMEND_SCHEDULE_ENABLED: 'true'
       # 원티드 접속을 내보낼 집 중계기. 비우면 서버에서 직접 접속
       CRAWL_RELAYS: ${CRAWL_RELAYS:-}
       # 회사 정보의 정부 출처 조회 키(국민연금과 금융위, 전자공시). 비우면 장애로 알림
