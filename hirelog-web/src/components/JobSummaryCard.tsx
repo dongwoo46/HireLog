@@ -11,6 +11,7 @@ import {
   PreviewLines,
   TechList,
 } from "./jobs/JobCardSections";
+import { RecommendationReasons } from "./jobs/RecommendationReasons";
 import { JobRatingControl } from "./jobs/rating/JobRatingControl";
 
 interface Props {
@@ -75,6 +76,10 @@ export const JobSummaryCard = ({
       </Link>
     </h3>
     <PostingMeta summary={summary} />
+    {/* 평가 화면에서는 추천을 보고 별점을 따라 매기지 않게 숨김 */}
+    {canRate && summary.recommendation && (
+      <RecommendationReasons recommendation={summary.recommendation} />
+    )}
     <TechList summary={summary} />
     <PreviewLines title="주요 업무" lines={summary.responsibilityLines} />
     <PreviewLines title="자격 요건" lines={summary.requirementLines} />

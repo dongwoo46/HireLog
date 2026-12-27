@@ -40,6 +40,7 @@ import {
   type ReviewWriteReq,
 } from "../types/jobSummary";
 import { CompanyInfoSection } from "../components/CompanyInfoSection";
+import { RecommendationDetail } from "../components/jobs/RecommendationDetail";
 import { PostingText } from "../components/PostingText";
 import { PostingHeader } from "../components/jobs/PostingHeader";
 import { JobRatingControl } from "../components/jobs/rating/JobRatingControl";
@@ -918,6 +919,7 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
         ]}
       />
 
+      <RecommendationDetail jobSummaryId={jd.id} />
       <CompanyInfoSection jobSummaryId={jd.id} />
 
       {(jd.technicalContext || jd.keyChallenges) && (

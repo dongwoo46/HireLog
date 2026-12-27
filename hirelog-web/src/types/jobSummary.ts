@@ -4,6 +4,11 @@
   JobJudgement,
   JobRating,
 } from "./jobCard";
+import type {
+  RankingView,
+  RecommendCategory,
+  Recommendation,
+} from "./recommendation";
 
 export type CareerType = "NEW" | "EXPERIENCED" | "BOTH" | "ANY" | "UNKNOWN";
 
@@ -92,6 +97,8 @@ export interface JobSummarySearchReq {
   minSalary?: number;
 
   sortBy?: string; // e.g., "CREATED_AT_DESC"
+  /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
+  recommendCategory?: RecommendCategory;
   cursor?: string;
   size?: number;
   isSaved?: boolean;
@@ -136,6 +143,7 @@ export interface JobSummaryView {
   companyProfileId?: number | null;
   interestLevel?: CompanyInterestLevel | null;
   judgement?: JobJudgement | null;
+  recommendation?: Recommendation | null;
 }
 
 export interface JobSummarySearchResult {
@@ -143,6 +151,7 @@ export interface JobSummarySearchResult {
   size: number;
   hasNext: boolean;
   nextCursor: string | null;
+  ranking?: RankingView | null;
 }
 
 export type CompanyMetricType =

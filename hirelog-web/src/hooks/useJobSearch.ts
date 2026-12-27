@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { jdSummaryService } from "../services/jdSummaryService";
 import { useCompanyInterestStore } from "../store/companyInterestStore";
 import type { JobSummarySearchReq, JobSummaryView } from "../types/jobSummary";
+import type { RankingView } from "../types/recommendation";
 
 const PAGE_SIZE = 12;
 
@@ -30,6 +31,8 @@ interface Page {
   items: JobSummaryView[];
   hasNext: boolean;
   nextCursor: string | null;
+  /** 추천순에만 있음 */
+  ranking: RankingView | null;
 }
 
 const EMPTY_PAGE: Page = {
@@ -37,6 +40,7 @@ const EMPTY_PAGE: Page = {
   items: [],
   hasNext: false,
   nextCursor: null,
+  ranking: null,
 };
 
 const fetchPage = async (
@@ -53,8 +57,18 @@ const fetchPage = async (
     items: result?.items || [],
     hasNext: result?.hasNext || false,
     nextCursor: result?.nextCursor || null,
+    ranking: result?.ranking || null,
   };
 };
+
+const withUnsaved = (page: Page, id: number): Page => ({
+  ...page,
+  items: page.items.map((item) =>
+    item.id === id
+      ? { ...item, isSaved: false, memberSaveType: "UNSAVED" }
+      : item,
+  ),
+});
 
 /** 조건이 바뀌면 처음부터, 화면 끝에 닿으면 다음 쪽을 읽는 공고 목록. req 는 내용이 같으면 같은 객체여야 함 */
 export const useJobSearch = (req: JobSummarySearchReq) => {
@@ -66,6 +80,8 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
   );
   const [failedFor, setFailedFor] = useState<JobSummarySearchReq | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
+  /** 같은 조건으로 처음부터 다시 읽은 횟수 */
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +104,7 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     return () => {
       cancelled = true;
     };
-  }, [req]);
+  }, [req, reloads]);
 
   const { hasNext, nextCursor } = page;
   const isFetchingMore = fetchingFor === req;
@@ -115,15 +131,14 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     }
   }, [page.req, hasNext, isFetchingMore, isLoading, nextCursor, req]);
 
-  const markUnsaved = useCallback((id: number) => {
-    setPage((prev) => ({
-      ...prev,
-      items: prev.items.map((item) =>
-        item.id === id
-          ? { ...item, isSaved: false, memberSaveType: "UNSAVED" }
-          : item,
-      ),
-    }));
+  const markUnsaved = useCallback(
+    (id: number) => setPage((prev) => withUnsaved(prev, id)),
+    [],
+  );
+
+  const reload = useCallback(() => {
+    window.scrollTo({ top: 0 });
+    setReloads((count) => count + 1);
   }, []);
 
   // 실패하면 저절로 되풀이하지 않고 사람이 다시 누르게 함
@@ -141,5 +156,7 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     hasNext,
     sentinelRef,
     markUnsaved,
+    ranking: page.ranking,
+    onReload: reload,
   };
 };

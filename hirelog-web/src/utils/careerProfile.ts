@@ -7,6 +7,7 @@ const KEYS = [
   "createdOn",
   "kind",
   "model",
+  "skills",
   "topics",
   "vectors",
   "version",

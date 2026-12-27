@@ -4,9 +4,11 @@ import type {
   JobSummarySearchReq,
   JobSummaryView,
 } from "../../types/jobSummary";
+import type { RankingView } from "../../types/recommendation";
 import { appliedFilters } from "./filterLabels";
 import { JobCardList } from "./JobCardList";
 import { PreferenceHint } from "./PreferenceHint";
+import { RankingNotice } from "./RankingNotice";
 
 interface Props {
   req: JobSummarySearchReq;
@@ -18,6 +20,8 @@ interface Props {
   hasNext: boolean;
   onRetryMore: () => void;
   sentinelRef: RefObject<HTMLDivElement | null>;
+  ranking: RankingView | null;
+  onReload: () => void;
 }
 
 const Message = ({ children }: { children: ReactNode }) => (
@@ -78,10 +82,13 @@ export const JobResults = ({
   hasFailed,
   hasNext,
   sentinelRef,
+  ranking,
+  onReload,
   ...more
 }: Props) => (
   <>
     <PreferenceHint />
+    <RankingNotice ranking={ranking} onReload={onReload} />
     {isLoading && <Message>공고를 불러오는 중이에요.</Message>}
     {hasFailed && (
       <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
