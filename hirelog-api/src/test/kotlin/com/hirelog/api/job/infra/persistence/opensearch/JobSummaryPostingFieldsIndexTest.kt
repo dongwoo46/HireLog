@@ -34,6 +34,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @SpringBootTest(classes = [OpenSearchConfig::class], webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
@@ -270,6 +271,48 @@ class JobSummaryPostingFieldsIndexTest {
 
         assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(include = many))).items.map { it.id }).containsExactly(70_000)
         assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(exclude = many))).items.map { it.id }).containsExactly(1)
+    }
+
+    private val fullCard =
+        mapOf(
+            "brandPositionName" to "결제 백엔드",
+            "positionCategoryName" to "IT / Software",
+            "careerType" to "EXPERIENCED",
+            "companyDomain" to "FINTECH",
+            "companySize" to "STARTUP",
+            "summaryText" to "요약",
+            "techStackParsed" to listOf("Kotlin"),
+            "positionName" to "Backend Engineer",
+            "careerYears" to "3년 이상",
+            "minYears" to 3,
+            "maxYears" to 7,
+            "location" to "서울",
+            "isRemote" to true,
+            "responsibilities" to "- 결제 설계",
+            "requiredQualifications" to "- Kotlin 3년",
+            "postingStatus" to "CLOSED",
+            "closedDate" to "2026-12-31",
+        )
+
+    // 문서의 값과 이름이 같은 카드 값. 나머지는 변환돼 따로 확인
+    private val sameNamed =
+        fullCard.keys - setOf("responsibilities", "requiredQualifications", "postingStatus", "closedDate")
+
+    @Test
+    @DisplayName("읽는 필드를 줄여도 카드 값은 빠지지 않는다")
+    fun keepsEveryCardField() {
+        initialize()
+        putDocument(1, fullCard)
+
+        val item = find(JobSummarySearchQuery()).items.single()
+
+        sameNamed.forEach { assertThat(item).describedAs(it).hasFieldOrPropertyWithValue(it, fullCard[it]) }
+        assertThat(item.brandName).isEqualTo("회사 1")
+        assertThat(item.responsibilityLines).containsExactly("결제 설계")
+        assertThat(item.requirementLines).containsExactly("Kotlin 3년")
+        assertThat(item.createdAt).isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0))
+        assertThat(item.postingStatus).isEqualTo(PostingStatus.CLOSED)
+        assertThat(item.closedDate).isEqualTo(LocalDate.of(2026, 12, 31))
     }
 
     @Test
