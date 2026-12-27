@@ -43,7 +43,7 @@ test("커리어 파일이 없는 것과 계산한 적이 없는 것을 다르게
   assert.equal(noProfile.action, "PROFILE");
 
   const notYet = computeNotice(never, { ...idle, rankedUntil: null });
-  assert.match(notYet.text, /아직 추천을 계산하지 않아/);
+  assert.match(notYet.text, /아직 추천을 계산하지 않았어요/);
   assert.equal(notYet.action, "COMPUTE");
 });
 
@@ -108,6 +108,10 @@ test("실패는 그 뒤에 다시 계산되기 전까지만 보인다", () => {
   assert.equal(notice.action, "RETRY");
   assert.doesNotMatch(computeNotice(never, failed).text, /마지막 계산/);
 
+  const partly = computeNotice(ranking, { ...failed, isChanged: true });
+  assert.match(partly.text, /끝까지 계산하지 못했어요/);
+  assert.doesNotMatch(partly.text, /마지막 계산/);
+
   const later = { ...ranking, computedAt: "2026-12-28T01:41:00" };
   assert.match(computeNotice(later, failed).text, /확인한 순위/);
 });
@@ -120,8 +124,9 @@ test("오래 처리되지 않으면 계산할 수 없다고 알리고 드물게 
   assert.equal(notice.action, "UNAVAILABLE");
   assert.equal(pollInterval(pressed("WAITING")), 3000);
   assert.equal(pollInterval(delayed), 30000);
-  assert.equal(pollInterval(pressed("SUCCEEDED")), false);
-  assert.equal(pollInterval(undefined), false);
+  // 매시 계산이 끝난 것도 알려야 함
+  assert.equal(pollInterval(pressed("SUCCEEDED")), 300000);
+  assert.equal(pollInterval(undefined), 300000);
 });
 
 test("상태를 읽지 못해도 순위의 시각은 보이고 누를 수 있다", () => {

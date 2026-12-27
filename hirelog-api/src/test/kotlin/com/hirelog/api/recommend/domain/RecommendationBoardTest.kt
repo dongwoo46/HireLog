@@ -128,6 +128,16 @@ class RecommendationBoardTest {
     }
 
     @Test
+    @DisplayName("비중을 바꾸면 고른 단계의 공고가 바로 바뀐다")
+    fun changesLevelsWithWeights() {
+        val postings = (1L..20L).map { prediction(it, GROWTH to 0.5 + it / 100.0, PAY to 1 - it / 100.0) }
+        val strong = setOf(RecommendLevel.STRONG)
+
+        assertThat(boardOf(postings, weights(GROWTH to 30, PAY to 1)).idsAt(strong)).containsExactly(20)
+        assertThat(boardOf(postings, weights(GROWTH to 1, PAY to 30)).idsAt(strong)).containsExactly(1)
+    }
+
+    @Test
     @DisplayName("아는 점수가 없으면 단계를 매기지 않고, 성장과 방향성을 모두 모르면 강추하지 않는다")
     fun skipsUnknown() {
         val empty = boardOf((1L..10L).map { prediction(it) })

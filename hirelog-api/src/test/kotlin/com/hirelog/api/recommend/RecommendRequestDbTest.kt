@@ -82,6 +82,7 @@ class RecommendRequestDbTest : PostgresJpaTestBase() {
     @AfterEach
     fun clear() {
         change("TRUNCATE member, crawl_candidate, job_summary, job_snapshot, outbox_event, notification RESTART IDENTITY CASCADE")
+        change("TRUNCATE pipeline_run")
     }
 
     @Test
@@ -148,13 +149,18 @@ class RecommendRequestDbTest : PostgresJpaTestBase() {
         writeService.add(memberId)
         finish(RecommendRequestStatus.FAILED)
         writeService.notifyNext()
+        // 새 공고는 읽지 못했지만 점수는 새로 남은 실패
+        writeService.add(memberId)
+        change("UPDATE recommend_model SET created_at = created_at + interval '1 minute'")
+        finish(RecommendRequestStatus.FAILED)
+        writeService.notifyNext()
 
         assertThat(jdbc.queryForList("SELECT title FROM notification ORDER BY id", String::class.java))
-            .containsExactly("추천 계산이 끝났어요", "추천 순위를 새로 계산했어요", "추천을 계산하지 못했어요")
+            .containsExactly("추천 계산이 끝났어요", "추천 순위를 새로 계산했어요", "추천을 계산하지 못했어요", "추천을 끝까지 계산하지 못했어요")
     }
 
     @Test
-    @DisplayName("10분 넘게 기다리거나 2시간 넘게 계산 중인 요청만 밀린 것으로 본다")
+    @DisplayName("10분 넘게 기다리거나 누른 지 3시간이 넘도록 계산 중인 요청만 밀린 것으로 본다")
     fun findsDelayed() {
         writeService.add(memberId)
         assertThat(store.hasDelayed()).isFalse()
@@ -163,13 +169,30 @@ class RecommendRequestDbTest : PostgresJpaTestBase() {
         assertThat(store.hasDelayed()).isTrue()
         assertThat(store.find(memberId)!!.isDelayed).isTrue()
 
-        change("UPDATE recommend_request SET status = 'RUNNING', started_at = timezone('Asia/Seoul', now()) - interval '1 hour'")
+        change("UPDATE recommend_request SET status = 'RUNNING', started_at = timezone('Asia/Seoul', now())")
         assertThat(store.hasDelayed()).isFalse()
-        change("UPDATE recommend_request SET started_at = started_at - interval '2 hours'")
+        // 되풀이해 꺼지면 시작 시각은 새로 찍힘
+        change("UPDATE recommend_request SET requested_at = requested_at - interval '3 hours'")
         assertThat(store.hasDelayed()).isTrue()
 
         finish(RecommendRequestStatus.SUCCEEDED)
         assertThat(store.hasDelayed()).isFalse()
+    }
+
+    @Test
+    @DisplayName("수집기가 다른 추천 계산을 하는 동안 기다리는 것은 밀린 것이 아니다")
+    fun waitsForRunningCompute() {
+        writeService.add(memberId)
+        change("UPDATE recommend_request SET requested_at = requested_at - interval '11 minutes'")
+        change(
+            "INSERT INTO pipeline_run (job_name, status, started_at)" +
+                " VALUES ('recommend-vector', 'RUNNING', timezone('Asia/Seoul', now()) - interval '15 minutes')",
+        )
+        assertThat(store.hasDelayed()).isFalse()
+
+        // 꺼진 수집기가 남긴 기록
+        change("UPDATE pipeline_run SET started_at = started_at - interval '1 hour'")
+        assertThat(store.hasDelayed()).isTrue()
     }
 
     @Test

@@ -83,6 +83,11 @@ class RecommendComputeServiceTest {
         every { requests.find(7) } returns request(RecommendRequestStatus.SUCCEEDED)
         assertThat(service.read(7).isChanged).isFalse()
 
+        verifyOrder {
+            requests.find(7)
+            rankings.findLatestTime(7)
+        }
+
         every { requests.find(7) } returns request(RecommendRequestStatus.SUCCEEDED, rankedBefore = null)
         assertThat(service.read(7).isChanged).isTrue()
         assertThat(service.read(7).rankedUntil).isEqualTo(at)

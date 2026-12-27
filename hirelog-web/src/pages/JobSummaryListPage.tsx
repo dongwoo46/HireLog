@@ -11,6 +11,7 @@ import { MyJobsBoard } from "../components/jobs/MyJobsBoard";
 import { RecommendBar, SortBar } from "../components/jobs/SortBar";
 import { RagChatModal } from "../components/rag/RagChatModal";
 import { useJobSearch } from "../hooks/useJobSearch";
+import { useRecommendCompute } from "../hooks/useRecommendCompute";
 import type { JobSummarySearchReq } from "../types/jobSummary";
 import {
   parseSearchParams,
@@ -60,6 +61,9 @@ const JobSummaryListPage = () => {
     [queryKey],
   );
   const { markUnsaved, ...search } = useJobSearch(req);
+  const recommend = useRecommendCompute(
+    usedSort(req) === RECOMMENDED_SORT || Boolean(req.recommendLevels),
+  );
   const change = (next: JobSummarySearchReq) =>
     setSearchParams(toSearchParams(next));
 
@@ -99,7 +103,7 @@ const JobSummaryListPage = () => {
               onChange={change}
               onOpenFilter={() => setIsFilterOpen(true)}
             />
-            <JobResults req={req} {...search} />
+            <JobResults req={req} recommend={recommend} {...search} />
           </section>
         </div>
       </div>

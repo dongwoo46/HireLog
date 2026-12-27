@@ -98,7 +98,7 @@ class RunInChildTest(unittest.TestCase):
 
     def assert_crash_reported(self, target):
         with self.assertLogs("recommend.scheduler", level="ERROR"):
-            run_in_child(self.stop, job(target))
+            self.assertFalse(run_in_child(self.stop, job(target)))
         dsn, job_name, incident = self.close.call_args.args
         self.assertEqual((dsn, job_name), ("dsn", "recommend-score"))
         self.assertEqual(incident.type, "SCORE_CRASHED")
@@ -106,7 +106,7 @@ class RunInChildTest(unittest.TestCase):
         return incident
 
     def test_잘_끝나면_아무것도_고치지_않는다(self):
-        run_in_child(self.stop, job(finish_well))
+        self.assertTrue(run_in_child(self.stop, job(finish_well)))
 
         self.close.assert_not_called()
 
@@ -117,6 +117,18 @@ class RunInChildTest(unittest.TestCase):
         self.assertEqual(
             self.assert_crash_reported(exit_with_error).detail["exit_code"], 1
         )
+
+    def test_벡터가_강제로_끝나면_그_안에서_매기던_점수_실행도_닫는다(self):
+        vectors = ComputeJob(
+            "recommend-vector", "VECTOR_CRASHED", "공고 벡터", get_killed
+        )
+
+        with self.assertLogs("recommend.scheduler", level="ERROR"):
+            run_in_child(self.stop, vectors)
+
+        closed = [call.args[1:] for call in self.close.call_args_list]
+        self.assertEqual(closed[0], ("recommend-score",))
+        self.assertEqual(closed[1][0], "recommend-vector")
 
     def test_시간을_넘기면_끝내고_장애로_올린다(self):
         self._patch("_MAX_RUN_SECONDS", 1)
@@ -146,12 +158,14 @@ class RunInChildTest(unittest.TestCase):
             mock.patch.object(scheduler, "JOBS", jobs),
             mock.patch.object(scheduler, "run_in_child") as run,
         ):
-            run_jobs(self.stop)
+            run.side_effect = [False, True, True, True]
+            self.assertFalse(run_jobs(self.stop))
             self.assertEqual([call.args[1] for call in run.call_args_list], list(jobs))
+            self.assertTrue(run_jobs(self.stop))
             self.stop.set()
-            run_jobs(self.stop)
+            self.assertFalse(run_jobs(self.stop))
 
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_count, 4)
         self.assertEqual(
             [(item.name, item.crashed) for item in scheduler.JOBS],
             [
@@ -243,9 +257,12 @@ class AnswerRequestsTest(unittest.TestCase):
         return [call[0] for call in self.calls.mock_calls]
 
     def test_누른_회원이_있으면_모두_계산하고_끝냄을_남긴다(self):
+        self.calls.run_jobs.return_value = False
+
         self.assertEqual(
             self.answer(), ["claim_requests", "run_jobs", "finish_requests"]
         )
+        self.calls.finish_requests.assert_called_once_with("dsn", False)
 
     def test_누른_회원이_없으면_계산하지_않는다(self):
         self.calls.claim_requests.return_value = False

@@ -1,5 +1,6 @@
 package com.hirelog.api.recommend.infra.persistence.jdbc
 
+import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.recommend.application.compute.ComputeProgress
 import com.hirelog.api.recommend.application.compute.RecommendRequest
 import com.hirelog.api.recommend.application.compute.RecommendRequestStatus
@@ -16,10 +17,17 @@ class RecommendRequestJdbcStore(
     companion object {
         private const val NOW = "timezone('Asia/Seoul', now())"
 
-        // 계산 하나가 50분을 넘으면 수집기가 스스로 끝냄. 작업이 둘이라 2시간이면 수집기가 꺼진 것
+        // 계산 하나가 50분을 넘으면 수집기가 스스로 끝냄. 그보다 오래된 RUNNING 은 꺼진 수집기가 남긴 기록
+        private const val IS_COMPUTING = """
+            EXISTS (SELECT 1 FROM pipeline_run
+                     WHERE job_name IN ('${PipelineRun.RECOMMEND_VECTOR}', '${PipelineRun.RECOMMEND_SCORE}')
+                       AND status = 'RUNNING' AND started_at > $NOW - interval '1 hour')
+        """
+
+        // 계산은 한 번에 하나라 앞 계산을 기다리는 것은 지연이 아님. 되풀이해 꺼지면 시작 시각이 새로 찍혀 누른 시각으로 셈
         private const val IS_DELAYED = """
-            (status = 'WAITING' AND requested_at < $NOW - interval '10 minutes'
-             OR status = 'RUNNING' AND started_at < $NOW - interval '2 hours')
+            (status = 'WAITING' AND requested_at < $NOW - interval '10 minutes' AND NOT $IS_COMPUTING
+             OR status = 'RUNNING' AND requested_at < $NOW - interval '3 hours')
         """
         private const val SELECT_SQL =
             "SELECT member_id, status, requested_at, finished_at, ranked_before, $IS_DELAYED AS is_delayed FROM recommend_request"

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useRecommendCompute } from "../../hooks/useRecommendCompute";
+import type { RecommendComputeState } from "../../hooks/useRecommendCompute";
 import type { RankingView } from "../../types/recommendation";
 import {
   computeNotice,
@@ -8,6 +8,7 @@ import {
 
 interface Props {
   ranking: RankingView;
+  recommend: RecommendComputeState;
   onReload: () => void;
 }
 
@@ -67,8 +68,8 @@ const NoticeAction = ({
 };
 
 /** 추천순 목록 위의 안내와 «지금 계산». 순위가 바뀌어도 목록을 저절로 바꾸지 않음 */
-export const RankingNotice = ({ ranking, onReload }: Props) => {
-  const { compute, pressedAt, isRequesting, request } = useRecommendCompute();
+export const RankingNotice = ({ ranking, recommend, onReload }: Props) => {
+  const { compute, pressedAt, isRequesting, request } = recommend;
   const { text, action } = computeNotice(ranking, compute, pressedAt);
   // 목록을 내린 뒤에도 새 순위를 알 수 있게 위에 붙임
   const place =

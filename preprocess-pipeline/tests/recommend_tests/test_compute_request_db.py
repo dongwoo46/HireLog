@@ -22,9 +22,9 @@ class ComputeRequestDbTest(ScoreDbCase):
             status,
         )
 
-    def run_job(self, job_name, status):
+    def run_job(self, job_name, status, **metrics):
         run = start_run(DSN, job_name)
-        finish_run(DSN, run.run_id, status, {}, Judgement([], []))
+        finish_run(DSN, run.run_id, status, metrics, Judgement([], []))
 
     def statuses(self):
         return dict(self.query("SELECT member_id, status FROM recommend_request"))
@@ -66,9 +66,38 @@ class ComputeRequestDbTest(ScoreDbCase):
                 for job_name, status in runs:
                     self.run_job(job_name, status)
 
-                finish_requests(DSN)
+                finish_requests(DSN, True)
 
                 self.assertEqual(self.statuses(), {ACTIVE: expected})
+
+    def test_점수는_내_몫이_실패했을_때만_실패로_남긴다(self):
+        failed_for = {str(SUSPENDED): "ValueError"}
+        cases = (
+            ({"failed": failed_for, "error_type": None}, "SUCCEEDED", "FAILED"),
+            ({"failed": failed_for, "error_type": "DataError"}, "FAILED", "FAILED"),
+            # 메모리가 모자라 아무도 계산하지 않음
+            ({"failed": {}, "error_type": None}, "FAILED", "FAILED"),
+        )
+        for metrics, mine, other in cases:
+            with self.subTest(metrics):
+                self.query("DELETE FROM recommend_request RETURNING 1")
+                self.request()
+                self.request(SUSPENDED)
+                claim_requests(DSN)
+                self.run_job(score_job.JOB_NAME, RunStatus.FAILED, **metrics)
+
+                finish_requests(DSN, True)
+
+                self.assertEqual(self.statuses(), {ACTIVE: mine, SUSPENDED: other})
+
+    def test_기록을_남기기_전에_죽은_계산이_있으면_실패로_남긴다(self):
+        self.request()
+        claim_requests(DSN)
+        self.run_job(score_job.JOB_NAME, RunStatus.SUCCEEDED)
+
+        finish_requests(DSN, False)
+
+        self.assertEqual(self.statuses(), {ACTIVE: "FAILED"})
 
     def test_강제로_끝난_계산은_실패로_남긴다(self):
         self.request()
@@ -76,7 +105,7 @@ class ComputeRequestDbTest(ScoreDbCase):
         start_run(DSN, score_job.JOB_NAME)
         close_open_runs(DSN, score_job.JOB_NAME)
 
-        finish_requests(DSN)
+        finish_requests(DSN, True)
 
         self.assertEqual(self.statuses(), {ACTIVE: "FAILED"})
 
@@ -86,7 +115,7 @@ class ComputeRequestDbTest(ScoreDbCase):
         self.request(SUSPENDED)
         self.run_job(score_job.JOB_NAME, RunStatus.SUCCEEDED)
 
-        finish_requests(DSN)
+        finish_requests(DSN, True)
 
         self.assertEqual(self.statuses(), {ACTIVE: "SUCCEEDED", SUSPENDED: "WAITING"})
 

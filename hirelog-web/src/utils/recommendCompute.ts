@@ -3,6 +3,8 @@ import { learningNotice, rankedAtLabel } from "./recommendation.ts";
 
 const POLL_MS = 3_000;
 const DELAYED_POLL_MS = 30_000;
+// 매시 계산이 끝난 것도 알리려고 드물게 확인
+const IDLE_POLL_MS = 300_000;
 
 export type ComputeAction =
   | "PROFILE"
@@ -20,11 +22,9 @@ export interface ComputeNotice {
 export const isComputing = (compute?: RecommendCompute | null): boolean =>
   compute?.status === "WAITING" || compute?.status === "RUNNING";
 
-/** 상태를 다시 읽는 간격(ms). 기다릴 것이 없으면 false */
-export const pollInterval = (
-  compute?: RecommendCompute | null,
-): number | false => {
-  if (!isComputing(compute)) return false;
+/** 상태를 다시 읽는 간격(ms) */
+export const pollInterval = (compute?: RecommendCompute | null): number => {
+  if (!isComputing(compute)) return IDLE_POLL_MS;
   return compute?.isDelayed ? DELAYED_POLL_MS : POLL_MS;
 };
 
@@ -39,8 +39,12 @@ const computingText = ({ status, progress }: RecommendCompute): string => {
   return `${text} 공고 ${progress.total.toLocaleString()}건 중 ${progress.done.toLocaleString()}건까지 읽었어요.`;
 };
 
+/** 순위가 없을 때의 안내 */
+export const NOT_COMPUTED =
+  "아직 추천을 계산하지 않았어요. 계산하면 맞는 공고부터 보여요.";
+
 const rankedText = ({ computedAt, ratingCount }: RankingView): string => {
-  if (!computedAt) return "아직 추천을 계산하지 않아 새 공고부터 보여요.";
+  if (!computedAt) return NOT_COMPUTED;
   return [rankedAtLabel(computedAt), learningNotice(ratingCount)]
     .filter(Boolean)
     .join(" ");
@@ -54,6 +58,11 @@ const finishedNotice = (
   const { status, finishedAt, isChanged, requestedAt } = compute;
   // 실패한 뒤 매시 계산이 성공했으면 지난 일
   if (status === "FAILED" && isLater(finishedAt, ranking.computedAt)) {
+    if (isChanged)
+      return {
+        text: "추천을 끝까지 계산하지 못했어요. 계산한 만큼은 순위에 반영했어요.",
+        action: "RETRY",
+      };
     const rest = ranking.computedAt ? " 지금 순위는 마지막 계산이에요." : "";
     return { text: `추천을 계산하지 못했어요.${rest}`, action: "RETRY" };
   }

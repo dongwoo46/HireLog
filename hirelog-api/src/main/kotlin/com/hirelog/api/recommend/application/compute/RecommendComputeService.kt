@@ -28,9 +28,11 @@ class RecommendComputeService(
     }
 
     fun read(memberId: Long): RecommendComputeView {
-        val rankedUntil = rankingStore.findLatestTime(memberId)
         val hasProfile = profileStore.findStatus(memberId) != null
-        val request = requestStore.find(memberId) ?: return RecommendComputeView(hasProfile, rankedUntil = rankedUntil)
+        // 순위를 먼저 읽으면 그 사이 끝난 요청이 «바뀐 점수 없음» 으로 보임
+        val request = requestStore.find(memberId)
+        val rankedUntil = rankingStore.findLatestTime(memberId)
+        if (request == null) return RecommendComputeView(hasProfile, rankedUntil = rankedUntil)
         val isRunning = request.status == RecommendRequestStatus.RUNNING
         return RecommendComputeView(
             hasProfile = hasProfile,

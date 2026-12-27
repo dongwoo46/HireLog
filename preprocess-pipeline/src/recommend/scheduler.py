@@ -110,11 +110,18 @@ def _has_new_signals() -> bool:
         return False
 
 
-def run_jobs(stop_event) -> None:
-    """벡터를 먼저 계산하고 그 벡터로 점수를 매김. 벡터가 실패해도 이미 있는 벡터로 매김."""
+def run_jobs(stop_event) -> bool:
+    """
+    벡터를 먼저 계산하고 그 벡터로 점수를 매김. 벡터가 실패해도 이미 있는 벡터로 매김
+
+    @return 모두 스스로 끝났는지
+    """
+    completed = True
     for job in JOBS:
-        if not stop_event.is_set():
-            run_in_child(stop_event, job)
+        if stop_event.is_set():
+            return False
+        completed = run_in_child(stop_event, job) and completed
+    return completed
 
 
 def answer_requests(stop_event) -> None:
@@ -122,18 +129,19 @@ def answer_requests(stop_event) -> None:
     try:
         if not claim_requests(read_dsn()):
             return
-        run_jobs(stop_event)
+        completed = run_jobs(stop_event)
         if not stop_event.is_set():
-            finish_requests(read_dsn())
+            finish_requests(read_dsn(), completed)
     except psycopg.Error as exc:
         log_error(logger, "[RECOMMEND_REQUEST_FAILED]", exc)
 
 
-def run_in_child(stop_event, job: ComputeJob) -> None:
+def run_in_child(stop_event, job: ComputeJob) -> bool:
     """
     계산 프로세스 하나를 띄우고 끝날 때까지 기다림
 
     강제로 끝난 프로세스는 스스로 결과를 못 남겨, 여기서 실행을 닫고 장애로 올림
+    @return 스스로 끝났는지
     """
     process = multiprocessing.get_context("spawn").Process(
         target=job.target, name=job.name
@@ -143,21 +151,24 @@ def run_in_child(stop_event, job: ComputeJob) -> None:
     except OSError:
         logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
         _report_crash(job, "시작하지 못함")
-        return
+        return False
     deadline = time.monotonic() + _MAX_RUN_SECONDS
     while process.is_alive() and time.monotonic() < deadline:
         if stop_event.is_set():
             _stop(process)
             _close_run(job, None)
-            return
+            return False
         process.join(_POLL_SECONDS)
 
     if process.is_alive():
         _stop(process)
         _report_crash(job, "시간 초과", process.exitcode, timed_out=True)
-    elif process.exitcode != 0:
+        return False
+    if process.exitcode != 0:
         # -9 는 메모리 부족일 수 있음
         _report_crash(job, f"종료코드 {process.exitcode}", process.exitcode)
+        return False
+    return True
 
 
 def _report_crash(
@@ -182,7 +193,12 @@ def _stop(process) -> None:
 
 def _close_run(job: ComputeJob, incident: Optional[Incident]) -> None:
     try:
-        close_open_runs(read_dsn(), job.name, incident)
+        dsn = read_dsn()
+        # 벡터 프로세스가 도중에 점수도 매김. 계산은 한 번에 하나라 열린 실행은 모두 방금 끝난 프로세스의 것
+        for other in JOBS:
+            if other.name != job.name:
+                close_open_runs(dsn, other.name)
+        close_open_runs(dsn, job.name, incident)
     except psycopg.Error as exc:
         log_error(logger, "[RECOMMEND_CRASH_NOT_RECORDED]", exc)
 

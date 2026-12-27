@@ -4,7 +4,9 @@ import type {
   JobSummarySearchReq,
   JobSummaryView,
 } from "../../types/jobSummary";
+import type { RecommendComputeState } from "../../hooks/useRecommendCompute";
 import type { RankingView } from "../../types/recommendation";
+import { NOT_COMPUTED } from "../../utils/recommendCompute";
 import { usedSort } from "../../utils/jobSearchFilter";
 import { appliedFilters } from "./filterLabels";
 import { JobCardList } from "./JobCardList";
@@ -22,6 +24,7 @@ interface Props {
   onRetryMore: () => void;
   sentinelRef: RefObject<HTMLDivElement | null>;
   ranking: RankingView | null;
+  recommend: RecommendComputeState;
   onReload: () => void;
 }
 
@@ -56,12 +59,18 @@ const EmptyList = ({
   req,
   isLoading,
   hasFailed,
-}: Pick<Props, "req" | "isLoading" | "hasFailed">) => {
+  isRanked,
+}: Pick<Props, "req" | "isLoading" | "hasFailed"> & {
+  /** 추천을 계산한 적이 있는지 */
+  isRanked: boolean;
+}) => {
   if (isLoading) return <Message>공고를 불러오는 중이에요.</Message>;
   if (hasFailed)
     return (
       <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
     );
+  if (req.recommendLevels && !isRanked)
+    return <Message>{NOT_COMPUTED}</Message>;
   return <NoMatch req={req} />;
 };
 
@@ -104,14 +113,26 @@ export const JobResults = ({
   hasNext,
   sentinelRef,
   ranking,
+  recommend,
   onReload,
   ...more
 }: Props) => (
   <>
     <PreferenceHint />
-    {ranking && <RankingNotice ranking={ranking} onReload={onReload} />}
+    {ranking && (
+      <RankingNotice
+        ranking={ranking}
+        recommend={recommend}
+        onReload={onReload}
+      />
+    )}
     {jds.length === 0 && (
-      <EmptyList req={req} isLoading={isLoading} hasFailed={hasFailed} />
+      <EmptyList
+        req={req}
+        isLoading={isLoading}
+        hasFailed={hasFailed}
+        isRanked={Boolean(recommend.compute?.rankedUntil)}
+      />
     )}
     {jds.length > 0 && (
       <JobCardList

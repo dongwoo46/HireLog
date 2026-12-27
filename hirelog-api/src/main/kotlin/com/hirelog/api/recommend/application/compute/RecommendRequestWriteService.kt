@@ -37,10 +37,14 @@ class RecommendRequestWriteService(
         return request.memberId
     }
 
-    private fun textOf(request: RecommendRequest): Pair<String, String> =
-        when {
-            request.status == RecommendRequestStatus.FAILED -> "추천을 계산하지 못했어요" to "지금 순위는 마지막 계산이에요. 다시 눌러 주세요."
-            rankingStore.findLatestTime(request.memberId) == request.rankedBefore -> "추천 계산이 끝났어요" to "새로 바뀐 점수가 없어요."
-            else -> "추천 순위를 새로 계산했어요" to "추천순 목록에서 새 순위를 볼 수 있어요."
+    private fun textOf(request: RecommendRequest): Pair<String, String> {
+        val isChanged = rankingStore.findLatestTime(request.memberId) != request.rankedBefore
+        val isFailed = request.status == RecommendRequestStatus.FAILED
+        return when {
+            isFailed && isChanged -> "추천을 끝까지 계산하지 못했어요" to "계산한 만큼은 순위에 반영했어요. 다시 눌러 주세요."
+            isFailed -> "추천을 계산하지 못했어요" to "지금 순위는 마지막 계산이에요. 다시 눌러 주세요."
+            isChanged -> "추천 순위를 새로 계산했어요" to "추천순 목록에서 새 순위를 볼 수 있어요."
+            else -> "추천 계산이 끝났어요" to "새로 바뀐 점수가 없어요."
         }
+    }
 }

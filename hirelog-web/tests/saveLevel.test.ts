@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -65,7 +66,11 @@ const posting = (extra: Partial<JobSummaryView> = {}): JobSummaryView => ({
 
 const render = (element: ReactElement) =>
   renderToString(
-    createElement(MemoryRouter, { initialEntries: ["/jd"] }, element),
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(MemoryRouter, { initialEntries: ["/jd"] }, element),
+    ),
   );
 
 type Bookmark = ReturnType<typeof useBookmark>;
