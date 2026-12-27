@@ -63,29 +63,60 @@ class IncidentNotifyService(
     }
 
     private fun toRunNotification(memberId: Long, run: PipelineRun): Notification {
-        val details = run.metrics["details"] as? Map<*, *>
-        val saved = details?.get("saved") ?: 0
-        val failed = (details?.get("failed") as? Number)?.toInt() ?: 0
-        val companies = ((run.metrics["companies"] as? Map<*, *>)?.get("saved") as? Number)?.toInt() ?: 0
-        val companyNote = if (companies > 0) ", 회사 ${companies}곳" else ""
-        val failedNote = if (failed > 0) " (읽기 실패 ${failed}건)" else ""
+        val noNewPosting = hasNoNewPosting(run)
         return Notification.create(
             memberId = memberId,
             type = NotificationType.CRAWL_SUCCEEDED,
-            title = "원티드 수집에 성공했어요",
-            message = "새 공고 ${saved}건$companyNote 저장$failedNote",
+            title = if (noNewPosting) "새 공고가 없어요" else "원티드 수집에 성공했어요",
+            message = if (noNewPosting) noNewPostingMessage(run) else savedMessage(run),
             referenceType = NotificationReferenceType.PIPELINE_RUN,
-            referenceId = run.id
+            referenceId = run.id,
         )
     }
 
-    private fun toNotification(memberId: Long, incident: SystemIncident): Notification =
+    // 목록을 안 읽은 회차는 판정 불가. 읽기 실패가 있으면 새 공고를 놓쳤을 수 있음
+    private fun hasNoNewPosting(run: PipelineRun): Boolean {
+        val listsRead = !(run.metrics["lists"] as? Map<*, *>).isNullOrEmpty()
+        return listsRead && countOf(run, "details", "saved") == 0 && countOf(run, "details", "failed") == 0
+    }
+
+    private fun noNewPostingMessage(run: PipelineRun): String {
+        val excluded = countOf(run, "details", "excluded")
+        val companies = countOf(run, "companies", "saved")
+        val notes =
+            listOfNotNull(
+                "조건에 안 맞는 ${excluded}건 제외".takeIf { excluded > 0 },
+                "회사 ${companies}곳 저장".takeIf { companies > 0 },
+            )
+        val checked = "원티드 목록을 확인했어요"
+        return if (notes.isEmpty()) checked else "$checked. ${notes.joinToString(", ")}"
+    }
+
+    private fun savedMessage(run: PipelineRun): String {
+        val saved = countOf(run, "details", "saved")
+        val failed = countOf(run, "details", "failed")
+        val companies = countOf(run, "companies", "saved")
+        val companyNote = if (companies > 0) ", 회사 ${companies}곳" else ""
+        val failedNote = if (failed > 0) " (읽기 실패 ${failed}건)" else ""
+        return "새 공고 ${saved}건$companyNote 저장$failedNote"
+    }
+
+    private fun countOf(
+        run: PipelineRun,
+        group: String,
+        key: String,
+    ): Int = ((run.metrics[group] as? Map<*, *>)?.get(key) as? Number)?.toInt() ?: 0
+
+    private fun toNotification(
+        memberId: Long,
+        incident: SystemIncident,
+    ): Notification =
         Notification.create(
             memberId = memberId,
             type = NotificationType.SYSTEM_INCIDENT,
             title = "장애가 생겼어요",
             message = incident.message,
             referenceType = NotificationReferenceType.SYSTEM_INCIDENT,
-            referenceId = incident.id
+            referenceId = incident.id,
         )
 }

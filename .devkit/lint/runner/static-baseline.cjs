@@ -22,6 +22,7 @@ const SIZE_SLOTS = [
   { re: /\((\d+) > (\d+)\)/g, fmt: "(# > #)" },
   { re: /\bof (\d+)\. Maximum allowed is (\d+)/g, fmt: "of #. Maximum allowed is #" },
   { re: /\((\d+)\)\. Maximum allowed is (\d+)/g, fmt: "(#). Maximum allowed is #" },
+  { re: /\((\d+)\)\. The maximum length is (\d+)/g, fmt: "(#). The maximum length is #" }, // detekt LongMethod(1.23.8 실측 문구)
 ];
 
 /** 메시지 → { key, value } — 크기 자리의 숫자만 `#` 로 · value = 그 크기 · 크기 자리를 못 찾으면 key = 메시지 그대로, value = 0(모르는 꼴은 크기 비교 없이 개수만 셈). */
