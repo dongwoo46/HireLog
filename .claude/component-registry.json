@@ -1,0 +1,4 @@
+{
+  "why": "만들기 규칙 등록부 — 이 레포가 만든 막거나 알리는 장치(.claude/settings.json 레포 훅 · .husky/·.githooks/ git 훅 · 워크플로 잡)마다 한 항목. 칸 정의는 devkit rules/common/guides/authoring-how.md · 검사 devkit tools/check-component-standard.js --repo . · 처음 깔 때 기존 장치는 --init-baseline 으로 기준선에 얼림",
+  "devices": {}
+}

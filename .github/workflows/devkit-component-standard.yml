@@ -1,0 +1,84 @@
+# devkit component-standard — 만들기 규칙(rules/common/authoring/) CI 검사. 소비 프로젝트의 .github/workflows/devkit-component-standard.yml 로 복사해서 씀.
+# 재는 것: 레포가 만든 장치(.claude/settings.json 에 등록한 레포 훅 · .husky/·.githooks/ git 훅 · 워크플로 잡)가
+#   등록부 .claude/component-registry.json 에 칸을 다 채워 있나 · 채운 칸이 실제와 맞나(조항 ID · tests/ 시험 · 등록 timeout·onFailure).
+#   처음 깔 때 기존 장치는 기준선(.claude/component-standard-baseline.json)으로 얼림 — 늘면 빨강, 고쳐졌는데 남으면 빨강(내리기 누락).
+# 근거: devkit docs/design/component-creation-standard-2026-11.md 결정 5(소비 레포 등록부) · 결정 6(CI 한 층 · 래칫) · 조항 CI5(소비 레포 검사는 CI 템플릿)
+#
+# 준비물(레포에 둘 것) — devkit tools/component-standard-init.js <레포> 가 계획을 보이고 사람 확인 뒤 --write 로 한 번에 깜(부분 설치 없음):
+#   1. 판정 엔진 사본 — devkit tools/check-component-standard.js 와 그것이 부르는 모듈 묶음을 SCRIPT_DIR 로(묶음은 도구가 의존을 따라 셈)
+#      (shebang 다음 줄에 `// vendored from devkit v1.12.0 tools/<파일>` 스탬프 · 낡았는지는 vendored-copy-check 가 세션 시작 때 알림)
+#      + 공통 조항 목록 devkit-clause-ids.json({"ids": [...]} · devkit check-component-standard.js 의 pluginClauseIds() 값)
+#   2. 등록부 .claude/component-registry.json(틀 devkit templates/ci/component-registry.template.json) · 첫 기준선(없을 때만)
+#   세션 시작 알림(component-standard-advisory)이 묶음이 빠진 레포에서 이 배선 PR 을 물음.
+#
+# 보안(공급망) — 막는 것과 못 막는 것:
+#   막음: 엔진 사본을 base 커밋 것으로 꺼내 실행 — PR 이 엔진을 고쳐 스스로 통과하는 길. base 에 아직 없으면(처음 들이는 PR) head 사본+경고 ·
+#         base 트리를 git 이 못 읽으면(손상·불완전 fetch) «없음» 이 아니라 실패.
+#   막음: 등록부를 지워 «판정 대상 0» 으로 통과하는 길(등록부 확인 단계).
+#   못 막음: PR 이 기준선에 빚을 더하거나 등록부 칸을 느슨하게 고치는 것 · 이 워크플로 파일을 고친 PR — 사람 리뷰 몫(CODEOWNERS 권장).
+#
+# 스탬프: devkit v1.12.0 (templates/ci/component-standard.yml).
+name: component-standard
+on:
+  pull_request:
+permissions:
+  contents: read
+# GI20(rules/dev-team/infra.md) — 같은 PR 에 새 push 가 오면 앞 실행을 끊음(결과가 버려질 실행이 러너를 붙잡음) · 이 블록을 지우지 말 것
+#   묶음 키는 PR 번호(없는 사건 = ref) · 끊기는 pull_request 사건만 — 머지 큐(merge_group)·push 실행은 안 끊음
+concurrency:
+  group: component-standard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  component-standard:
+    runs-on: ubuntu-latest
+    env:
+      SCRIPT_DIR: .github/scripts/component-standard
+    steps:
+      # 없으면: PR head 코드와 base 커밋(판정 엔진)이 없어 등록부·기준선 대조를 못 함
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # 머지 커밋 말고 PR head
+          fetch-depth: 0 # base 커밋의 엔진 접근
+          persist-credentials: false
+      # 없으면: 러너에 깔린 Node 판에 기대지 않고 도구가 요구하는 판으로 고정함 — 없으면 러너 이미지가 바뀔 때 Node 판 차이로 검사가 깨질 수 있음
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 없으면: 등록부를 지워 «판정 대상 0» 으로 통과하는 길을 못 막음
+      - name: 등록부 확인
+        run: |
+          if [ ! -f .claude/component-registry.json ]; then
+            echo "::error::.claude/component-registry.json 이 없습니다 — 등록부 없이는 판정 대상이 0 이라 검사가 아무것도 안 잽니다. devkit templates/ci/component-registry.template.json 을 복사한 뒤 --init-baseline 으로 기준선을 만드세요."
+            exit 1
+          fi
+      # 없으면: PR 이 판정 엔진 사본을 고쳐 스스로 통과하는 길이 열리고, base 트리를 못 읽은 것을 «처음 들이는 PR» 로 잘못 읽음
+      - name: 만들기 규칙 판정 엔진을 base 커밋 것으로
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          RUNNER_DIR="$RUNNER_TEMP/component-standard"
+          mkdir -p "$RUNNER_DIR"
+          # «base 에 엔진이 정말 없음»(ls-tree 성공 · 출력 빔)과 «base 트리를 못 읽음»(ls-tree 실패)을 가름 — 못 읽는 base 를 «처음 들이는 PR» 로 읽으면 PR 이 고칠 수 있는 head 사본으로 판정함
+          if ! listed="$(git ls-tree "${BASE_SHA}" -- "$SCRIPT_DIR/check-component-standard.js")"; then
+            echo "::error::base(${BASE_SHA})의 트리를 git 이 못 읽어 판정 엔진을 정할 수 없습니다(손상·불완전 fetch — fetch-depth 0 으로 base 까지 받았는지 확인). PR head 사본으로 대신 판정하지 않고 멈춥니다."
+            exit 1
+          fi
+          # 파일 목록을 여기 박지 않고 base 폴더 묶음을 통째로 꺼냄 — 옆 모듈이 늘어난 판으로 올리는 PR 이 base 에 없는 파일을 꺼내다 죽던 길(리뷰 C-06)
+          if [ -n "$listed" ]; then
+            git ls-tree --name-only "${BASE_SHA}" -- "$SCRIPT_DIR/" | while IFS= read -r p; do
+              if ! git show "${BASE_SHA}:$p" > "$RUNNER_DIR/$(basename "$p")"; then
+                echo "::error::base(${BASE_SHA})에서 판정 엔진 파일 $p 를 꺼내지 못했습니다(손상·불완전 fetch)."
+                exit 1
+              fi
+            done
+          else
+            echo "::warning::base 에 $SCRIPT_DIR/check-component-standard.js 가 없어 PR head 사본을 씁니다(이 검사를 처음 들이는 PR). 머지 뒤부터는 base 가 기준입니다."
+            if [ -d "$SCRIPT_DIR" ]; then cp -R "$SCRIPT_DIR/." "$RUNNER_DIR/"; fi
+          fi
+          if [ ! -f "$RUNNER_DIR/check-component-standard.js" ]; then
+            echo "::error::판정 엔진 $SCRIPT_DIR/check-component-standard.js 가 base 에도 PR head 에도 없습니다 — devkit 의 node tools/component-standard-init.js <레포> --write 로 엔진 묶음과 devkit-clause-ids.json 을 까세요."
+            exit 1
+          fi
+      # 없으면: 레포 장치의 등록 칸 누락·실제와 다른 칸·기준선보다 늘어난 위반이 머지됨(이 잡의 본체)
+      - name: 만들기 규칙 검사(기준선 대조)
+        run: node "$RUNNER_TEMP/component-standard/check-component-standard.js" --repo .

@@ -1,0 +1,65 @@
+{
+  "why": "만들기 규칙 래칫 기준선 — 늘리기는 사람이 손으로 · 내리기는 --lower-baseline",
+  "debts": {
+    "registry:git:pre-commit": [
+      "등록"
+    ],
+    "registry:ci:workflow:connect-home-relay.yml:connect": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-api-monitoring.yml:deploy": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-api.yml:test": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-api.yml:build": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-api.yml:deploy": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-api.yml:cdc": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-mcp.yml:build": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-mcp.yml:deploy": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-preprocess.yml:build": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-preprocess.yml:deploy": [
+      "등록"
+    ],
+    "registry:ci:workflow:deploy-web.yml:deploy": [
+      "등록"
+    ],
+    "registry:ci:workflow:devkit-arch.yml:arch-scan": [
+      "등록"
+    ],
+    "registry:ci:workflow:devkit-component-standard.yml:component-standard": [
+      "등록"
+    ],
+    "registry:ci:workflow:infra.yml:sync": [
+      "등록"
+    ],
+    "registry:ci:workflow:infra.yml:start": [
+      "등록"
+    ],
+    "registry:ci:workflow:infra.yml:kafka": [
+      "등록"
+    ],
+    "registry:ci:workflow:infra.yml:cdc": [
+      "등록"
+    ],
+    "registry:ci:workflow:lint-gate.yml:lint-gate": [
+      "등록"
+    ],
+    "registry:ci:workflow:reset-grafana-password.yml:reset": [
+      "등록"
+    ]
+  }
+}
