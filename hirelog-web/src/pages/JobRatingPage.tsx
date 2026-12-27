@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { JobSummaryCard } from "../components/JobSummaryCard";
 import { RatingForm } from "../components/jobs/rating/RatingForm";
-import { openingLink, useShownEvents } from "../hooks/useJobEvents";
+import { useShownEvents } from "../hooks/useJobEvents";
 import { useRatingQueue } from "../hooks/useRatingQueue";
 import type { JobRating } from "../types/jobCard";
 import type { JobSummaryView, RatingQueueView } from "../types/jobSummary";
+import { openingPath } from "../utils/jobOpening";
 
 const EMPTY_RATING: JobRating = {
   total: 0,
@@ -35,7 +36,7 @@ const RatingStep = ({ posting, isSaving, onSkip, onRate }: StepProps) => {
           />
         </div>
         <Link
-          {...openingLink(posting.id, { screen: "RATING" })}
+          to={openingPath(posting.id, { screen: "RATING" })}
           target="_blank"
           className="mt-3 inline-block text-sm font-semibold text-[#1f7f7b] underline"
         >

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { openingLink, type OpenedFrom } from "../hooks/useJobEvents";
 import type { JobSummaryView } from "../types/jobSummary";
 import { deadlineOf } from "../utils/jobCard";
+import { openingPath, type OpenedFrom } from "../utils/jobOpening";
 import { InterestSelect } from "./jobs/InterestSelect";
 import {
   CompanyFacts,
@@ -68,7 +68,7 @@ export const JobSummaryCard = ({
     <h3 className="border-t border-gray-100 pt-2.5 text-base font-bold leading-snug text-gray-900">
       {/* 카드 전체가 눌리게 링크 영역을 넓힘. 위의 단추들은 z-10 */}
       <Link
-        {...openingLink(summary.id, openedFrom)}
+        to={openingPath(summary.id, openedFrom)}
         className="line-clamp-2 break-keep after:absolute after:inset-0 after:rounded-xl"
       >
         {summary.brandPositionName}
