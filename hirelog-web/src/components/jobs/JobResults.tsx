@@ -59,17 +59,17 @@ const EmptyList = ({
   req,
   isLoading,
   hasFailed,
-  isRanked,
+  isNotComputed,
 }: Pick<Props, "req" | "isLoading" | "hasFailed"> & {
-  /** 추천을 계산한 적이 있는지 */
-  isRanked: boolean;
+  /** 추천을 계산한 적이 없는지. 상태를 읽지 못했으면 false */
+  isNotComputed: boolean;
 }) => {
   if (isLoading) return <Message>공고를 불러오는 중이에요.</Message>;
   if (hasFailed)
     return (
       <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
     );
-  if (req.recommendLevels && !isRanked)
+  if (req.recommendLevels && isNotComputed)
     return <Message>{NOT_COMPUTED}</Message>;
   return <NoMatch req={req} />;
 };
@@ -131,7 +131,7 @@ export const JobResults = ({
         req={req}
         isLoading={isLoading}
         hasFailed={hasFailed}
-        isRanked={Boolean(recommend.compute?.rankedUntil)}
+        isNotComputed={recommend.compute?.rankedUntil === null}
       />
     )}
     {jds.length > 0 && (
