@@ -27,8 +27,6 @@ list[Section]
 
 **파일**: `preprocess/semantic/semantic_zone.py`
 
-헤더 문자열만으로 zone 판별. 내용(lines, lists) 절대 참조 안 함.
-
 ### 판별 우선순위 (순서 중요)
 ```
 1. responsibilities  ← 주요업무, 담당업무, Key Responsibilities, role 등

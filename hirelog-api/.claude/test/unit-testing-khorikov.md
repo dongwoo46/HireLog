@@ -135,7 +135,7 @@ val summary = JobSummary.create(
 
 // ✅ 방법 2: mockk relaxed (id 제어 필요 시 — 커서 테스트 등)
 fun createSummaryMock(id: Long): JobSummary = mockk(relaxed = true) {
-    every { this@mockk.id } returns id
+    every { ***PII*** } returns id
     every { careerType } returns CareerType.EXPERIENCED
     every { createdAt } returns LocalDateTime.of(2026, 4, 13, 12, 0, 0)
     every { insight } returns JobSummaryInsight.empty()
@@ -143,7 +143,6 @@ fun createSummaryMock(id: Long): JobSummary = mockk(relaxed = true) {
 ```
 
 `mockk(relaxed = true)` 주의:
-- `enum` 타입 필드는 반드시 명시 (`careerType`, ...)
 - `LocalDateTime` 필드도 명시 (`.format()` 호출이 있으므로)
 - `insight`는 `JobSummaryInsight.empty()`로 실제 객체 제공
 
