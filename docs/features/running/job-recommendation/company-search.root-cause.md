@@ -26,7 +26,7 @@ status: resolved
 
 | Item | Value |
 |---|---|
-| Search | `grep -rn "companyQuery.findAll\|briefReader\." hirelog-api/src/main/kotlin` |
+| Search | `grep -rn "companyQuery.findAll()\|briefReader\." hirelog-api/src/main/kotlin` |
 
 | Site (file:line) | Fixed / Left | Reason |
 |---|---|---|

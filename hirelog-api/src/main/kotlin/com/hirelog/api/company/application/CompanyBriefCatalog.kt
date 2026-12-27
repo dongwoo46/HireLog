@@ -5,13 +5,14 @@ import com.hirelog.api.company.application.view.CompanyBriefView
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
 import java.time.Duration
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 회사 전체의 값 보관. 회사 조건 검색 전용
  *
- * 원본 조회와 해석 실측: 1,000곳 0.45초, 3,000곳 1.1초 (회사당 원본 10KB, 2026-12-27)
+ * 원본 조회와 해석 실측: 1,000곳 311ms, 3,000곳 910ms (회사당 원본 10KB, 2026-12-27)
  * 쓰는 쪽이 다른 프로세스(수집기)라 저장 시점 무효화 불가, 시간 만료만 적용
  */
 @Component
@@ -32,12 +33,27 @@ class CompanyBriefCatalog(
         val at: Long,
     )
 
-    private val lock = ReentrantLock()
+    private val loading = AtomicReference<FutureTask<List<CompanyBriefView>>?>()
 
     @Volatile
     private var loaded: Loaded? = null
 
-    fun read(): List<CompanyBriefView> = fresh() ?: lock.withLock { fresh() ?: load() }
+    fun read(): List<CompanyBriefView> = fresh() ?: loadTogether()
+
+    // 잠금 대신 읽기 하나를 공유: DB 장애 때 대기 요청이 차례로 30초씩 다시 읽는 줄서기 방지
+    private fun loadTogether(): List<CompanyBriefView> {
+        val mine = FutureTask { fresh() ?: load() }
+        val running =
+            loading.compareAndExchange(null, mine) ?: mine.also {
+                it.run()
+                loading.set(null)
+            }
+        return try {
+            running.get()
+        } catch (failed: ExecutionException) {
+            throw failed.cause ?: failed
+        }
+    }
 
     private fun fresh(): List<CompanyBriefView>? = loaded?.takeIf { nanoTime() - it.at < KEEP_NANOS }?.companies
 

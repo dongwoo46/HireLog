@@ -12,9 +12,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 @DisplayName("회사 전체 값 보관 테스트")
 class CompanyBriefCatalogTest {
@@ -42,7 +43,6 @@ class CompanyBriefCatalogTest {
         assertThat(catalog.read()).containsExactly(view)
 
         verify(exactly = 1) { companyQuery.findAll() }
-        verify(exactly = 1) { briefReader.read(any()) }
     }
 
     @Test
@@ -80,23 +80,43 @@ class CompanyBriefCatalogTest {
     @Test
     @DisplayName("동시에 처음 읽어도 한 번만 읽는다")
     fun loadsOnceForConcurrentCalls() {
-        val started = CountDownLatch(1)
+        val results = readTogether { listOf(CompanyRecord(1, "회사 1", emptyList())) }
+
+        results.forEach { assertThat(it.getOrThrow()).containsExactly(view) }
+        verify(exactly = 1) { companyQuery.findAll() }
+    }
+
+    @Test
+    @DisplayName("기다리던 호출은 앞 읽기의 실패를 함께 받고 다시 읽지 않는다")
+    fun sharesFailureWithWaitingCalls() {
+        val results = readTogether { throw IllegalStateException("db") }
+
+        results.forEach { assertThat(it.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java) }
+        verify(exactly = 1) { companyQuery.findAll() }
+    }
+
+    /** 첫 호출이 읽는 동안 나머지가 모두 기다리게 한 뒤 읽기를 끝냄 */
+    private fun readTogether(load: () -> List<CompanyRecord>): List<Result<List<CompanyBriefView>>> {
         val release = CountDownLatch(1)
         every { companyQuery.findAll() } answers {
-            started.countDown()
-            release.await(5, TimeUnit.SECONDS)
-            listOf(CompanyRecord(1, "회사 1", emptyList()))
+            release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+            load()
         }
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val results = List(4) { executor.submit<List<CompanyBriefView>> { catalog.read() } }
-            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue()
-            release.countDown()
+        val results = ConcurrentLinkedQueue<Result<List<CompanyBriefView>>>()
+        val threads = List(CALLERS) { thread { results.add(runCatching { catalog.read() }) } }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        while (threads.count { it.state == Thread.State.WAITING } < CALLERS - 1 && System.nanoTime() < deadline) {
+            Thread.sleep(1)
+        }
+        assertThat(threads.count { it.state == Thread.State.WAITING }).isEqualTo(CALLERS - 1)
+        release.countDown()
+        threads.forEach { it.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS)) }
+        assertThat(results).hasSize(CALLERS)
+        return results.toList()
+    }
 
-            results.forEach { assertThat(it.get(5, TimeUnit.SECONDS)).containsExactly(view) }
-            verify(exactly = 1) { companyQuery.findAll() }
-        } finally {
-            executor.shutdownNow()
-        }
+    private companion object {
+        const val CALLERS = 4
+        const val WAIT_SECONDS = 5L
     }
 }

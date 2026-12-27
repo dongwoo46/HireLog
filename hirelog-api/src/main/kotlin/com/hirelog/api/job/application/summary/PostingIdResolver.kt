@@ -72,7 +72,7 @@ class PostingIdResolver(
         domains: Set<CompanyDomain>,
         companies: List<CompanyBriefView>,
     ): Set<Long> {
-        // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음
+        // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음(검색은 최대 10분 늦음)
         val known = companyQuery.findPostingIds(companies.filter { it.domain != null }.map { it.id }).toSet()
         return jobSummaryQuery.findIdsByCompanyDomains(domains) - known
     }
