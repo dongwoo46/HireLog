@@ -61,6 +61,7 @@ class FilterReason(str, Enum):
     UNINTERESTED_JOB = "UNINTERESTED_JOB"
     FRONTEND_MOBILE_ONLY = "FRONTEND_MOBILE_ONLY"
     LOCATION = "LOCATION"
+    EXCLUDED_COMPANY = "EXCLUDED_COMPANY"
 
 
 def first_filter(payload: Dict[str, Any]) -> Optional[FilterReason]:

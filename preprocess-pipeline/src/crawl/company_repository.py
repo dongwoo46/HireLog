@@ -2,7 +2,7 @@
 #
 # 회사 정보(company_profile, company_source_data) 저장
 
-from typing import Any, Dict, List, NamedTuple
+from typing import Any, Dict, List, NamedTuple, Set
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -13,6 +13,18 @@ from domain.job_platform import JobPlatform
 
 SOURCE_WANTED = "WANTED"
 MAX_ERROR_LENGTH = 500
+
+# 관리자가 공고 저장 단계에서 «제외» 를 고른 회사의 번호. 일반 회원의 제외는 자기 목록에서만 숨김
+EXCLUDED_COMPANY_IDS_SQL = """
+SELECT interest.company_profile_id
+  FROM member_company_interest interest
+  JOIN member ON member.id = interest.member_id
+ WHERE interest.level = 'EXCLUDED' AND member.role = 'ADMIN'
+"""
+_SELECT_EXCLUDED_SQL = f"""
+SELECT external_id FROM company_profile
+ WHERE platform = %s AND id IN ({EXCLUDED_COMPANY_IDS_SQL})
+"""
 
 # 1차 필터를 통과한 공고(detail 이 있는 행)의 회사만. 이미 모은 회사는 다시 읽지 않음(사용자 결정 2026-12-27)
 # 세 번 실패한 회사는 12시간마다 재시도. 매시간 같은 페이지를 두드리지 않기 위함
@@ -72,6 +84,15 @@ UPDATE company_source_data data
 class CompanyTarget(NamedTuple):
     external_id: str
     name: str
+
+
+def fetch_excluded_companies(dsn: str) -> Set[str]:
+    """관리자가 제외한 회사의 원티드 회사 번호."""
+    with connect(dsn) as connection:
+        rows = connection.execute(
+            _SELECT_EXCLUDED_SQL, (JobPlatform.WANTED.value,)
+        ).fetchall()
+        return {row[0] for row in rows}
 
 
 def fetch_company_targets(dsn: str, limit: int) -> List[CompanyTarget]:

@@ -6,6 +6,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from psycopg.types.json import Jsonb
 
+from crawl.company_repository import EXCLUDED_COMPANY_IDS_SQL
 from crawl.database import connect
 
 RECHECK_DAYS = 7
@@ -28,6 +29,11 @@ SELECT p.id, p.source_url, p.raw_hash, c.detail
    AND s.is_active AND s.posting_status = 'OPEN'
    AND COALESCE(p.last_checked_at, p.created_at) < {_NOW} - make_interval(days => %s)
    AND (p.check_failed_count < %s OR p.check_attempted_at < {_NOW} - make_interval(hours => %s))
+   AND NOT EXISTS (
+       SELECT 1 FROM company_profile company
+        WHERE company.platform = c.platform
+          AND company.external_id = c.detail #>> '{{payload,company,company_id}}'
+          AND company.id IN ({EXCLUDED_COMPANY_IDS_SQL}))
  ORDER BY COALESCE(p.check_attempted_at, p.last_checked_at, p.created_at), p.id
  LIMIT %s
 """

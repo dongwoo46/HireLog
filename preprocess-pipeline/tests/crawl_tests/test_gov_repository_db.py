@@ -10,7 +10,11 @@ from pathlib import Path
 import psycopg
 
 from crawl import gov_repository as repo
-from crawl.company_repository import CompanyTarget, save_company
+from crawl.company_repository import (
+    CompanyTarget,
+    fetch_excluded_companies,
+    save_company,
+)
 
 DSN = os.environ.get("CRAWL_TEST_DSN", "")
 _MIGRATIONS = (
@@ -25,11 +29,13 @@ class GovRepositoryDbTest(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS company_source_data, company_profile"
+                "DROP TABLE IF EXISTS member_company_interest, member, company_source_data, company_profile;"
+                "CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL)"
             )
             for name in (
                 "V23__create_company_profile",
                 "V29__add_no_match_to_company_source_data",
+                "V31__create_member_company_interest",
             ):
                 sql = (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
                 connection.execute(sql)
@@ -70,6 +76,26 @@ class GovRepositoryDbTest(unittest.TestCase):
         self.assertEqual(self.ids(limit=1), [second])
         target = self.targets(limit=1)[0]
         self.assertEqual((target.name, target.payloads), ("회사", {"WANTED": WANTED}))
+
+    def test_관리자가_제외한_회사만_건너뛴다(self):
+        first, second, third = self.add("1"), self.add("2"), self.add("3")
+        for profile_id, role, level in (
+            (first, "ADMIN", "EXCLUDED"),
+            (second, "USER", "EXCLUDED"),
+            (third, "ADMIN", "WATCHING"),
+        ):
+            self.query(
+                "WITH added AS (INSERT INTO member (role) VALUES (%s) RETURNING id)"
+                " INSERT INTO member_company_interest"
+                " (member_id, company_profile_id, level, created_at, updated_at)"
+                " SELECT id, %s, %s, now(), now() FROM added RETURNING id",
+                role,
+                profile_id,
+                level,
+            )
+
+        self.assertEqual(self.ids(), [third, second])
+        self.assertEqual(fetch_excluded_companies(DSN), {"1"})
 
     def test_저장하면_출처마다_따로_남고_30일_뒤에_다시_고른다(self):
         profile_id = self.add("1")
