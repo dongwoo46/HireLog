@@ -1,0 +1,62 @@
+name: Infra Promtail
+
+# 2번 서버의 Promtail 하나만 멈추거나 다시 켬. infra.yml 은 전체 up -d 라 DB·Kafka 재생성 위험
+# 저장소가 공개라 로그도 공개됨: 컨테이너 이름과 상태만 출력
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'stop = 멈춤, start = 다시 켬'
+        required: true
+        type: choice
+        options:
+          - stop
+          - start
+
+permissions: {}
+
+jobs:
+  promtail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 없으면: DB·Kafka 를 건드리지 않고 Promtail 만 멈출 길이 없음
+      - name: Stop or start Promtail
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          ACTION: ${{ inputs.action }}
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: ACTION
+          script: |
+            set -eu
+            others() { docker ps --format '{{.Names}} {{.ID}}' | grep -v '^promtail ' | sort; }
+
+            BEFORE=$(others)
+            case "$ACTION" in
+              stop) WANT=false ;;
+              start) WANT=true ;;
+              *) echo "❌ action 은 stop 또는 start"; exit 1 ;;
+            esac
+            docker "$ACTION" promtail > /dev/null
+            sleep 5
+
+            RUNNING=$(docker inspect --format '{{.State.Running}}' promtail)
+            if [ "$RUNNING" != "$WANT" ]; then
+              echo "❌ promtail Running=$RUNNING (기대 $WANT)"
+              exit 1
+            fi
+            if [ "$BEFORE" != "$(others)" ]; then
+              echo "❌ 다른 컨테이너 목록이 바뀜"
+              docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+              exit 1
+            fi
+
+            echo "✅ promtail $ACTION, 다른 컨테이너 그대로"
+            docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+            free -m

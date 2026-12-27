@@ -278,8 +278,11 @@ services:
   # ──────────────────────────────────────────────
   # Promtail - Server2 로그를 Server1 Loki로 전송
   # hirelog_external: 10.0.0.116:3100 아웃바운드 필요
+  # 임시 중지(2026-12-27, 메모리 1.78GB): profiles 로 up -d 대상에서 제외
+  # 되돌리기: profiles 줄 삭제 + infra-promtail.yml 을 start 로 실행
   # ──────────────────────────────────────────────
   promtail:
+    profiles: ['paused']
     image: grafana/promtail:3.0.0
     container_name: promtail
     restart: unless-stopped
