@@ -1,5 +1,7 @@
 import { apiClient } from "../utils/apiClient";
+import { toFilterParams } from "../utils/companyFilter";
 import type {
+  CompanyFilter,
   CompanyProfileDetailView,
   CompanyProfileListView,
 } from "../types/company";
@@ -11,10 +13,21 @@ export const companyService = {
   getCompanies: async (
     query: string,
     page: number,
+    filter: CompanyFilter = {},
   ): Promise<PagedResult<CompanyProfileListView>> => {
     const response = await apiClient.get("/company-profiles", {
-      params: { query: query || undefined, page, size: PAGE_SIZE },
+      params: {
+        query: query || undefined,
+        ...toFilterParams(filter),
+        page,
+        size: PAGE_SIZE,
+      },
     });
+    return response.data;
+  },
+
+  getIndustries: async (): Promise<string[]> => {
+    const response = await apiClient.get("/company-profiles/industries");
     return response.data;
   },
 

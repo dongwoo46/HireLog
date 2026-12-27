@@ -14,6 +14,7 @@ data class CompanyBriefView(
     /** 마지막 해 매출의 앞 해 대비 증가율(%) */
     val salesGrowthPercent: Int?,
     val employeeGrowth: EmployeeGrowthView?,
+    val industry: String? = null,
 ) {
     fun valueOf(type: CompanyMetricType): Long? = metrics.find { it.type == type }?.value
 }
