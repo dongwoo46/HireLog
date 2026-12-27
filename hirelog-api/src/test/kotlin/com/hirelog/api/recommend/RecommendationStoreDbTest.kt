@@ -81,7 +81,7 @@ class RecommendationStoreDbTest : PostgresJpaTestBase() {
 
     private fun growthAt(asOf: LocalDateTime) =
         store
-            .findPredictions(memberId, asOf)
+            .findScores(memberId, asOf)
             .singleOrNull()
             ?.scores
             ?.get(RecommendCategory.GROWTH)
@@ -101,22 +101,35 @@ class RecommendationStoreDbTest : PostgresJpaTestBase() {
     }
 
     @Test
-    @DisplayName("직군, 근거, 열린 공고인지를 함께 읽고 내린 공고는 뺀다")
+    @DisplayName("직군과 열린 공고인지를 함께 읽고 내린 공고는 뺀다")
     fun readsPosting() {
         score(0.2, first)
         jdbc.update("UPDATE job_summary SET position_category_name = 'Product / Planning', closed_date = NULL")
 
-        val prediction = store.findPredictions(memberId, first).single()
+        val prediction = store.findScores(memberId, first).single()
         assertThat(prediction.jobGroup).isEqualTo(JobGroup.PLANNING)
         assertThat(prediction.isOpen).isTrue()
-        assertThat(prediction.evidence[RecommendCategory.GROWTH]).isEqualTo(mapOf("topics" to listOf("CONSISTENCY")))
-        assertThat(prediction.readiness).containsEntry("isReady", true)
 
         jdbc.update("UPDATE job_summary SET position_category_name = 'HR', closed_date = ?", LocalDate.now().minusDays(1))
-        assertThat(store.findPredictions(memberId, first).single().isOpen).isFalse()
-        assertThat(store.findPredictions(memberId, first).single().jobGroup).isNull()
+        assertThat(store.findScores(memberId, first).single().isOpen).isFalse()
+        assertThat(store.findScores(memberId, first).single().jobGroup).isNull()
         jdbc.update("UPDATE job_summary SET is_active = FALSE")
-        assertThat(store.findPredictions(memberId, first)).isEmpty()
+        assertThat(store.findScores(memberId, first)).isEmpty()
+    }
+
+    @Test
+    @DisplayName("근거는 고른 공고만 그 시각까지의 마지막 것을 읽고, 다른 회원의 것은 읽지 않는다")
+    fun readsReasons() {
+        score(0.2, first)
+        jdbc.update("UPDATE recommend_prediction SET evidence = '{}'")
+        score(0.9, first.plusHours(1))
+
+        val reason = store.findReasons(memberId, first.plusHours(1), listOf(jobId, 999)).getValue(jobId)
+        assertThat(reason.evidence[RecommendCategory.GROWTH]).isEqualTo(mapOf("topics" to listOf("CONSISTENCY")))
+        assertThat(reason.readiness).containsEntry("isReady", true)
+        assertThat(store.findReasons(memberId, first, listOf(jobId)).getValue(jobId).evidence).isEmpty()
+        assertThat(store.findReasons(memberId, first, listOf(999))).isEmpty()
+        assertThat(store.findReasons(memberOf("b"), first, listOf(jobId))).isEmpty()
     }
 
     @Test

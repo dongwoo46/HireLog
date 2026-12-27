@@ -7,6 +7,7 @@ import ch.qos.logback.core.read.ListAppender
 import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.application.summary.query.JobJudgement
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.recommend.application.feature.RecommendFeature
 import com.hirelog.api.recommend.application.feature.RecommendFeatureWriteService
 import com.hirelog.api.recommend.infra.persistence.jdbc.RecommendFeatureJdbcStore
@@ -88,7 +89,10 @@ class RecommendFeatureCommitDbTest : PostgresJpaTestBase() {
                 )
             }
 
-        writeService.save(memberId, mapOf(jobId to RecommendFeature(null, JobJudgement(emptyList(), 0, null, null, null, null))))
+        writeService.save(
+            memberId,
+            mapOf(jobId to RecommendFeature(null, JobJudgement(emptyList(), 0, null, null, null, null), JudgementBasis(null, null))),
+        )
 
         assertThat(committed { idOf("SELECT count(*) FROM recommend_feature") }).isEqualTo(1)
     }
@@ -102,7 +106,7 @@ class RecommendFeatureCommitDbTest : PostgresJpaTestBase() {
         logger.addAppender(appender)
 
         try {
-            val feature = RecommendFeature(null, JobJudgement(emptyList(), 0, null, SALARY_DIFF, null, null))
+            val feature = RecommendFeature(null, JobJudgement(emptyList(), 0, null, SALARY_DIFF, null, null), JudgementBasis(null, null))
             assertThatThrownBy { writeService.save(1, mapOf(1L to feature)) }
         } finally {
             logger.detachAppender(appender)

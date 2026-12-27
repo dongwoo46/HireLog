@@ -5,7 +5,7 @@ import com.hirelog.api.company.application.CompanyBriefReader
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
-import com.hirelog.api.recommend.application.ranking.RecommendationView
+import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.domain.RecommendationBoard
 import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
@@ -20,6 +20,7 @@ class JobCardReader(
     private val briefReader: CompanyBriefReader,
     private val interestQuery: CompanyInterestQuery,
     private val judgeReader: MemberJudgeReader,
+    private val recommendationReader: RecommendationReader,
 ) {
     fun attach(
         items: List<JobSummarySearchItem>,
@@ -33,6 +34,7 @@ class JobCardReader(
         val companies = companiesOf(ids)
         val interests = if (companies.isEmpty()) emptyMap() else interestQuery.findLevels(memberId)
         val judge = judgeReader.read(memberId)
+        val recommendations = board?.let { recommendationReader.readViews(memberId, it, ids) }.orEmpty()
         return items.map { item ->
             val state = states[item.id]
             val company = companies[item.id]
@@ -44,7 +46,7 @@ class JobCardReader(
                 company = company,
                 interestLevel = company?.let { interests[it.id] },
                 judgement = judge.judge(item, company),
-                recommendation = board?.let { RecommendationView.of(it, item.id) },
+                recommendation = recommendations[item.id],
             )
         }
     }

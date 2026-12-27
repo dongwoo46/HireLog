@@ -59,13 +59,16 @@ sealed class SearchCursor {
 
         init {
             // 고친 커서로 순위를 만들다 서버 오류가 나지 않게 읽을 때 확인
-            computedUntil
+            require(computedUntil?.isAfter(LocalDateTime.now().plusDays(CLOCK_GAP_DAYS)) != true) { "asOf is in the future" }
             weights
         }
     }
 
     companion object {
         private val mapper = jacksonObjectMapper()
+
+        // asOf 는 DB 의 시각이라 서버 시계와 조금 다를 수 있음
+        private const val CLOCK_GAP_DAYS = 1L
 
         fun encode(cursor: SearchCursor): String {
             val json = mapper.writeValueAsString(cursor)
@@ -80,7 +83,8 @@ sealed class SearchCursor {
                 val json = Base64.getUrlDecoder().decode(encoded).toString(Charsets.UTF_8)
                 mapper.readValue<SearchCursor>(json)
             } catch (e: Exception) {
-                throw InvalidCursorException("Invalid cursor format: ${e.message}")
+                // 원문이 실린 메시지는 비중과 점수를 로그에 남김
+                throw InvalidCursorException("Invalid cursor format: ${e.javaClass.simpleName}")
             }
     }
 }

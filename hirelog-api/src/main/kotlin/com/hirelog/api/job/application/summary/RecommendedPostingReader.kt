@@ -45,7 +45,7 @@ class RecommendedPostingReader(
             size = page.size,
             hasNext = hasNext,
             nextCursor = if (hasNext) encode(board, query, page.last()) else null,
-            ranking = RankingView(board.asOf, cursor != null && isOutdated(memberId, board)),
+            ranking = RankingView(reader.findCheckedTime(board.asOf), cursor != null && isOutdated(memberId, board)),
         )
     }
 

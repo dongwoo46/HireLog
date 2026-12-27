@@ -100,7 +100,8 @@ server:
   tomcat:
     accesslog:
       enabled: true
-      pattern: '%h %l %u %t "%r" %s %b'
+      # 추천순 커서의 비중과 점수가 남지 않게 주소의 ? 뒤는 뺌
+      pattern: '%h %l %u %t "%m %U %H" %s %b'
 
 hirelog:
   admin:

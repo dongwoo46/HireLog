@@ -1,5 +1,7 @@
 package com.hirelog.api.recommend.application.ranking
 
+import com.hirelog.api.recommend.domain.PostingReason
+import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendLevel
 import com.hirelog.api.recommend.domain.RecommendationBoard
@@ -15,21 +17,20 @@ data class RecommendationView(
     val readiness: Map<String, Any?>,
 ) {
     companion object {
-        /** 아직 계산하지 않은 공고면 null */
         fun of(
             board: RecommendationBoard,
-            jobSummaryId: Long,
-        ): RecommendationView? {
-            val prediction = board.find(jobSummaryId) ?: return null
-            val effects = board.effectsOf(prediction)
+            posting: PostingScore,
+            reason: PostingReason,
+        ): RecommendationView {
+            val effects = board.effectsOf(posting)
             return RecommendationView(
-                level = board.levelOf(jobSummaryId),
-                total = board.totalOf(jobSummaryId),
+                level = board.levelOf(posting.jobSummaryId),
+                total = board.totalOf(posting.jobSummaryId),
                 categories =
                     RecommendCategory.entries.map {
-                        CategoryScoreView(it, prediction.scores[it], effects[it] ?: 0.0, prediction.evidence[it].orEmpty())
+                        CategoryScoreView(it, posting.scores[it], effects[it] ?: 0.0, reason.evidence[it].orEmpty())
                     },
-                readiness = prediction.readiness,
+                readiness = reason.readiness,
             )
         }
     }

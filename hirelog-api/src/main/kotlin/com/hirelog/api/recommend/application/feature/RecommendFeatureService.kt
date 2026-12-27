@@ -111,7 +111,8 @@ class RecommendFeatureService(
             val features =
                 writable(memberId, postings, companies).associate { posting ->
                     val company = companies.of(posting)
-                    posting.id to RecommendFeature(company?.feature, judge.judge(posting, company?.brief))
+                    val brief = company?.brief
+                    posting.id to RecommendFeature(company?.feature, judge.judge(posting, brief), judge.basisOf(posting, brief))
                 }
             writeService.save(memberId, features)
         }.onFailure {

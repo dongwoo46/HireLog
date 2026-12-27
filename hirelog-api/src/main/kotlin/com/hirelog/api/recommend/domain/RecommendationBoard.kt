@@ -5,12 +5,16 @@ import java.time.LocalDateTime
 import kotlin.math.ceil
 
 /** 공고 하나에 매긴 점수. 모르는 카테고리는 scores 에 없음 */
-data class PostingPrediction(
+data class PostingScore(
     val jobSummaryId: Long,
     /** 개발도 기획도 아니면 null */
     val jobGroup: JobGroup?,
     val isOpen: Boolean,
     val scores: Map<RecommendCategory, Double>,
+)
+
+/** 화면에 보일 점수의 근거. 줄 세우는 데는 쓰지 않아 보이는 공고만 읽음 */
+data class PostingReason(
     val evidence: Map<RecommendCategory, Map<String, Any?>>,
     val readiness: Map<String, Any?>,
 )
@@ -45,7 +49,7 @@ class RecommendationBoard(
     /** 이 시각까지의 점수로 만듦. 계산한 적이 없으면 null */
     val asOf: LocalDateTime?,
     val weights: RecommendWeights,
-    predictions: List<PostingPrediction>,
+    scored: List<PostingScore>,
 ) {
     companion object {
         private const val MIDDLE = 0.5
@@ -56,34 +60,35 @@ class RecommendationBoard(
         private val REQUIRED = listOf(RecommendCategory.GROWTH, RecommendCategory.DIRECTION)
     }
 
-    private val predictions = predictions.associateBy { it.jobSummaryId }
-    private val totals = this.predictions.mapValues { (_, prediction) -> MIDDLE + effectsOf(prediction).values.sum() }
+    private val postings = scored.associateBy { it.jobSummaryId }
+    private val totals = postings.mapValues { (_, posting) -> MIDDLE + effectsOf(posting).values.sum() }
     private val levels =
-        predictions
-            .filter { it.isOpen }
+        scored
+            // 아는 것이 하나도 없으면 종합이 가운데일 뿐 추천할 근거가 없음
+            .filter { it.isOpen && it.scores.isNotEmpty() }
             .groupBy { it.jobGroup }
             .values
             .flatMap(::levelsIn)
             .toMap()
 
-    fun find(jobSummaryId: Long): PostingPrediction? = predictions[jobSummaryId]
+    fun find(jobSummaryId: Long): PostingScore? = postings[jobSummaryId]
 
     fun totalOf(jobSummaryId: Long): Double = totals.getValue(jobSummaryId)
 
     fun levelOf(jobSummaryId: Long): RecommendLevel? = levels[jobSummaryId]
 
     /** 카테고리마다 종합을 올리거나 내린 만큼. 모르는 카테고리는 없음 */
-    fun effectsOf(prediction: PostingPrediction): Map<RecommendCategory, Double> =
-        prediction.scores.mapValues { (category, score) -> weights.shareOf(category) * (score - MIDDLE) }
+    fun effectsOf(posting: PostingScore): Map<RecommendCategory, Double> =
+        posting.scores.mapValues { (category, score) -> weights.shareOf(category) * (score - MIDDLE) }
 
     /** @param category 비우면 종합 */
     fun keyOf(
         jobSummaryId: Long,
         category: RecommendCategory?,
     ): RankKey {
-        val prediction = find(jobSummaryId) ?: return RankKey(RankKey.NOT_COMPUTED, 0.0, 0.0, jobSummaryId)
+        val posting = find(jobSummaryId) ?: return RankKey(RankKey.NOT_COMPUTED, 0.0, 0.0, jobSummaryId)
         val total = totalOf(jobSummaryId)
-        val score = if (category == null) total else prediction.scores[category]
+        val score = if (category == null) total else posting.scores[category]
         return if (score == null) {
             RankKey(RankKey.UNKNOWN, 0.0, total, jobSummaryId)
         } else {
@@ -91,13 +96,18 @@ class RecommendationBoard(
         }
     }
 
-    private fun levelsIn(group: List<PostingPrediction>): List<Pair<Long, RecommendLevel>> {
+    private fun levelsIn(group: List<PostingScore>): List<Pair<Long, RecommendLevel>> {
         val best = group.sortedByDescending { keyOf(it.jobSummaryId, null) }
         val strongCount = countOf(group.size, STRONG_SHARE)
-        return best.take(countOf(group.size, RECOMMENDED_SHARE)).mapIndexed { index, prediction ->
-            val isStrong = index < strongCount && REQUIRED.none { (prediction.scores[it] ?: MIDDLE) < MIDDLE }
-            prediction.jobSummaryId to if (isStrong) RecommendLevel.STRONG else RecommendLevel.RECOMMENDED
+        return best.take(countOf(group.size, RECOMMENDED_SHARE)).mapIndexed { index, posting ->
+            val isStrong = index < strongCount && isFitting(posting)
+            posting.jobSummaryId to if (isStrong) RecommendLevel.STRONG else RecommendLevel.RECOMMENDED
         }
+    }
+
+    private fun isFitting(posting: PostingScore): Boolean {
+        val known = REQUIRED.mapNotNull { posting.scores[it] }
+        return known.isNotEmpty() && known.none { it < MIDDLE }
     }
 
     private fun countOf(

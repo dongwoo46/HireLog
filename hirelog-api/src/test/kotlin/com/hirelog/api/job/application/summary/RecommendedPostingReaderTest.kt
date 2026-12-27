@@ -1,6 +1,8 @@
 package com.hirelog.api.job.application.summary
 
 import com.hirelog.api.common.exception.InvalidCursorException
+import com.hirelog.api.incident.application.port.PipelineRunQuery
+import com.hirelog.api.incident.domain.PipelineRun
 import com.hirelog.api.job.application.summary.port.JobSearchPort
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
@@ -11,7 +13,8 @@ import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
-import com.hirelog.api.recommend.domain.PostingPrediction
+import com.hirelog.api.recommend.domain.PostingReason
+import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendWeights
 import io.mockk.every
@@ -33,12 +36,18 @@ class RecommendedPostingReaderTest {
 
         override fun findLatestTime(memberId: Long) = rows.maxOfOrNull { it.first }
 
-        override fun findPredictions(
+        override fun findScores(
             memberId: Long,
             asOf: LocalDateTime,
         ) = rows.filter { it.first <= asOf }.sortedBy { it.first }.associate { it.second to it.third }.map { (id, growth) ->
-            PostingPrediction(id, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to growth), emptyMap(), emptyMap())
+            PostingScore(id, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to growth))
         }
+
+        override fun findReasons(
+            memberId: Long,
+            asOf: LocalDateTime,
+            jobSummaryIds: Collection<Long>,
+        ) = emptyMap<Long, PostingReason>()
 
         override fun findWeights(memberId: Long) = weights
 
@@ -53,7 +62,8 @@ class RecommendedPostingReaderTest {
     private val store = MemoryStore()
     private val searchPort = mockk<JobSearchPort>()
     private val cardReader = mockk<JobCardReader>()
-    private val reader = RecommendedPostingReader(searchPort, RecommendationReader(store), cardReader)
+    private val runs = mockk<PipelineRunQuery> { every { findLastSucceeded(any()) } returns null }
+    private val reader = RecommendedPostingReader(searchPort, RecommendationReader(store, runs), cardReader)
     private val open = (1L..1000L).toMutableSet()
     private val first = LocalDateTime.of(2026, 12, 27, 7, 40, 0, 123_456_000)
     private val query = JobSummarySearchQuery(sortBy = SortBy.RECOMMENDED, size = 12)
@@ -137,6 +147,18 @@ class RecommendedPostingReaderTest {
     }
 
     @Test
+    @DisplayName("바뀐 점수가 없어도 마지막으로 계산을 마친 시각을 알려 준다")
+    fun tellsCheckedTime() {
+        val finished = first.plusHours(5)
+        every { runs.findLastSucceeded(PipelineRun.RECOMMEND_SCORE) } returns mockk { every { finishedAt } returns finished }
+        assertThat(reader.search(query, 7).ranking!!.computedAt).isEqualTo(finished)
+
+        // 다른 회원의 실패로 성공 기록이 멈춰도 내 점수가 새로 남은 시각보다 앞서지 않음
+        store.rows += Triple(finished.plusHours(1), 1L, 0.5)
+        assertThat(reader.search(query, 7).ranking!!.computedAt).isEqualTo(finished.plusHours(1))
+    }
+
+    @Test
     @DisplayName("계산한 적이 없으면 새 공고부터 보이고, 도중에 첫 계산이 끝나도 순서를 지킨다")
     fun readsBeforeFirstScore() {
         store.rows.clear()
@@ -170,7 +192,10 @@ class RecommendedPostingReaderTest {
         listOf(byGrowth, query.copy(cursor = foreign), query.copy(cursor = "broken")).forEach {
             assertThatThrownBy { reader.search(it, 7) }.isInstanceOf(InvalidCursorException::class.java)
         }
+        // 커서에는 비중과 점수가 있어 오류 메시지에 원문을 싣지 않음
+        assertThatThrownBy { SearchCursor.decode("eyJ0eXBlIjoic2VjcmV0In0") }.hasMessageNotContaining("secret")
         assertThatThrownBy { decoded.copy(asOf = "yesterday") }.isInstanceOf(RuntimeException::class.java)
+        assertThatThrownBy { decoded.copy(asOf = "+300000-01-01T00:00") }.isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { decoded.copy(weightValues = emptyMap()) }.isInstanceOf(IllegalArgumentException::class.java)
     }
 }

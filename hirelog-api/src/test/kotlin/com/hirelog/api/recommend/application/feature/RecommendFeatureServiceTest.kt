@@ -13,6 +13,7 @@ import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.job.application.summary.JobJudge
 import com.hirelog.api.job.application.summary.MemberJudgeReader
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.recommend.application.feature.port.RecommendFeatureStore
 import com.hirelog.api.relation.application.jobpreference.JobPreference
@@ -77,6 +78,7 @@ class RecommendFeatureServiceTest {
                 .getValue(1)
                 .judgement.wantedDomain,
         ).isTrue()
+        assertThat(saved.captured.getValue(1).basis).isEqualTo(JudgementBasis(CompanyDomain.FINTECH, 50))
         assertThat(saved.captured.getValue(2).company).isNull()
         assertThat(
             saved.captured

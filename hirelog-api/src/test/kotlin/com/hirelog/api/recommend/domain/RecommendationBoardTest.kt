@@ -21,10 +21,10 @@ class RecommendationBoardTest {
         vararg scores: Pair<RecommendCategory, Double>,
         group: JobGroup? = JobGroup.DEVELOPMENT,
         isOpen: Boolean = true,
-    ) = PostingPrediction(id, group, isOpen, scores.toMap(), emptyMap(), emptyMap())
+    ) = PostingScore(id, group, isOpen, scores.toMap())
 
     private fun boardOf(
-        predictions: List<PostingPrediction>,
+        predictions: List<PostingScore>,
         weights: RecommendWeights = RecommendWeights.DEFAULT,
     ) = RecommendationBoard(asOf, weights, predictions)
 
@@ -36,7 +36,7 @@ class RecommendationBoardTest {
         count: Int,
         group: JobGroup = JobGroup.DEVELOPMENT,
         firstId: Long = 1,
-    ) = (0 until count).map { prediction(firstId + it, GROWTH to it / 99.0, DIRECTION to it / 99.0, group = group) }
+    ) = (0 until count).map { prediction(firstId + it, GROWTH to it / (count - 1.0), DIRECTION to it / (count - 1.0), group = group) }
 
     @Test
     @DisplayName("처음 비중의 합은 100이다")
@@ -92,8 +92,7 @@ class RecommendationBoardTest {
         val planning = (1001L..1040L).mapNotNull { board.levelOf(it) }.groupingBy { it }.eachCount()
 
         assertThat(development).isEqualTo(mapOf(RecommendLevel.STRONG to 5, RecommendLevel.RECOMMENDED to 15))
-        // 기획 공고는 성장과 방향성이 모두 개발의 아래쪽 값이라 강추가 되지 않음
-        assertThat(planning).isEqualTo(mapOf(RecommendLevel.RECOMMENDED to 8))
+        assertThat(planning).isEqualTo(mapOf(RecommendLevel.STRONG to 2, RecommendLevel.RECOMMENDED to 6))
         assertThat(board.levelOf(100)).isEqualTo(RecommendLevel.STRONG)
         assertThat(board.levelOf(1)).isNull()
     }
@@ -107,6 +106,16 @@ class RecommendationBoardTest {
 
         assertThat(board.levelOf(200)).isEqualTo(RecommendLevel.RECOMMENDED)
         assertThat(boardOf(listOf(unknown)).levelOf(201)).isEqualTo(RecommendLevel.STRONG)
+    }
+
+    @Test
+    @DisplayName("아는 점수가 없으면 단계를 매기지 않고, 성장과 방향성을 모두 모르면 강추하지 않는다")
+    fun skipsUnknown() {
+        val empty = boardOf((1L..10L).map { prediction(it) })
+        val onlyPay = boardOf(listOf(prediction(1, PAY to 1.0)))
+
+        assertThat((1L..10L).mapNotNull(empty::levelOf)).isEmpty()
+        assertThat(onlyPay.levelOf(1)).isEqualTo(RecommendLevel.RECOMMENDED)
     }
 
     @Test

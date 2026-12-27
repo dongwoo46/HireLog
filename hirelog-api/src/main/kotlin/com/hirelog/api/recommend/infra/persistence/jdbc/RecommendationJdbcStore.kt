@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
-import com.hirelog.api.recommend.domain.PostingPrediction
+import com.hirelog.api.recommend.domain.PostingReason
+import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendWeights
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
@@ -19,15 +20,20 @@ class RecommendationJdbcStore(
 ) : RecommendationStore {
     companion object {
         private const val FIND_LATEST_SQL = "SELECT max(computed_at) FROM recommend_prediction WHERE member_id = ?"
-        private const val FIND_PREDICTIONS_SQL = """
+        private const val FIND_SCORES_SQL = """
             SELECT DISTINCT ON (prediction.job_summary_id)
-                   prediction.job_summary_id, prediction.scores::text AS scores, prediction.evidence::text AS evidence,
-                   prediction.readiness::text AS readiness, posting.position_category_name,
+                   prediction.job_summary_id, prediction.scores::text AS scores, posting.position_category_name,
                    posting.posting_status = 'OPEN' AND (posting.closed_date IS NULL OR posting.closed_date >= ?) AS is_open
               FROM recommend_prediction prediction
               JOIN job_summary posting ON posting.id = prediction.job_summary_id AND posting.is_active
              WHERE prediction.member_id = ? AND prediction.computed_at <= ?
              ORDER BY prediction.job_summary_id, prediction.computed_at DESC
+        """
+        private const val FIND_REASONS_SQL = """
+            SELECT DISTINCT ON (job_summary_id) job_summary_id, evidence::text AS evidence, readiness::text AS readiness
+              FROM recommend_prediction
+             WHERE member_id = ? AND computed_at <= ? AND job_summary_id = ANY (?)
+             ORDER BY job_summary_id, computed_at DESC
         """
         private const val FIND_WEIGHTS_SQL = "SELECT weights::text FROM member_recommend_weight WHERE member_id = ?"
         private const val SAVE_WEIGHTS_SQL = """
@@ -39,10 +45,24 @@ class RecommendationJdbcStore(
     override fun findLatestTime(memberId: Long): LocalDateTime? =
         jdbcTemplate.queryForObject(FIND_LATEST_SQL, LocalDateTime::class.java, memberId)
 
-    override fun findPredictions(
+    override fun findScores(
         memberId: Long,
         asOf: LocalDateTime,
-    ): List<PostingPrediction> = jdbcTemplate.query(FIND_PREDICTIONS_SQL, { row, _ -> toPrediction(row) }, LocalDate.now(), memberId, asOf)
+    ): List<PostingScore> = jdbcTemplate.query(FIND_SCORES_SQL, { row, _ -> toScore(row) }, LocalDate.now(), memberId, asOf)
+
+    override fun findReasons(
+        memberId: Long,
+        asOf: LocalDateTime,
+        jobSummaryIds: Collection<Long>,
+    ): Map<Long, PostingReason> =
+        jdbcTemplate
+            .query(
+                FIND_REASONS_SQL,
+                { row, _ -> row.getLong("job_summary_id") to toReason(row) },
+                memberId,
+                asOf,
+                jobSummaryIds.toTypedArray(),
+            ).toMap()
 
     override fun findWeights(memberId: Long): RecommendWeights? =
         jdbcTemplate
@@ -57,12 +77,16 @@ class RecommendationJdbcStore(
         jdbcTemplate.update(SAVE_WEIGHTS_SQL, memberId, objectMapper.writeValueAsString(weights.values), LocalDateTime.now())
     }
 
-    private fun toPrediction(row: ResultSet) =
-        PostingPrediction(
+    private fun toScore(row: ResultSet) =
+        PostingScore(
             jobSummaryId = row.getLong("job_summary_id"),
             jobGroup = row.getString("position_category_name").let { name -> JobGroup.entries.find { name in it.categoryNames } },
             isOpen = row.getBoolean("is_open"),
             scores = objectMapper.readValue(row.getString("scores")),
+        )
+
+    private fun toReason(row: ResultSet) =
+        PostingReason(
             evidence = objectMapper.readValue(row.getString("evidence")),
             readiness = objectMapper.readValue(row.getString("readiness")),
         )

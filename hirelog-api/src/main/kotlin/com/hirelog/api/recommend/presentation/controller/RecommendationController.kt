@@ -22,8 +22,17 @@ data class RecommendWeightsRes(
 )
 
 data class RecommendWeightsReq(
-    val weights: Map<RecommendCategory, Int>,
-)
+    /** Int 로 받으면 null 은 걸러지지 않고 소수는 말없이 잘려 여기서 확인 */
+    val weights: Map<RecommendCategory, Double?>,
+) {
+    fun toWeights() =
+        RecommendWeights(
+            weights.mapValues { (category, weight) ->
+                require(weight != null && weight % 1 == 0.0) { "$category 의 비중을 정수로 적어 주세요." }
+                weight.toInt()
+            },
+        )
+}
 
 /** 추천 점수와 비중. 본인 것만 읽고 바꿈. 로그인 없이 열린 MCP 에는 싣지 않음 */
 @RestController
@@ -38,7 +47,7 @@ class RecommendationController(
         @PathVariable jobSummaryId: Long,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<RecommendationView> =
-        RecommendationView.of(reader.readLatest(member.memberId), jobSummaryId)?.let { ResponseEntity.ok(it) }
+        reader.readView(member.memberId, jobSummaryId)?.let { ResponseEntity.ok(it) }
             ?: ResponseEntity.noContent().build()
 
     @GetMapping("/weights")
@@ -52,7 +61,7 @@ class RecommendationController(
         @RequestBody request: RecommendWeightsReq,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<Void> {
-        weightService.save(member.memberId, RecommendWeights(request.weights))
+        weightService.save(member.memberId, request.toWeights())
         return ResponseEntity.noContent().build()
     }
 }

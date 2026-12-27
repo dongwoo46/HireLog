@@ -8,7 +8,8 @@ import com.hirelog.api.member.domain.MemberRole
 import com.hirelog.api.recommend.application.ranking.RecommendWeightService
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
-import com.hirelog.api.recommend.domain.PostingPrediction
+import com.hirelog.api.recommend.domain.PostingReason
+import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendWeights
 import io.mockk.every
@@ -43,7 +44,7 @@ class RecommendationControllerTest {
     private val store = mockk<RecommendationStore>(relaxed = true)
     private val mvc =
         MockMvcBuilders
-            .standaloneSetup(RecommendationController(RecommendationReader(store), RecommendWeightService(store)))
+            .standaloneSetup(RecommendationController(RecommendationReader(store, mockk()), RecommendWeightService(store)))
             .setCustomArgumentResolvers(LoggedInMember)
             .setControllerAdvice(GlobalExceptionHandler(), UnreadableBodyExceptionHandler())
             .build()
@@ -62,8 +63,8 @@ class RecommendationControllerTest {
         val scores = mapOf(RecommendCategory.GROWTH to 1.0)
         every { store.findLatestTime(7) } returns now
         every { store.findWeights(7) } returns null
-        every { store.findPredictions(7, now) } returns
-            listOf(PostingPrediction(3, JobGroup.DEVELOPMENT, true, scores, emptyMap(), mapOf("isReady" to true)))
+        every { store.findScores(7, now) } returns listOf(PostingScore(3, JobGroup.DEVELOPMENT, true, scores))
+        every { store.findReasons(7, now, listOf(3)) } returns mapOf(3L to PostingReason(emptyMap(), mapOf("isReady" to true)))
 
         mvc.get("/api/recommendation/postings/3") { accept = MediaType.APPLICATION_JSON }.andExpect {
             status { isOk() }
@@ -98,8 +99,11 @@ class RecommendationControllerTest {
         putWeights(body(30)).andExpect { status { isNoContent() } }
         verify { store.saveWeights(7, match<RecommendWeights> { it.values[RecommendCategory.PAY] == 30 }) }
 
-        listOf(body(-1), "{\"weights\":{\"PAY\":3}}", body(3).replace("PAY", "MONEY"), "{}", "null").forEach { broken ->
-            putWeights(broken).andExpect { status { isBadRequest() } }
+        val withNull = body(3).replace("\"PAY\":3", "\"PAY\":null")
+        val withFraction = body(3).replace("\"PAY\":3", "\"PAY\":5.9")
+        val broken = listOf(withNull, withFraction, body(-1), "{\"weights\":{\"PAY\":3}}", body(3).replace("PAY", "MONEY"), "{}", "null")
+        broken.forEach {
+            putWeights(it).andExpect { status { isBadRequest() } }
         }
         verify(exactly = 1) { store.saveWeights(any(), any()) }
     }

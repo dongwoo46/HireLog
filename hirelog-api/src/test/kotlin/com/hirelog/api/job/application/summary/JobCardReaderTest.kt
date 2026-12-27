@@ -7,7 +7,10 @@ import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
 import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.member.application.port.MemberQuery
-import com.hirelog.api.recommend.domain.PostingPrediction
+import com.hirelog.api.recommend.application.ranking.RecommendationReader
+import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
+import com.hirelog.api.recommend.domain.PostingReason
+import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendLevel
 import com.hirelog.api.recommend.domain.RecommendWeights
@@ -38,7 +41,9 @@ class JobCardReaderTest {
     private val preferences = mockk<JobPreferenceService>()
     private val memberQuery = mockk<MemberQuery>()
     private val judgeReader = MemberJudgeReader(preferences, memberQuery, companyQuery, briefReader)
-    private val reader = JobCardReader(savedQuery, companyQuery, briefReader, interestQuery, judgeReader)
+    private val store = mockk<RecommendationStore>()
+    private val recommendations = RecommendationReader(store, mockk())
+    private val reader = JobCardReader(savedQuery, companyQuery, briefReader, interestQuery, judgeReader, recommendations)
     private val company = CompanyRecord(5, "예시회사", emptyList())
     private val brief = CompanyBriefView(5, "예시회사", null, null, emptyList(), null, null)
 
@@ -125,9 +130,11 @@ class JobCardReaderTest {
     @Test
     @DisplayName("순위표를 주면 추천 단계와 이유를 붙이고, 계산하지 않은 공고는 비운다")
     fun attachesRecommendation() {
-        val prediction =
-            PostingPrediction(1, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to 1.0), emptyMap(), emptyMap())
-        val board = RecommendationBoard(LocalDateTime.now(), RecommendWeights.DEFAULT, listOf(prediction))
+        val now = LocalDateTime.now()
+        val posting = PostingScore(1, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to 1.0))
+        val board =
+            RecommendationBoard(now, RecommendWeights.DEFAULT, listOf(posting, PostingScore(3, JobGroup.DEVELOPMENT, true, emptyMap())))
+        every { store.findReasons(7, now, listOf(1)) } returns mapOf(1L to PostingReason(emptyMap(), emptyMap()))
 
         val (scored, waiting) = reader.attach(listOf(item(1), item(2)), 7, board)
 
