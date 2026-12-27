@@ -2,17 +2,17 @@ package com.hirelog.api.job.application.summary
 
 import com.hirelog.api.company.application.CompanyBriefCatalog
 import com.hirelog.api.company.application.CompanyBriefReader
+import com.hirelog.api.company.application.EmployeeRange
+import com.hirelog.api.company.application.SalesRange
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
-import com.hirelog.api.job.application.summary.query.EmployeeRange
 import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.application.summary.query.RatingFilter
-import com.hirelog.api.job.application.summary.query.SalesRange
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery

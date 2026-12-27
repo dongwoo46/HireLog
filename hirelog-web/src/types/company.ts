@@ -1,4 +1,17 @@
-import type { CompanyInfoView, CompanyMetricView } from "./jobSummary";
+import type {
+  CompanyInfoView,
+  CompanyMetricView,
+  EmployeeRange,
+  SalesRange,
+} from "./jobSummary";
+
+/** 회사 목록 거르기. 값이 없는 항목은 거르지 않음 */
+export interface CompanyFilter {
+  employees?: EmployeeRange[];
+  sales?: SalesRange[];
+  minSalary?: number;
+  industry?: string;
+}
 
 export type CompanySourceStatus = "PENDING" | "FAILED" | "FETCHED" | "NO_MATCH";
 

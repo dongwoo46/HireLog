@@ -291,6 +291,13 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertNotIn("NPS_MATCH_LOW", healthy)
 
+    def test_다시_찾아_또_못_찾은_회사는_확인_실패_판정에서_뺀다(self):
+        found, _ = self.types(
+            GovResult(no_match={"NO_EVIDENCE": 10}, still_unmatched=10)
+        )
+
+        self.assertEqual(found, [])
+
     def test_한_곳이라도_저장하면_장애를_푼다(self):
         found, healthy = self.types(GovResult(saved=1, no_match={"NO_EVIDENCE": 10}))
 

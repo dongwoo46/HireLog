@@ -1,13 +1,13 @@
 package com.hirelog.api.job.presentation.controller.dto.request
 
+import com.hirelog.api.company.application.EmployeeRange
+import com.hirelog.api.company.application.SalesRange
 import com.hirelog.api.job.application.summary.query.DeadlineFilter
-import com.hirelog.api.job.application.summary.query.EmployeeRange
 import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
 import com.hirelog.api.job.application.summary.query.RatingFilter
-import com.hirelog.api.job.application.summary.query.SalesRange
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.JobGroup

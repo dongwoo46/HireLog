@@ -40,9 +40,10 @@ SELECT added.id, 'CHOSEN', 'FETCHED', chosen.workplace, timezone('Asia/Seoul', n
   FROM added JOIN chosen USING (external_id)
 """
 
-# 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 30일마다 다시 읽음
+# 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 하루가 지나면 오래된 것부터 다시 읽음
+# (사용자 결정 2026-12-28: 원티드 밖 출처는 계속 갱신). 회차마다 안 읽은 회사가 먼저
 # 회원의 지금 회사. 관리자가 제외했어도 읽고, 먼저 읽음
-# 등록보다 먼저 «확인 못 함» 으로 끝난 출처는 30일을 기다리지 않음. 옛 이름을 적은 효과가 바로 나야 함
+# 등록보다 먼저 «확인 못 함» 으로 끝난 출처는 하루를 기다리지 않음. 옛 이름을 적은 효과가 바로 나야 함
 _SELECT_TARGETS_SQL = f"""
 WITH current_company AS (
     SELECT COALESCE(preference.current_company_profile_id, registered.id) AS profile_id,
@@ -57,7 +58,8 @@ WITH current_company AS (
 SELECT profile.id, profile.name, mine.former_name,
        (SELECT jsonb_object_agg(collected.source, collected.payload)
           FROM company_source_data collected
-         WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED')
+         WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED'),
+       COALESCE(own.status = 'NO_MATCH', FALSE)
   FROM company_profile profile
   JOIN company_source_data basis
     ON basis.company_profile_id = profile.id
@@ -67,7 +69,7 @@ SELECT profile.id, profile.name, mine.former_name,
   LEFT JOIN current_company mine ON mine.profile_id = profile.id
  WHERE (own.id IS NULL
     OR ((own.status = 'PENDING'
-         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days'
+         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '1 day'
          OR (own.status = 'NO_MATCH' AND own.fetched_at < mine.registered_at))
         AND (own.attempt_count < 3
              OR own.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
@@ -109,6 +111,8 @@ class GovTarget(NamedTuple):
     name: str
     # 앞서 모은 값. 출처 이름으로 찾음
     payloads: Dict[str, Dict[str, Any]]
+    # 앞 회차에서 확인 못 한 회사. 또 못 찾아도 «확인 실패» 장애 판정에서 뺌
+    was_unmatched: bool = False
 
 
 class Lookup(NamedTuple):
@@ -138,8 +142,10 @@ def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[Gov
             _SELECT_TARGETS_SQL, (bases, source, limit)
         ).fetchall()
         return [
-            GovTarget(profile_id, with_former_name(name, former_name), payloads)
-            for profile_id, name, former_name, payloads in rows
+            GovTarget(
+                profile_id, with_former_name(name, former_name), payloads, was_unmatched
+            )
+            for profile_id, name, former_name, payloads, was_unmatched in rows
         ]
 
 

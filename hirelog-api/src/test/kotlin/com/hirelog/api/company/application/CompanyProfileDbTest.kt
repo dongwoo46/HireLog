@@ -2,6 +2,7 @@ package com.hirelog.api.company.application
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyFinanceView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Duration
 import java.time.LocalDate
 
 @DataJpaTest
@@ -41,10 +43,23 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         CompanyDetailReader::class,
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
+        CompanyBriefReader::class,
     )
     class QueryConfig {
+        private var now = 0L
+
         @Bean
         fun objectMapper(): ObjectMapper = jacksonObjectMapper()
+
+        // 시험마다 새 자료를 읽도록 부를 때마다 11분씩 흐르는 시계
+        @Bean
+        fun briefCatalog(
+            query: CompanyInfoQuery,
+            reader: CompanyBriefReader,
+        ) = CompanyBriefCatalog(query, reader) {
+            now += Duration.ofMinutes(11).toNanos()
+            now
+        }
     }
 
     @Autowired
@@ -452,6 +467,67 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         assertThat(service.findPage("%", 0, 20).items.map { it.name }).containsExactly("100%회사")
         assertThat(service.findPage("없는", 0, 20).items).isEmpty()
         assertThatThrownBy { service.findPage(null, 0, 101) }.isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    private fun namesBy(
+        filter: CompanyListFilter,
+        query: String? = null,
+    ) = service.findPage(query, 0, 20, filter).items.map { it.name }
+
+    private fun byMetrics(condition: CompanyMetricCondition) = namesBy(CompanyListFilter(metrics = condition))
+
+    /** 가나: 70명, 매출 287억, 평균 연봉 5,215만. 나다: 추정 연봉 4,865만. 다라: 값 없음 */
+    private fun insertFilterSamples() {
+        val full = insertCompany("1", "가나", wantedSample())
+        insertSource(full, "NPS", pension)
+        val estimated = insertCompany("2", "나다")
+        insertSource(estimated, "ESTIMATE", estimate)
+        insertCompany("3", "다라", """{"info": {"name": "다라", "industryName": "제조"}, "summary": null}""")
+    }
+
+    @Test
+    @DisplayName("인원과 매출 구간으로 거르고 값이 없는 회사는 뺀다")
+    fun filtersByEmployeesAndSales() {
+        insertFilterSamples()
+
+        assertThat(byMetrics(CompanyMetricCondition(employees = setOf(EmployeeRange.FROM_50)))).containsExactly("가나")
+        assertThat(byMetrics(CompanyMetricCondition(employees = setOf(EmployeeRange.UNDER_50)))).isEmpty()
+        assertThat(byMetrics(CompanyMetricCondition(sales = SalesRange.entries.toSet()))).containsExactly("가나")
+    }
+
+    @Test
+    @DisplayName("연봉은 평균 연봉으로, 없으면 추정 연봉으로 거른다")
+    fun filtersBySalary() {
+        insertFilterSamples()
+
+        assertThat(byMetrics(CompanyMetricCondition(minSalary = 40_000_000))).containsExactly("가나", "나다")
+        assertThat(byMetrics(CompanyMetricCondition(minSalary = 50_000_000))).containsExactly("가나")
+    }
+
+    @Test
+    @DisplayName("업종과 이름을 함께 걸면 모두 맞는 회사만 남고 건수와 쪽이 맞는다")
+    fun filtersByIndustryWithNameAndPaging() {
+        insertFilterSamples()
+
+        assertThat(namesBy(CompanyListFilter(industry = "제조"))).containsExactly("다라")
+        assertThat(namesBy(CompanyListFilter(industry = "IT, 컨텐츠"), query = "가")).containsExactly("가나")
+        assertThat(namesBy(CompanyListFilter(industry = "제조"), query = "가")).isEmpty()
+
+        val second = service.findPage(null, 1, 1, CompanyListFilter(metrics = CompanyMetricCondition(minSalary = 1)))
+        assertThat(second.totalElements).isEqualTo(2)
+        assertThat(second.items.map { it.name }).containsExactly("나다")
+        assertThat(service.findPage(null, Int.MAX_VALUE, 100, CompanyListFilter(industry = "IT")).items).isEmpty()
+    }
+
+    @Test
+    @DisplayName("업종 선택지는 회사가 많은 것부터 준다")
+    fun listsIndustriesByCount() {
+        insertCompany("1", "가")
+        insertCompany("2", "나")
+        insertCompany("3", "다", """{"info": {"name": "다", "industryName": "제조"}, "summary": null}""")
+        insertCompany("4", "라", """{"info": {"name": "라"}, "summary": null}""")
+
+        assertThat(service.findIndustries()).containsExactly("IT", "제조")
     }
 
     @Test

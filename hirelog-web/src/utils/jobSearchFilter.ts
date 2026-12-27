@@ -29,7 +29,7 @@ const pick = <T extends string>(
   allowed: readonly T[],
 ): T | undefined => allowed.find((value) => value === raw);
 
-const pickAll = <T extends string>(
+export const pickAll = <T extends string>(
   raw: string | null,
   allowed: readonly T[],
 ): T[] | undefined => {
@@ -38,7 +38,7 @@ const pickAll = <T extends string>(
   return items.length > 0 ? items : undefined;
 };
 
-const parseCount = (raw: string | null): number | undefined =>
+export const parseCount = (raw: string | null): number | undefined =>
   raw && /^\d+$/.test(raw) ? Number(raw) : undefined;
 
 export const POSTING_STATUSES: readonly PostingStatus[] = ["OPEN", "CLOSED"];
