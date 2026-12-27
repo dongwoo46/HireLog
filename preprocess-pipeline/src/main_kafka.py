@@ -20,16 +20,18 @@ Graceful Shutdown:
 
 import logging
 import multiprocessing
+import os
 import signal
 import threading
 import time
 import uuid
+from dataclasses import dataclass
 from multiprocessing.synchronize import Event
 
 from infra.config.kafka_config import (
     load_kafka_config,
     load_kafka_worker_config,
-    KafkaConnectionConfig,
+    KafkaConfig,
     WorkerConfig,
 )
 
@@ -67,30 +69,31 @@ def _close_producers(producers: list, log: logging.Logger) -> None:
             log.warning("Producer close failed", exc_info=True)
 
 
-def _create_worker(
-    factory,
-    worker_cls,
-    topic,
-    consumer_group,
-    poll_timeout_sec,
-    result_topic,
-    fail_topic,
-    worker_config,
-    client_id,
-    shutdown_event,
-):
+@dataclass(frozen=True)
+class _WorkerSetup:
+    """워커 프로세스에 넘기는 설정. spawn 이라 pickle 되는 값만"""
+
+    kafka: KafkaConfig
+    worker: WorkerConfig
+    instance_id: str
+    ocr_grpc_port: int
+
+
+def _create_worker(worker_cls, topic, client_id, setup, shutdown_event):
     """Consumer/Producer/Worker 인스턴스 생성 (프로세스 내부 호출 전용)"""
+    from infra.kafka.kafka_client_factory import KafkaClientFactory
     from infra.kafka.kafka_consumer import KafkaStreamConsumer
     from infra.kafka.kafka_producer import KafkaStreamProducer
 
+    factory = KafkaClientFactory(setup.kafka.connection)
     raw_consumer = factory.create_consumer(
-        group_id=consumer_group,
+        group_id=setup.kafka.consumer_group,
         client_id=client_id,
     )
     consumer = KafkaStreamConsumer(
         consumer=raw_consumer,
         topic=topic,
-        poll_timeout_sec=poll_timeout_sec,
+        poll_timeout_sec=setup.kafka.poll_timeout_sec,
     )
 
     raw_producer = factory.create_producer(
@@ -101,95 +104,74 @@ def _create_worker(
     worker = worker_cls(
         consumer=consumer,
         producer=producer,
-        result_topic=result_topic,
-        fail_topic=fail_topic,
-        config=worker_config,
+        result_topic=setup.kafka.result_topic,
+        fail_topic=setup.kafka.fail_topic,
+        config=setup.worker,
         shutdown_event=shutdown_event,
     )
     return worker, producer
 
 
-def _run_ocr_process(
-    shutdown_event: multiprocessing.Event,
-    connection_config: KafkaConnectionConfig,
-    topic: str,
-    consumer_group: str,
-    poll_timeout_sec: float,
-    result_topic: str,
-    fail_topic: str,
-    worker_config: WorkerConfig,
-    client_id: str,
-    grpc_port: int = 50051,
-) -> None:
-    """
-    OCR 전용 프로세스 (CPU-bound)
-
-    PaddleOCR 모델이 CPU를 집중 사용하므로 독립 프로세스로 격리
-    """
-    # 수치 연산 라이브러리 스레드 제한 (PaddleOCR import 전에 설정 필수)
-    # 미설정 시 코어 수만큼 스레드를 생성하여 다른 프로세스의 core를 침범
-    import os
-
-    os.environ["OMP_NUM_THREADS"] = "1"
-    os.environ["OPENBLAS_NUM_THREADS"] = "1"
-    os.environ["MKL_NUM_THREADS"] = "1"
-
-    # 1차: startup 로그를 보이게 하기 위해 import 전에 logging 먼저 설정
-    _init_process_logging()
-    log = logging.getLogger(f"process.ocr.{client_id}")
-    log.info("Loading OCR engine (PaddleOCR model init)", extra={"proc": "ocr"})
-
-    from infra.kafka.kafka_client_factory import KafkaClientFactory
-    from worker.ocr_kafka_worker import OcrKafkaWorker
-
-    # 2차: ppocr이 import/init 시 root logger를 건드릴 수 있으므로 재적용
+def _restore_logging() -> None:
+    """ppocr 이 import 와 모델 로드 때 바꾼 root logger 를 되돌림"""
     setup_logging("DEBUG")
     logging.disable(logging.NOTSET)
 
-    # PaddleOCR은 첫 .ocr() 호출 시 모델 weight를 lazy load하면서
-    # logging.disable() 등을 내부에서 호출한다.
-    # worker.run() 전에 빈 이미지로 워밍업을 강제하여 모델 로드를 완료시키고,
-    # 그 이후 logging을 재적용하면 worker 실행 중 로그가 보존된다.
+
+def _warm_up_ocr(log: logging.Logger) -> None:
+    """
+    모델 로드를 worker.run() 전에 끝냄
+
+    PaddleOCR 은 첫 .ocr() 호출 때 모델을 읽으면서 logging.disable() 을 부름
+    → 빈 이미지로 미리 부르고 logging 을 되돌려야 실행 중 로그가 남음
+    """
     log.info("Warming up PaddleOCR model", extra={"proc": "ocr"})
     try:
         import numpy as np
         from ocr.engine import _ocr as _paddle_ocr
 
-        _dummy = np.zeros((64, 64, 3), dtype=np.uint8)
-        _paddle_ocr.ocr(_dummy)
+        _paddle_ocr.ocr(np.zeros((64, 64, 3), dtype=np.uint8))
     except Exception:
         # 첫 요청 때 모델을 다시 읽으므로 계속 진행
         log.warning("PaddleOCR warmup failed", exc_info=True)
+    _restore_logging()
 
-    # 3차: 모델 로드 완료 후 logging 최종 재적용
-    setup_logging("DEBUG")
-    logging.disable(logging.NOTSET)
+
+def _run_ocr_process(shutdown_event: Event, setup: _WorkerSetup) -> None:
+    """
+    OCR 전용 프로세스 (CPU-bound)
+
+    PaddleOCR 모델이 CPU를 집중 사용하므로 독립 프로세스로 격리
+    """
+    # 미설정 시 코어 수만큼 스레드를 만들어 다른 프로세스의 core 를 침범. PaddleOCR import 전에 설정
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[name] = "1"
+
+    # startup 로그를 보이게 하려고 import 전에 logging 먼저 설정
+    _init_process_logging()
+    client_id = f"ocr-consumer-{setup.instance_id}"
+    log = logging.getLogger(f"process.ocr.{client_id}")
+    log.info("Loading OCR engine (PaddleOCR model init)", extra={"proc": "ocr"})
+
+    from worker.ocr_kafka_worker import OcrKafkaWorker
+
+    _restore_logging()
+    _warm_up_ocr(log)
     log.info("OCR engine ready", extra={"proc": "ocr"})
 
     from ocr.grpc.ocr_server import OcrGrpcServer
 
-    grpc_server = OcrGrpcServer(port=grpc_port)
+    grpc_server = OcrGrpcServer(port=setup.ocr_grpc_port)
     grpc_server.start()
 
+    # 워커를 만들다 실패해도 정리 코드가 원래 오류를 가리지 않게 목록으로 모음
     producers = []
     try:
-        factory = KafkaClientFactory(connection_config)
         worker, producer = _create_worker(
-            factory,
-            OcrKafkaWorker,
-            topic,
-            consumer_group,
-            poll_timeout_sec,
-            result_topic,
-            fail_topic,
-            worker_config,
-            client_id,
-            shutdown_event,
+            OcrKafkaWorker, setup.kafka.ocr_topic, client_id, setup, shutdown_event
         )
         producers.append(producer)
-
         worker.run()
-
     except KeyboardInterrupt:
         log.warning("Process interrupted", exc_info=True, extra={"proc": "ocr"})
     except Exception:
@@ -201,82 +183,18 @@ def _run_ocr_process(
         log.info("Process exiting", extra={"proc": "ocr"})
 
 
-def _run_text_url_process(
-    shutdown_event: multiprocessing.Event,
-    connection_config: KafkaConnectionConfig,
-    text_topic: str,
-    url_topic: str,
-    consumer_group: str,
-    poll_timeout_sec: float,
-    result_topic: str,
-    fail_topic: str,
-    worker_config: WorkerConfig,
-    text_client_id: str,
-    url_client_id: str,
-) -> None:
+def _run_text_url_process(shutdown_event: Event, setup: _WorkerSetup) -> None:
     """
     TEXT + URL 혼합 프로세스
 
     - TEXT Worker: 메인 스레드 (CPU-bound)
     - URL Worker:  별도 스레드 (I/O-bound, HTTP 대기 중 GIL 해제)
-
-    동일 프로세스 내에서 Producer를 공유하여 리소스 절약
-    (confluent-kafka Producer는 thread-safe)
     """
     _init_process_logging()
     log = logging.getLogger("process.text_url")
-
-    from infra.kafka.kafka_client_factory import KafkaClientFactory
-    from worker.text_kafka_worker import TextKafkaWorker
-    from worker.url_kafka_worker import UrlKafkaWorker
-
     producers = []
     try:
-        factory = KafkaClientFactory(connection_config)
-
-        # URL Worker (스레드로 실행, I/O-bound)
-        url_worker, url_producer = _create_worker(
-            factory,
-            UrlKafkaWorker,
-            url_topic,
-            consumer_group,
-            poll_timeout_sec,
-            result_topic,
-            fail_topic,
-            worker_config,
-            url_client_id,
-            shutdown_event,
-        )
-        producers.append(url_producer)
-
-        url_thread = threading.Thread(
-            target=url_worker.run,
-            name="url-worker-thread",
-            daemon=True,
-        )
-        url_thread.start()
-        log.info("URL worker thread started")
-
-        # TEXT Worker (메인 스레드, CPU-bound)
-        text_worker, text_producer = _create_worker(
-            factory,
-            TextKafkaWorker,
-            text_topic,
-            consumer_group,
-            poll_timeout_sec,
-            result_topic,
-            fail_topic,
-            worker_config,
-            text_client_id,
-            shutdown_event,
-        )
-        producers.append(text_producer)
-
-        text_worker.run()
-
-        # TEXT 종료 후 URL 스레드 대기
-        url_thread.join(timeout=worker_config.shutdown_timeout_sec)
-
+        _run_text_and_url(shutdown_event, setup, producers, log)
     except KeyboardInterrupt:
         log.warning("Process interrupted", exc_info=True, extra={"proc": "text_url"})
     except Exception:
@@ -285,6 +203,41 @@ def _run_text_url_process(
     finally:
         _close_producers(producers, log)
         log.info("Process exiting", extra={"proc": "text_url"})
+
+
+def _run_text_and_url(
+    shutdown_event: Event, setup: _WorkerSetup, producers: list, log: logging.Logger
+) -> None:
+    """만든 producer 는 바로 producers 에 넣음. 뒤에서 실패해도 부른 쪽이 닫음"""
+    from worker.text_kafka_worker import TextKafkaWorker
+    from worker.url_kafka_worker import UrlKafkaWorker
+
+    url_worker, url_producer = _create_worker(
+        UrlKafkaWorker,
+        setup.kafka.url_topic,
+        f"url-consumer-{setup.instance_id}",
+        setup,
+        shutdown_event,
+    )
+    producers.append(url_producer)
+    url_thread = threading.Thread(
+        target=url_worker.run, name="url-worker-thread", daemon=True
+    )
+    url_thread.start()
+    log.info("URL worker thread started")
+
+    text_worker, text_producer = _create_worker(
+        TextKafkaWorker,
+        setup.kafka.text_topic,
+        f"text-consumer-{setup.instance_id}",
+        setup,
+        shutdown_event,
+    )
+    producers.append(text_producer)
+    text_worker.run()
+
+    # TEXT 종료 후 URL 스레드 대기
+    url_thread.join(timeout=setup.worker.shutdown_timeout_sec)
 
 
 def _run_embedding_server() -> None:
@@ -298,7 +251,6 @@ def _run_embedding_server() -> None:
     log = logging.getLogger("process.embedding")
     log.info("Starting embedding server")
 
-    import os
     import uvicorn
     from embedding.model import load_model
 
@@ -317,13 +269,11 @@ def _run_embedding_server() -> None:
 
 def _is_enabled(name: str) -> bool:
     """스케줄러 사용 여부. 기본은 꺼짐. 배포만으로 시작되지 않게 함"""
-    import os
-
     return os.environ.get(name, "").strip().lower() == "true"
 
 
-def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
-    """원티드 수집 스케줄러 프로세스 (매일 06:00, 18:00 KST)"""
+def _run_crawl_scheduler_process(shutdown_event: Event) -> None:
+    """원티드 수집 스케줄러 프로세스 (매시 정각 KST)"""
     _init_process_logging()
     from crawl.scheduler import run_scheduler_process
 
@@ -367,16 +317,8 @@ def _enabled_schedulers(
     return processes
 
 
-def main():
-    """메인 진입점"""
-    logger.info("Preprocess Pipeline starting")
-
-    # ==================================================
-    # 설정 로드
-    # ==================================================
+def _load_setup() -> _WorkerSetup:
     kafka_config = load_kafka_config()
-    worker_config = load_kafka_worker_config()
-
     logger.info(
         "Config loaded",
         extra={
@@ -389,79 +331,46 @@ def main():
             "consumer_group": kafka_config.consumer_group,
         },
     )
-
-    # ==================================================
-    # Instance 고유 ID
-    # ==================================================
-    instance_id = uuid.uuid4().hex[:8]
-    logger.info("Instance created", extra={"instance_id": instance_id})
-
-    # ==================================================
-    # OCR gRPC 포트 (URL Worker → OCR Worker IPC)
-    # ==================================================
-    import os
-
-    ocr_grpc_port = int(os.environ.get("OCR_GRPC_PORT", "50051"))
-
-    # ==================================================
-    # Shutdown Event (프로세스 간 공유)
-    # ==================================================
-    shutdown_event = multiprocessing.Event()
-
-    # ==================================================
-    # 프로세스 배치 (2-core 최적화)
-    #
-    # Process 1: OCR (CPU-bound, 1 core)
-    # Process 2: TEXT (CPU-bound, 메인 스레드)
-    #            └─ URL (I/O-bound, 스레드)
-    # Process 3: Embedding Server (I/O-bound, FastAPI)
-    # ==================================================
-    embedding_process = multiprocessing.Process(
-        target=_run_embedding_server,
-        name="embedding-process",
-        daemon=False,
+    setup = _WorkerSetup(
+        kafka=kafka_config,
+        worker=load_kafka_worker_config(),
+        instance_id=uuid.uuid4().hex[:8],
+        ocr_grpc_port=int(os.environ.get("OCR_GRPC_PORT", "50051")),
     )
+    logger.info("Instance created", extra={"instance_id": setup.instance_id})
+    return setup
 
-    ocr_process = multiprocessing.Process(
-        target=_run_ocr_process,
-        args=(
-            shutdown_event,
-            kafka_config.connection,
-            kafka_config.ocr_topic,
-            kafka_config.consumer_group,
-            kafka_config.poll_timeout_sec,
-            kafka_config.result_topic,
-            kafka_config.fail_topic,
-            worker_config,
-            f"ocr-consumer-{instance_id}",
-            ocr_grpc_port,
+
+def _worker_processes(
+    shutdown_event: Event, setup: _WorkerSetup
+) -> list[multiprocessing.Process]:
+    """
+    프로세스 배치 (2-core 최적화)
+
+    - OCR (CPU-bound, 1 core)
+    - TEXT (CPU-bound, 메인 스레드) + URL (I/O-bound, 스레드)
+    - Embedding Server (I/O-bound, FastAPI)
+    """
+    return [
+        multiprocessing.Process(
+            target=_run_ocr_process,
+            args=(shutdown_event, setup),
+            name="ocr-process",
+            daemon=False,
         ),
-        name="ocr-process",
-        daemon=False,
-    )
-
-    text_url_process = multiprocessing.Process(
-        target=_run_text_url_process,
-        args=(
-            shutdown_event,
-            kafka_config.connection,
-            kafka_config.text_topic,
-            kafka_config.url_topic,
-            kafka_config.consumer_group,
-            kafka_config.poll_timeout_sec,
-            kafka_config.result_topic,
-            kafka_config.fail_topic,
-            worker_config,
-            f"text-consumer-{instance_id}",
-            f"url-consumer-{instance_id}",
+        multiprocessing.Process(
+            target=_run_text_url_process,
+            args=(shutdown_event, setup),
+            name="text-url-process",
+            daemon=False,
         ),
-        name="text-url-process",
-        daemon=False,
-    )
+        multiprocessing.Process(
+            target=_run_embedding_server, name="embedding-process", daemon=False
+        ),
+    ]
 
-    # ==================================================
-    # Shutdown 핸들러 (메인 프로세스)
-    # ==================================================
+
+def _install_shutdown_handler(shutdown_event: Event) -> None:
     def shutdown_handler(signum, frame):
         sig_name = signal.Signals(signum).name
         logger.info("Shutdown signal received", extra={"signal": sig_name})
@@ -470,59 +379,63 @@ def main():
     signal.signal(signal.SIGTERM, shutdown_handler)
     signal.signal(signal.SIGINT, shutdown_handler)
 
-    # ==================================================
-    # 프로세스 시작
-    # ==================================================
-    # 워커 생존 감시 대상. 스케줄러는 여기에 넣지 않는다 (스케줄러는 종료 신호 전까지 안 죽어서
-    # 워커 3개가 모두 죽어도 메인이 감지하지 못하고 컨테이너가 재시작되지 않는다)
-    processes = [ocr_process, text_url_process, embedding_process]
 
-    # 시작과 종료 대기만 하는 보조 프로세스
-    auxiliary_processes = _enabled_schedulers(shutdown_event)
-
-    for p in processes + auxiliary_processes:
-        p.start()
-        logger.info(
-            "Worker process started", extra={"process_name": p.name, "child_pid": p.pid}
-        )
-
-    logger.info("All worker processes running")
-
-    # ==================================================
-    # 메인 프로세스 대기
-    # ==================================================
+def _wait_until_stopped(
+    processes: list[multiprocessing.Process], shutdown_event: Event
+) -> None:
+    """종료 신호가 오거나 워커가 모두 죽을 때까지 기다림"""
     try:
         while not shutdown_event.is_set():
-            alive_count = sum(1 for p in processes if p.is_alive())
-            if alive_count == 0:
+            if not any(process.is_alive() for process in processes):
                 logger.warning("All worker processes have stopped unexpectedly")
                 break
             time.sleep(1)
-
     except KeyboardInterrupt:
         logger.info("KeyboardInterrupt received")
         shutdown_event.set()
 
-    # ==================================================
-    # 프로세스 종료 대기
-    # ==================================================
+
+def _join_or_terminate(process: multiprocessing.Process, timeout: float) -> None:
+    process.join(timeout=timeout)
+    if process.is_alive():
+        logger.warning(
+            "Process did not finish in time, terminating",
+            extra={"process_name": process.name, "child_pid": process.pid},
+        )
+        process.terminate()
+        process.join(timeout=5)
+        return
+    logger.info(
+        "Process finished",
+        extra={"process_name": process.name, "exit_code": process.exitcode},
+    )
+
+
+def main():
+    """메인 진입점"""
+    logger.info("Preprocess Pipeline starting")
+    setup = _load_setup()
+    shutdown_event = multiprocessing.Event()
+
+    # 생존 감시 대상은 워커뿐. 스케줄러는 종료 신호 전까지 안 죽음
+    # → 넣으면 워커가 모두 죽어도 메인이 모르고 컨테이너가 다시 뜨지 않음
+    workers = _worker_processes(shutdown_event, setup)
+    processes = workers + _enabled_schedulers(shutdown_event)
+    _install_shutdown_handler(shutdown_event)
+
+    for process in processes:
+        process.start()
+        logger.info(
+            "Worker process started",
+            extra={"process_name": process.name, "child_pid": process.pid},
+        )
+    logger.info("All worker processes running")
+
+    _wait_until_stopped(workers, shutdown_event)
+
     logger.info("Waiting for worker processes to finish")
-
-    for p in processes + auxiliary_processes:
-        p.join(timeout=worker_config.shutdown_timeout_sec)
-        if p.is_alive():
-            logger.warning(
-                "Process did not finish in time, terminating",
-                extra={"process_name": p.name, "child_pid": p.pid},
-            )
-            p.terminate()
-            p.join(timeout=5)
-        else:
-            logger.info(
-                "Process finished",
-                extra={"process_name": p.name, "exit_code": p.exitcode},
-            )
-
+    for process in processes:
+        _join_or_terminate(process, setup.worker.shutdown_timeout_sec)
     logger.info("Preprocess Pipeline stopped")
 
 
