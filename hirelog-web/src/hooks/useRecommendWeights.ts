@@ -15,8 +15,8 @@ export const useRecommendWeights = () => {
     mutationFn: recommendationService.saveWeights,
     onSuccess: () => {
       toast.success("비중을 저장했어요. 추천순에 바로 반영돼요.");
-      // 열어 둔 공고 상세의 점수도 비중에 따라 달라짐
-      void queryClient.invalidateQueries({ queryKey: ["recommendation"] });
+      // 앞서 연 공고 상세의 점수도 비중에 따라 달라짐. 닫힌 화면의 값은 invalidate 로는 다시 읽지 않음
+      queryClient.removeQueries({ queryKey: ["recommendation"] });
       return queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: (error) => {

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { RankingView } from "../../types/recommendation";
+import { rankedAtLabel } from "../../utils/recommendation";
 
 interface Props {
   /** 추천순이 아니면 null */
@@ -21,7 +22,13 @@ export const RankingNotice = ({ ranking, onReload }: Props) => {
       </p>
     );
   }
-  if (!ranking.isOutdated) return null;
+  if (!ranking.isOutdated) {
+    return (
+      <p className="mb-3 text-xs text-gray-500">
+        {rankedAtLabel(ranking.computedAt)}
+      </p>
+    );
+  }
   return (
     <div
       role="status"

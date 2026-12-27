@@ -13,6 +13,7 @@ import {
 import {
   describeCategory,
   mainReasons,
+  rankedAtLabel,
   readinessLabel,
 } from "../src/utils/recommendation.ts";
 
@@ -38,6 +39,7 @@ test("근거를 사람이 읽는 말로 바꾼다", () => {
     [score("GROWTH", 0.1), "새로 채울 경험이 적음"],
     [score("SCALE", 0.9, { users: 3_000_000 }), "이용자 300만 명 규모"],
     [score("SCALE", 1, { users: 120_000_000 }), "이용자 1.2억 명 규모"],
+    [score("SCALE", 0.6, { users: 3_000 }), "이용자 3,000명 규모"],
     [
       score("DOMAIN", 1, { domain: "FINTECH", wanted: true }),
       "원하는 도메인: 핀테크",
@@ -53,6 +55,19 @@ test("근거를 사람이 읽는 말로 바꾼다", () => {
     [
       score("PAY", 0.8, { low: 62_000_000, high: 74_000_000 }),
       "회사 평균 예상 6,200만~7,400만 원(규모와 실적으로 계산)",
+    ],
+    [
+      score("PAY", 0.8, {
+        low: 62_000_000,
+        high: 74_000_000,
+        versusNow: "HIGHER",
+        yearsAbove: 2,
+      }),
+      "회사 평균 예상 6,200만~7,400만 원(규모와 실적으로 계산), 지금보다 높은 수준, 요구 연차가 2년 높음",
+    ],
+    [
+      score("PAY", 0.1, { actual: 40_000_000, versusNow: "LOWER" }),
+      "회사 평균 4,000만 원, 지금보다 낮은 수준",
     ],
     [
       score("TECH", 0.5, { matched: 0, total: 4, wantedSkills: ["kafka"] }),
@@ -123,6 +138,13 @@ test("지원할 만한지와 모자란 것을 알린다", () => {
   assert.equal(
     readinessLabel({ isReady: false, shortYears: 3 }),
     "준비가 필요함: 연차 3년",
+  );
+});
+
+test("순위를 확인한 시각을 알린다", () => {
+  assert.equal(
+    rankedAtLabel("2026-12-27T07:40:12.123456"),
+    "12.27 07:40에 확인한 순위예요.",
   );
 });
 

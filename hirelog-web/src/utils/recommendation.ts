@@ -52,6 +52,12 @@ const PRACTICE_LABELS: Record<string, string> = {
   education: "교육 지원",
 };
 
+const VERSUS_LABELS = {
+  HIGHER: "지금보다 높은 수준",
+  SIMILAR: "지금과 비슷한 수준",
+  LOWER: "지금보다 낮은 수준",
+} as const;
+
 const MIDDLE = 0.5;
 const MAX_RAISED = 2;
 const EOK = 100_000_000;
@@ -60,10 +66,12 @@ const MAN = 10_000;
 const topicsOf = (topics: string[] = []) =>
   topics.map((topic) => TOPIC_LABELS[topic] ?? topic).join(", ");
 
-const peopleLabel = (count: number) =>
-  count >= EOK
+const peopleLabel = (count: number) => {
+  if (count < MAN) return `${count.toLocaleString()}명`;
+  return count >= EOK
     ? `${(count / EOK).toLocaleString()}억 명`
     : `${Math.round(count / MAN).toLocaleString()}만 명`;
+};
 
 const signed = (percent: number) => `${percent > 0 ? "+" : ""}${percent}%`;
 
@@ -100,6 +108,9 @@ const DESCRIBE: Record<RecommendCategory, Describe> = {
       evidence.low !== undefined &&
         evidence.high !== undefined &&
         `회사 평균 예상 ${shortWon(evidence.low)}~${shortWon(evidence.high)} 원(규모와 실적으로 계산)`,
+      evidence.versusNow && VERSUS_LABELS[evidence.versusNow],
+      evidence.yearsAbove !== undefined &&
+        `요구 연차가 ${evidence.yearsAbove}년 높음`,
       evidence.bonus && "성과급",
       evidence.stock && "스톡옵션",
     ),
@@ -152,6 +163,10 @@ export const describeCategory = (item: CategoryScore): string =>
   item.score === null || item.score === undefined
     ? "정보 없음"
     : DESCRIBE[item.category](item, item.score >= MIDDLE);
+
+/** 예: 2026-12-27T07:40:00 → 12.27 07:40에 확인한 순위예요. */
+export const rankedAtLabel = (computedAt: string): string =>
+  `${computedAt.slice(5, 10).replace("-", ".")} ${computedAt.slice(11, 16)}에 확인한 순위예요.`;
 
 export interface RecommendReason {
   category: RecommendCategory;

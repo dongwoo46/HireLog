@@ -27,6 +27,10 @@ export interface CategoryEvidence {
   /** 예상한 회사 평균 연봉의 범위(원) */
   low?: number;
   high?: number;
+  /** 회사 평균이 내 비교 연봉보다 높은지 */
+  versusNow?: "HIGHER" | "SIMILAR" | "LOWER";
+  /** 요구 연차가 내 연차보다 많은 해 */
+  yearsAbove?: number;
   bonus?: boolean;
   stock?: boolean;
   employees?: number;
@@ -74,7 +78,7 @@ export interface Recommendation {
 
 /** 추천순 목록에만 있음 */
 export interface RankingView {
-  /** 계산한 적이 없으면 null */
+  /** 순위를 마지막으로 확인한 시각. 계산한 적이 없으면 null */
   computedAt?: string | null;
   isOutdated: boolean;
 }

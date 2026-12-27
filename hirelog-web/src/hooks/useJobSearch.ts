@@ -117,9 +117,9 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     setFailedFor(null);
     try {
       const next = await fetchPage(req, nextCursor);
-      // 읽는 사이 조건이 바뀌었으면 옛 조건의 공고라 버림
+      // 읽는 사이 조건이 바뀌었거나 새 순위로 다시 읽었으면 옛 목록의 공고라 버림
       setPage((prev) =>
-        prev.req === req
+        prev.req === req && prev.nextCursor === nextCursor
           ? { ...next, items: [...prev.items, ...next.items] }
           : prev,
       );
