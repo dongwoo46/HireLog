@@ -39,7 +39,8 @@ def apply_taste(
     signals, saved = source.signals, source.saved
     # 벡터가 아직 없으면 매길 공고가 없음. 다음 회차가 배움
     if not postings or (saved is None and not any(signals)):
-        return TasteResult(list(scores), None, False)
+        # 판정하지 않았으니 앞 회차의 판정을 그대로 둠
+        return TasteResult(list(scores), None, saved is not None and not saved.is_used)
 
     space = make_space(postings, scores)
     observations = make_observations(signals, _representatives(space))
@@ -141,12 +142,16 @@ def _blend(
             evidence[name] = {"rated": True}
             continue
         steps = round((value - before) / _SHOWN_CHANGE)
+        start_high = bool(before >= 0.5)
+        if steps == 0 and start_high != bool(value >= 0.5):
+            # 조금 움직여 가운데를 넘어도 공고의 사실을 적은 글은 뒤집지 않음
+            evidence[name] = {**evidence.get(name, {}), "startHigh": start_high}
         if steps:
             learned = round(steps * _SHOWN_CHANGE, 1)
             evidence[name] = {
                 **evidence.get(name, {}),
                 "learned": learned,
-                "startHigh": bool(before >= 0.5),
+                "startHigh": start_high,
             }
     return PostingScore(
         score.job_summary_id, scores, evidence, round(float(taste.uncertainty[row]), 2)

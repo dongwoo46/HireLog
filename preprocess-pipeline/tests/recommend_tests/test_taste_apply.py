@@ -105,6 +105,25 @@ class TasteApplyTest(unittest.TestCase):
 
         self.assertEqual((result.scores, result.new), ([], None))
 
+    def test_매길_공고가_없으면_앞의_되돌림_판정을_이어_쓴다(self):
+        saved = self.saved()._replace(is_used=False)
+        source = TasteSource(
+            Signals([rate(1)], [], [], []), dict(DEFAULT_WEIGHTS), "m", saved
+        )
+
+        self.assertTrue(apply_taste([], [], source, NOW).is_reverted)
+
+    def test_조금_움직여_가운데를_넘어도_처음_쪽을_적는다(self):
+        result = self.apply([rate(number, 1 + number % 5) for number in range(1, 13)])
+
+        crossed = 0
+        for before, after in zip(self.scores, result.scores, strict=True):
+            for name, start in before.scores.items():
+                if (start >= 0.5) != (after.scores[name] >= 0.5):
+                    crossed += 1
+                    self.assertEqual(after.evidence[name]["startHigh"], start >= 0.5)
+        self.assertGreater(crossed, 0)
+
     def test_계산할_수_있는_공고의_평점만_세고_늘면_다시_남긴다(self):
         ratings = [rate(1), rate(999)]
 
