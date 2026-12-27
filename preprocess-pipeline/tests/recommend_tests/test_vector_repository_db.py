@@ -25,7 +25,7 @@ class VectorRepositoryDbTest(unittest.TestCase):
         migration = next(_MIGRATIONS.glob("V*__create_job_text_vector.sql"))
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS job_text_vector, job_summary;"
+                "DROP TABLE IF EXISTS job_text_vector, job_summary CASCADE;"
                 "CREATE TABLE job_summary (id BIGSERIAL PRIMARY KEY, brand_position_name TEXT NOT NULL,"
                 " responsibilities TEXT NOT NULL, required_qualifications TEXT NOT NULL,"
                 " is_active BOOLEAN NOT NULL DEFAULT TRUE)"

@@ -2,10 +2,10 @@
 맥북에서만 실행. 관심 공고와 커리어 기록을 프로필 화면에 올릴 파일로 바꿈
 
     uv run --no-project --python 3.12 --with sentence-transformers==3.4.1 --with 'transformers<5' \\
-        --with scikit-learn --with numpy==1.26.4 \\
+        --with scikit-learn --with numpy==1.26.4 --with pyyaml \\
         python scripts/build_career_profile.py ~/career-log ~/Downloads/career-profile.json
 
-문장, 회사명, 제목은 파일에 넣지 않고 화면에도 출력하지 않음
+문장, 회사명, 제목은 파일에 넣지 않고 화면에도 출력하지 않음. 기술은 사전에 있는 이름과 횟수만 넣음
 """
 
 import json
@@ -20,6 +20,7 @@ from recommend.career_source import (
     KIND_WORK,
     read_career_lines,
     read_interest_lines,
+    read_interest_skills,
     read_topic_needs,
 )
 from recommend.embedding_model import load_encoder
@@ -50,6 +51,7 @@ def main(base: Path, output: Path) -> None:
         ),
         needs=read_topic_needs(base),
         classifier=train_topics(vectors, lines),
+        skills=read_interest_skills(base),
     )
     output.write_text(json.dumps(profile), encoding="utf-8")
     print(f"저장: {output} ({output.stat().st_size / 1024 / 1024:.1f}MB)")

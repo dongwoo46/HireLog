@@ -14,7 +14,7 @@ import sys
 import time
 from datetime import datetime, timedelta
 from functools import partial
-from typing import Callable, Optional
+from typing import Callable, NamedTuple, Optional
 
 import psycopg
 
@@ -22,8 +22,8 @@ from crawl.database import read_dsn
 from crawl.run_report import Incident
 from crawl.run_repository import close_open_runs
 from crawl.scheduler import ensure_kst
+from recommend import score_job, vector_job
 from recommend.safe_log import log_error
-from recommend.vector_job import CRASHED, JOB_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,15 @@ _POLL_SECONDS = 1
 _TERMINATE_SECONDS = 10
 # API, 전처리와 같은 서버라 남는 CPU 만 씀
 _NICE = 10
+
+
+class ComputeJob(NamedTuple):
+    # 실행 기록의 작업 이름과 못 끝냈을 때 올릴 장애
+    name: str
+    crashed: str
+    # 장애 문구에 쓰는 이름
+    label: str
+    target: Callable[[], None]
 
 
 def next_run_after(now: datetime) -> datetime:
@@ -63,44 +72,54 @@ def run_forever(
             logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
 
 
-def run_in_child(stop_event, target: Callable[[], None]) -> None:
+def run_jobs(stop_event) -> None:
+    """벡터를 먼저 계산하고 그 벡터로 점수를 매김. 벡터가 실패해도 이미 있는 벡터로 매김."""
+    for job in JOBS:
+        if not stop_event.is_set():
+            run_in_child(stop_event, job)
+
+
+def run_in_child(stop_event, job: ComputeJob) -> None:
     """
     계산 프로세스 하나를 띄우고 끝날 때까지 기다림
 
     강제로 끝난 프로세스는 스스로 결과를 못 남겨, 여기서 실행을 닫고 장애로 올림
     """
     process = multiprocessing.get_context("spawn").Process(
-        target=target, name="recommend-compute"
+        target=job.target, name=job.name
     )
     try:
         process.start()
     except OSError:
         logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
-        _report_crash("시작하지 못함")
+        _report_crash(job, "시작하지 못함")
         return
     deadline = time.monotonic() + _MAX_RUN_SECONDS
     while process.is_alive() and time.monotonic() < deadline:
         if stop_event.is_set():
             _stop(process)
-            _close_run(None)
+            _close_run(job, None)
             return
         process.join(_POLL_SECONDS)
 
     if process.is_alive():
         _stop(process)
-        _report_crash("시간 초과", process.exitcode, timed_out=True)
+        _report_crash(job, "시간 초과", process.exitcode, timed_out=True)
     elif process.exitcode != 0:
         # -9 는 메모리 부족일 수 있음
-        _report_crash(f"종료코드 {process.exitcode}", process.exitcode)
+        _report_crash(job, f"종료코드 {process.exitcode}", process.exitcode)
 
 
 def _report_crash(
-    reason: str, exit_code: Optional[int] = None, timed_out: bool = False
+    job: ComputeJob,
+    reason: str,
+    exit_code: Optional[int] = None,
+    timed_out: bool = False,
 ) -> None:
     detail = {"exit_code": exit_code, "timed_out": timed_out}
-    logger.error("[RECOMMEND_CRASHED]", extra=detail)
-    message = f"공고 벡터 계산이 끝나지 못하고 종료됐어요: {reason}"
-    _close_run(Incident(CRASHED, message, detail))
+    logger.error("[RECOMMEND_CRASHED]", extra={"job": job.name, **detail})
+    message = f"{job.label} 계산이 끝나지 못하고 종료됐어요: {reason}"
+    _close_run(job, Incident(job.crashed, message, detail))
 
 
 def _stop(process) -> None:
@@ -111,26 +130,43 @@ def _stop(process) -> None:
         process.join()
 
 
-def _close_run(incident: Optional[Incident]) -> None:
+def _close_run(job: ComputeJob, incident: Optional[Incident]) -> None:
     try:
-        close_open_runs(read_dsn(), JOB_NAME, incident)
+        close_open_runs(read_dsn(), job.name, incident)
     except psycopg.Error as exc:
         log_error(logger, "[RECOMMEND_CRASH_NOT_RECORDED]", exc)
 
 
-def compute() -> None:
-    """계산 프로세스의 진입점. 끝까지 못 가면 0 이 아닌 종료코드."""
+def compute_vectors() -> None:
     from recommend.vector_runner import run_vectors
+
+    _compute(run_vectors)
+
+
+def compute_scores() -> None:
+    from recommend.score_runner import run_scores
+
+    _compute(run_scores)
+
+
+def _compute(run: Callable[[str], None]) -> None:
+    """계산 프로세스가 하는 일. 끝까지 못 가면 0 이 아닌 종료코드."""
     from utils.logger import setup_logging
 
     setup_logging("INFO")
     ensure_kst()
     os.nice(_NICE)
     try:
-        run_vectors(read_dsn())
+        run(read_dsn())
     except psycopg.Error as exc:
         log_error(logger, "[RECOMMEND_DB_FAILED]", exc)
         sys.exit(1)
+
+
+JOBS = (
+    ComputeJob(vector_job.JOB_NAME, vector_job.CRASHED, "공고 벡터", compute_vectors),
+    ComputeJob(score_job.JOB_NAME, score_job.CRASHED, "추천 점수", compute_scores),
+)
 
 
 def run_scheduler_process(stop_event) -> None:
@@ -139,5 +175,5 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
-    run_forever(stop_event, partial(run_in_child, stop_event, compute))
+    run_forever(stop_event, partial(run_jobs, stop_event))
     logger.info("[RECOMMEND_SCHEDULE_STOPPED]")

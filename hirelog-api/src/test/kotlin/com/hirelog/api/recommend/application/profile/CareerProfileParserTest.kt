@@ -5,6 +5,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.hirelog.api.recommend.domain.CareerProfile
 import com.hirelog.api.recommend.domain.CareerTopic
+import com.hirelog.api.recommend.domain.InterestSkill
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
@@ -27,6 +28,7 @@ class CareerProfileParserTest {
         assertThat(profile.createdOn).isEqualTo(LocalDate.of(2026, 12, 27))
         assertThat(profile.vectors.career).hasSize(2 * CareerProfile.DIMENSION * 2)
         assertThat(profile.topics.map { it.topic }).containsExactlyElementsOf(CareerTopic.entries)
+        assertThat(profile.skills).containsExactly(InterestSkill("kotlin", 3), InterestSkill("kafka", 1))
     }
 
     @Test
@@ -107,6 +109,7 @@ class CareerProfileParserTest {
                             "coefficients" to zeros(topics * CareerProfile.DIMENSION),
                             "intercepts" to zeros(topics),
                         ),
+                    "skills" to listOf(mapOf("skill" to "kotlin", "postings" to 3), mapOf("skill" to "kafka", "postings" to 1)),
                 ),
             )
         }
@@ -114,6 +117,8 @@ class CareerProfileParserTest {
         private fun ObjectNode.child(name: String) = get(name) as ObjectNode
 
         private fun ObjectNode.topic(index: Int) = get("topics").get(index) as ObjectNode
+
+        private fun ObjectNode.skill(index: Int) = get("skills").get(index) as ObjectNode
 
         private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 
@@ -155,6 +160,11 @@ class CareerProfileParserTest {
                 Broken("범위를 넘은 점수") { it.topic(0).put("gap", 1.5) },
                 Broken("다른 모델") { it.put("model", SECRET) },
                 Broken("날짜가 아님") { it.put("createdOn", SECRET) },
+                Broken("기술 자리의 회사명") { it.skill(0).put("skill", SECRET) },
+                Broken("기술 칸의 문장") { it.skill(0).put("sentence", SECRET) },
+                Broken("같은 기술 두 번") { it.skill(1).put("skill", "kotlin") },
+                Broken("0건인 기술") { it.skill(0).put("postings", 0) },
+                Broken("빠진 기술 칸") { it.remove("skills") },
                 Broken("다른 파일") { it.put("kind", SECRET) },
             )
     }
