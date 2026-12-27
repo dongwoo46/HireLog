@@ -1,0 +1,31 @@
+{
+  "rows": [
+    {
+      "vendor": "data-go-kr",
+      "file": "preprocess-pipeline/src/crawl/venture_client.py",
+      "approach": "1년에 한 번 바뀌는 파일이라 회차마다 파일 번호를 새로 얻고, 회사는 30일마다 다시 찾는다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/15084581/fileData.do",
+      "quote": "업데이트 주기 연간 차기 등록 예정일 2027-05-21",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "preprocess-pipeline/src/crawl/venture_client.py",
+      "approach": "받은 줄이 등록된 전체 행 수보다 적으면 쓰지 않는다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/15084581/fileData.do",
+      "quote": "전체 행 39668 키워드 벤처기업,업종명,주생산품,벤처투자,벤처확인",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "preprocess-pipeline/src/crawl/venture_lookup.py",
+      "approach": "업체명, 대표자명, 간략주소로 같은 회사인지 가리고 확인 유형과 유효 기간을 저장한다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/15084581/fileData.do",
+      "quote": "데이터 구성항목 : 업체명, 대표자명, 벤처확인유형, 지역, 간략주소, 업종분류(기보), 업종명(11차), 주생산품, 벤처유효시작일, 벤처유효종료일, 벤처확인기관, 신규/재확인 구분",
+      "verdict": "match"
+    }
+  ]
+}

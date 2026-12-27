@@ -15,6 +15,7 @@ SOURCE_NPS = "NPS"
 SOURCE_ESTIMATE = "ESTIMATE"
 SOURCE_FSC = "FSC"
 SOURCE_DART = "DART"
+SOURCE_VENTURE = "VENTURE"
 
 # 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 30일마다 다시 읽음
 _SELECT_TARGETS_SQL = """

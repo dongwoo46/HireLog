@@ -48,8 +48,8 @@ class GovSource:
     code: str
     label: str
     job_name: str
-    # 인증키가 든 환경변수
-    key_name: str
+    # 인증키가 든 환경변수. 키 없이 받는 출처면 None
+    key_name: Optional[str]
     # 대조할 값을 주는 출처. 이 값을 모은 회사만 읽음
     basis: str
     open_client: Callable[[str], Any]
@@ -119,8 +119,8 @@ def run_gov_source(source: GovSource) -> None:
         return
     started = start_run(dsn, source.job_name)
     result = GovResult(interrupted=started.interrupted)
-    key = os.environ.get(source.key_name, "").strip()
-    if key:
+    key = os.environ.get(source.key_name, "").strip() if source.key_name else ""
+    if key or source.key_name is None:
         _Round(dsn, source, key, result).read(targets)
     else:
         logger.error(
