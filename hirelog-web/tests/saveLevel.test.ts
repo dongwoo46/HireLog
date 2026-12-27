@@ -209,3 +209,15 @@ test("목록 화면은 필터와 이어서 평가하기를 보인다", () => {
   ])
     assert.ok(html.includes(text), `${text} 없음`);
 });
+
+test("목록의 필터는 스크롤을 따라오고, 긴 필터는 안에서 스크롤한다", () => {
+  const html = render(createElement(JobSummaryListPage));
+  const aside = html.match(/<aside aria-label="필터" class="([^"]*)"/)?.[1];
+  for (const name of [
+    "lg:sticky",
+    "lg:top-24",
+    "lg:max-h-[calc(100dvh-7rem)]",
+    "lg:overflow-y-auto",
+  ])
+    assert.ok(aside?.split(" ").includes(name), `${name} 없음`);
+});
