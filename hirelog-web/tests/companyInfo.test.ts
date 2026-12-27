@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   companyHomepageUrl,
+  companyPathOf,
   financeKind,
   formatMonth,
   formatWon,
@@ -134,4 +135,10 @@ test("영업이익은 원으로 적고 적자는 음수로 보여준다", () => 
     metricLabelWithYear({ ...metric, type: "EMPLOYEES" }),
     "사원 수",
   );
+});
+
+test("회사 상세 주소는 카드의 회사 번호, 없으면 목록의 회사 번호로 만듦", () => {
+  assert.equal(companyPathOf({ company: { id: 7 } }), "/companies/7");
+  assert.equal(companyPathOf({ companyProfileId: 9 }), "/companies/9");
+  assert.equal(companyPathOf({ company: null, companyProfileId: null }), null);
 });
