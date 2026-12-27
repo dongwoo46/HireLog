@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Set
 import psycopg
 
 from crawl.run_report import Incident, Judgement, RunStatus
-from crawl.run_repository import finish_run, start_run
+from crawl.run_repository import finish_run, resolve_incidents, start_run
 from recommend.embedding_model import MODEL_KEY, Encoder, load_encoder
 from recommend.jd_lines import split_lines
 from recommend.memory import available_memory_mb, peak_memory_mb
@@ -64,6 +64,7 @@ def run_vectors(dsn: str) -> None:
     """벡터가 없는 공고를 모두 계산. 계산할 공고가 없으면 기록 없이 끝냄."""
     targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE)
     if not targets:
+        resolve_incidents(dsn, JOB_NAME, [CRASHED])
         logger.info("[RECOMMEND_VECTOR_NOTHING_TO_DO]")
         return
 
@@ -118,7 +119,12 @@ def _save_posting(
         save_vectors(dsn, MODEL_KEY, target, lines)
     except _POSTING_ERRORS as exc:
         result.failed[target.job_summary_id] = type(exc).__name__
-        log_error(logger, "[RECOMMEND_VECTOR_POSTING_FAILED]", exc)
+        log_error(
+            logger,
+            "[RECOMMEND_VECTOR_POSTING_FAILED]",
+            exc,
+            job_summary_id=target.job_summary_id,
+        )
     else:
         result.saved += 1
         result.lines += len(lines)

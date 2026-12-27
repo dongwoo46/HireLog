@@ -1,5 +1,8 @@
 package com.hirelog.api.recommend.application.feature
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.hirelog.api.company.application.CompanyBriefReader
 import com.hirelog.api.company.application.CompanyFeatureReader
 import com.hirelog.api.company.application.port.CompanyInfoQuery
@@ -21,6 +24,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 
 @DisplayName("추천 재료 계산 테스트")
 class RecommendFeatureServiceTest {
@@ -129,6 +133,25 @@ class RecommendFeatureServiceTest {
         assertThat(result.members).isEqualTo(2)
         assertThat(result.failedMembers).isEqualTo(1)
         assertThat(result.changed).isEqualTo(2)
+    }
+
+    @Test
+    @DisplayName("저장 실패의 예외 메시지에는 넣은 값이 실려 로그에 종류만 남긴다")
+    fun hidesSavedValuesFromLog() {
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        val logger = LoggerFactory.getLogger("com.hirelog.api") as Logger
+        logger.addAppender(appender)
+        every { store.upsert(7, any()) } throws IllegalStateException("Batch entry salaryDiff=20")
+
+        try {
+            service.refresh()
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        val event = appender.list.single { "RECOMMEND_MEMBER_FAILED" in it.message }
+        assertThat(event.throwableProxy).isNull()
+        assertThat(event.formattedMessage).contains("IllegalStateException").doesNotContain("salaryDiff")
     }
 
     @Test

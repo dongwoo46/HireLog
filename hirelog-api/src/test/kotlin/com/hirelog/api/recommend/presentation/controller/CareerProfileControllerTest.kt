@@ -9,8 +9,11 @@ import com.hirelog.api.recommend.application.profile.CareerProfileParser
 import com.hirelog.api.recommend.application.profile.CareerProfileParserTest
 import com.hirelog.api.recommend.application.profile.CareerProfileService
 import com.hirelog.api.recommend.application.profile.port.CareerProfileStore
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import jakarta.servlet.http.HttpServletRequest
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
@@ -21,6 +24,7 @@ import org.springframework.web.bind.support.WebDataBinderFactory
 import org.springframework.web.context.request.NativeWebRequest
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.method.support.ModelAndViewContainer
+import java.io.IOException
 
 @DisplayName("커리어 파일 올리기 API 테스트")
 class CareerProfileControllerTest {
@@ -65,6 +69,15 @@ class CareerProfileControllerTest {
         listOf("null", "", "{", "[]").forEach { body ->
             upload(body.toByteArray()).andExpect { status { isBadRequest() } }
         }
+    }
+
+    @Test
+    @DisplayName("올리다 연결이 끊긴 요청은 서버 오류로 남기지 않는다")
+    fun rejectsInterruptedUpload() {
+        val request = mockk<HttpServletRequest> { every { inputStream } throws IOException("reset") }
+
+        assertThatThrownBy { CareerProfileController(service).save(request, AuthenticatedMember(7, MemberRole.USER)) }
+            .isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test

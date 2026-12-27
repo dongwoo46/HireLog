@@ -110,6 +110,12 @@ def close_open_runs(
             connection.execute(_RAISE_SQL, (job_name, Jsonb([incident._asdict()])))
 
 
+def resolve_incidents(dsn: str, job_name: str, types: List[str]) -> None:
+    """실행 기록을 남기지 않는 회차에서 풀린 장애를 닫음."""
+    with connect(dsn) as connection:
+        connection.execute(_RESOLVE_SQL, (job_name, types))
+
+
 def finish_run(
     dsn: str,
     run_id: int,

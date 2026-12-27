@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.io.IOException
 
 /** 추천에 쓰는 커리어 파일. 본인 것만 올리고 날짜만 조회 */
 @RestController
@@ -36,9 +37,17 @@ class CareerProfileController(
         request: HttpServletRequest,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<Void> {
-        val file = request.inputStream.readNBytes(MAX_FILE_BYTES + 1)
+        val file = readFile(request)
         if (file.size > MAX_FILE_BYTES) throw BusinessException(BusinessErrorCode.CAREER_PROFILE_TOO_LARGE)
         service.save(member.memberId, file)
         return ResponseEntity.noContent().build()
     }
+
+    // 올리다 창을 닫은 요청. 서버 오류가 아님
+    private fun readFile(request: HttpServletRequest): ByteArray =
+        try {
+            request.inputStream.readNBytes(MAX_FILE_BYTES + 1)
+        } catch (e: IOException) {
+            throw IllegalArgumentException("파일을 끝까지 받지 못했어요. 다시 올려 주세요.", e)
+        }
 }

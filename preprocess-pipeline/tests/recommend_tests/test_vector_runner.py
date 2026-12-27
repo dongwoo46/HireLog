@@ -25,6 +25,7 @@ class VectorRunnerTest(unittest.TestCase):
         )
         self.save = self._patch("save_vectors")
         self.finish = self._patch("finish_run")
+        self.resolve = self._patch("resolve_incidents")
         self._patch("start_run", return_value=StartedRun(9, False, 0))
         self.memory = self._patch("available_memory_mb", return_value=4000)
         self.encoder = mock.Mock(side_effect=lambda lines: np.ones((len(lines), 2)))
@@ -67,6 +68,10 @@ class VectorRunnerTest(unittest.TestCase):
 
         self.load.assert_not_called()
         self.finish.assert_not_called()
+        # 새 공고가 없는 시각에 죽은 뒤 회복하면 닫을 회차가 여기뿐
+        self.resolve.assert_called_once_with(
+            "dsn", "recommend-vector", ["VECTOR_CRASHED"]
+        )
 
     def test_메모리가_모자라면_모델을_읽지_않고_알린다(self):
         self.memory.return_value = vector_runner.MIN_AVAILABLE_MB - 1
@@ -108,9 +113,10 @@ class VectorRunnerTest(unittest.TestCase):
     def test_공고_하나가_실패해도_나머지를_저장하고_번호를_알린다(self):
         self.save.side_effect = [psycopg.DataError("password=secret"), None]
 
-        with self.assertLogs("recommend.vector_runner", level="ERROR"):
+        with self.assertLogs("recommend.vector_runner", level="ERROR") as logs:
             vector_runner.run_vectors("dsn")
 
+        self.assertEqual(logs.records[0].__dict__["job_summary_id"], 2)
         status, metrics, judgement = self.finished()
         self.assertEqual((status, metrics["saved"]), (RunStatus.SUCCEEDED, 1))
         self.assertEqual(metrics["failed"], {2: "DataError"})

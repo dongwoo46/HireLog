@@ -102,6 +102,13 @@ class RunRepositoryDbTest(unittest.TestCase):
             [("recommend-vector", "BLOCKED", 1)],
         )
 
+        repo.resolve_incidents(DSN, "wanted-crawl", ["BLOCKED"])
+        self.assertEqual(self.query("SELECT status FROM system_incident"), [("OPEN",)])
+        repo.resolve_incidents(DSN, "recommend-vector", ["BLOCKED"])
+        self.assertEqual(
+            self.query("SELECT status FROM system_incident"), [("RESOLVED",)]
+        )
+
     def test_작업마다_실행과_장애를_따로_남긴다(self):
         self.finish([_BLOCKED])
         run_id = repo.start_run(DSN, "company-gov").run_id

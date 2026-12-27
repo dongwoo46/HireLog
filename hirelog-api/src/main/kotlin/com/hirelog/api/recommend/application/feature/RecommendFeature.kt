@@ -31,4 +31,7 @@ data class FeatureRefresh(
     val failedMembers: Int,
     val changed: Int,
     val filledPercent: Map<String, Int>,
-)
+) {
+    /** 저장된 값이 하나도 없는 회차. 회원이 없는 것은 실패가 아님 */
+    fun hasOnlyFailures(): Boolean = members > 0 && failedMembers == members
+}

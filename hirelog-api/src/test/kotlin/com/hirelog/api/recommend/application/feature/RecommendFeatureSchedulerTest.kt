@@ -74,6 +74,21 @@ class RecommendFeatureSchedulerTest {
         verify(exactly = 0) { incidents.resolveAutomatically(any()) }
     }
 
+    @ParameterizedTest
+    @CsvSource("2, 2, FAILED", "2, 1, SUCCEEDED", "0, 0, SUCCEEDED")
+    @DisplayName("회원을 모두 계산하지 못한 실행은 성공이 아니다")
+    fun failsWhenEveryMemberFails(
+        members: Int,
+        failedMembers: Int,
+        expected: PipelineRunStatus,
+    ) {
+        every { service.refresh() } returns result(failedMembers = failedMembers).copy(members = members)
+
+        scheduler.refresh()
+
+        verify { runs.finish(9, expected, match { it["failedMembers"] == failedMembers }) }
+    }
+
     @Test
     @DisplayName("장애 기록을 닫지 못해도 성공한 실행을 실패로 바꾸지 않는다")
     fun keepsSuccessWhenReportFails() {

@@ -29,7 +29,8 @@ class RecommendFeatureScheduler(
         // 종류를 가리지 않고 받음. 실행을 «실행 중» 으로 남기지 않는 마지막 자리
         runCatching { service.refresh() }
             .onSuccess { result ->
-                runs.finish(runId, PipelineRunStatus.SUCCEEDED, objectMapper.convertValue(result))
+                val status = if (result.hasOnlyFailures()) PipelineRunStatus.FAILED else PipelineRunStatus.SUCCEEDED
+                runs.finish(runId, status, objectMapper.convertValue(result))
                 report(result)
             }.onFailure { fail(runId, it) }
     }
@@ -52,7 +53,7 @@ class RecommendFeatureScheduler(
         cause: Throwable,
     ) {
         val error = mapOf("error" to cause.javaClass.simpleName)
-        log.error("[RECOMMEND_FEATURE_FAILED] runId={}", runId, cause)
+        log.error("[RECOMMEND_FEATURE_FAILED] runId={}, type={}, at={}", runId, error["error"], cause.stackTrace.firstOrNull())
         runs.finish(runId, PipelineRunStatus.FAILED, error)
         incidents.raise(IncidentKind.RECOMMEND_FEATURE_FAILED, "추천에 쓸 공고와 회사 값을 계산하지 못했어요.", error)
     }

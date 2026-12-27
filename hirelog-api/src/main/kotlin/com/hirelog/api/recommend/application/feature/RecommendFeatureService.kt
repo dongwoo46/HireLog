@@ -113,7 +113,15 @@ class RecommendFeatureService(
                     posting.id to RecommendFeature(company?.feature, judge.judge(posting, company?.brief))
                 }
             writeService.save(memberId, features)
-        }.onFailure { log.error("[RECOMMEND_MEMBER_FAILED] memberId={}", memberId, it) }.getOrNull()
+        }.onFailure {
+            // DB 드라이버가 저장하려던 값(연봉 차이)을 메시지에 실어 종류와 자리만 남김
+            log.error(
+                "[RECOMMEND_MEMBER_FAILED] memberId={}, type={}, at={}",
+                memberId,
+                it.javaClass.simpleName,
+                it.stackTrace.firstOrNull(),
+            )
+        }.getOrNull()
 
     /** 못 읽은 회사의 공고는 앞서 저장한 값을 둠. 다른 회사의 값이면 «회사 모름» 으로 바꿈 */
     private fun writable(
