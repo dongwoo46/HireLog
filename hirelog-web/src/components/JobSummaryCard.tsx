@@ -56,7 +56,7 @@ export const JobSummaryCard = ({
     className={`relative flex h-full min-w-0 flex-col gap-2.5 rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md ${summary.closed ? "opacity-70" : ""}`}
   >
     <div className="flex items-center gap-2">
-      <span className="truncate text-sm font-bold text-gray-900">
+      <span className="truncate text-lg font-bold leading-snug text-gray-900">
         {summary.brandName}
       </span>
       <div className="relative z-10 ml-auto shrink-0">
