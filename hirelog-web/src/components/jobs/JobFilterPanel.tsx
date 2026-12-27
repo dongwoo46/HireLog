@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   useSearchPickers,
   type SearchPicker,
@@ -15,6 +14,7 @@ import {
   REGIONS,
   SALES_RANGES,
 } from "../../utils/jobSearchFilter";
+import { FilterGroup } from "../common/FilterGroup";
 import { ToggleChip } from "../common/ToggleChip";
 import { DateFilter } from "./DateFilter";
 import {
@@ -23,6 +23,7 @@ import {
   JOB_GROUP_LABELS,
   RATING_LABELS,
   REGION_LABELS,
+  SALARY_OPTIONS,
   SALES_LABELS,
   salaryLabel,
   yearsLabel,
@@ -30,7 +31,6 @@ import {
 import { COMPANY_DOMAIN_OPTIONS, inJobGroup } from "./filterOptions";
 
 const YEARS = [0, 1, 2, 3, 4, 5, 6];
-const SALARIES = [40_000_000, 50_000_000, 60_000_000, 70_000_000];
 const MAX_OPTIONS = 12;
 
 type ListKey =
@@ -47,24 +47,6 @@ interface Props {
   req: JobSummarySearchReq;
   onChange: (req: JobSummarySearchReq) => void;
 }
-
-const Group = ({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children: ReactNode;
-}) => (
-  <fieldset className="border-b border-gray-100 py-3.5 last:border-0">
-    <legend className="float-left mb-2 w-full text-[13px] font-bold text-gray-900">
-      {title}
-    </legend>
-    <div className="clear-both flex flex-wrap gap-1.5">{children}</div>
-    {note && <p className="mt-2 text-xs text-gray-500">{note}</p>}
-  </fieldset>
-);
 
 const ListChips = ({
   req,
@@ -132,7 +114,7 @@ const StatusGroup = ({ req, onChange }: Props) => {
     { label: "상시채용", postingStatus: "OPEN", deadline: "OPEN_ENDED" },
   ] as const;
   return (
-    <Group title="모집 상태">
+    <FilterGroup title="모집 상태">
       {options.map(({ label, ...status }) => (
         <ToggleChip
           key={label}
@@ -146,34 +128,34 @@ const StatusGroup = ({ req, onChange }: Props) => {
           {label}
         </ToggleChip>
       ))}
-    </Group>
+    </FilterGroup>
   );
 };
 
 const MemberGroups = ({ req, onChange }: Props) => (
   <>
-    <Group title="관심 회사">
+    <FilterGroup title="관심 회사">
       <ListChips
         req={req}
         onChange={onChange}
         field="interestLevels"
         options={labeled(INTEREST_LEVELS, INTEREST_LABELS)}
       />
-    </Group>
-    <Group title="내 평점">
+    </FilterGroup>
+    <FilterGroup title="내 평점">
       <ListChips
         req={req}
         onChange={onChange}
         field="ratings"
         options={labeled(RATING_FILTERS, RATING_LABELS)}
       />
-    </Group>
+    </FilterGroup>
   </>
 );
 
 /** 직군을 바꾸면 다른 직군의 직무가 남아 결과가 비지 않게 직무를 비움 */
 const JobGroupGroup = ({ req, onChange }: Props) => (
-  <Group title="직군">
+  <FilterGroup title="직군">
     {[undefined, ...JOB_GROUPS].map((jobGroup) => (
       <ToggleChip
         key={jobGroup ?? "ALL"}
@@ -183,7 +165,7 @@ const JobGroupGroup = ({ req, onChange }: Props) => (
         {jobGroup ? JOB_GROUP_LABELS[jobGroup] : "전체"}
       </ToggleChip>
     ))}
-  </Group>
+  </FilterGroup>
 );
 
 const PostingGroups = ({ req, onChange }: Props) => {
@@ -193,7 +175,7 @@ const PostingGroups = ({ req, onChange }: Props) => {
   return (
     <>
       <JobGroupGroup {...list} />
-      <Group title="직무">
+      <FilterGroup title="직무">
         <ListChips
           {...list}
           field="positionNames"
@@ -204,8 +186,8 @@ const PostingGroups = ({ req, onChange }: Props) => {
           )}
         />
         <PickerInput picker={position} label="직무 검색" />
-      </Group>
-      <Group title="내 연차" note="연차를 모르는 공고도 함께 보여요.">
+      </FilterGroup>
+      <FilterGroup title="내 연차" note="연차를 모르는 공고도 함께 보여요.">
         {YEARS.map((years) => (
           <ToggleChip
             key={years}
@@ -220,9 +202,9 @@ const PostingGroups = ({ req, onChange }: Props) => {
             {yearsLabel(years)}
           </ToggleChip>
         ))}
-      </Group>
+      </FilterGroup>
       {isAuthenticated && (
-        <Group title="나와 맞는지">
+        <FilterGroup title="나와 맞는지">
           <ToggleChip
             selected={req.matchesMySkills ?? false}
             onClick={() =>
@@ -245,58 +227,58 @@ const PostingGroups = ({ req, onChange }: Props) => {
           >
             내 연차에 맞음
           </ToggleChip>
-        </Group>
+        </FilterGroup>
       )}
-      <Group title="지역">
+      <FilterGroup title="지역">
         <ListChips
           {...list}
           field="regions"
           options={labeled(REGIONS, REGION_LABELS)}
         />
-      </Group>
-      <Group title="기술">
+      </FilterGroup>
+      <FilterGroup title="기술">
         <PickerInput picker={techStack} label="기술 검색" />
         <ListChips
           {...list}
           field="techStacks"
           options={pickerOptions(techStack.options, req.techStacks)}
         />
-      </Group>
+      </FilterGroup>
     </>
   );
 };
 
 const CompanyGroups = ({ req, onChange }: Props) => (
   <>
-    <Group title="회사 도메인">
+    <FilterGroup title="회사 도메인">
       <ListChips
         req={req}
         onChange={onChange}
         field="domains"
         options={COMPANY_DOMAIN_OPTIONS}
       />
-    </Group>
-    <Group title="회사 규모">
+    </FilterGroup>
+    <FilterGroup title="회사 규모">
       <ListChips
         req={req}
         onChange={onChange}
         field="employees"
         options={labeled(EMPLOYEE_RANGES, EMPLOYEE_LABELS)}
       />
-    </Group>
-    <Group title="매출">
+    </FilterGroup>
+    <FilterGroup title="매출">
       <ListChips
         req={req}
         onChange={onChange}
         field="sales"
         options={labeled(SALES_RANGES, SALES_LABELS)}
       />
-    </Group>
-    <Group
+    </FilterGroup>
+    <FilterGroup
       title="평균 연봉"
       note="회사 조건을 고르면 그 값을 아직 모으지 못한 공고는 빠져요."
     >
-      {SALARIES.map((salary) => (
+      {SALARY_OPTIONS.map((salary) => (
         <ToggleChip
           key={salary}
           selected={req.minSalary === salary}
@@ -310,7 +292,7 @@ const CompanyGroups = ({ req, onChange }: Props) => (
           {salaryLabel(salary)}
         </ToggleChip>
       ))}
-    </Group>
+    </FilterGroup>
   </>
 );
 
@@ -323,14 +305,14 @@ export const JobFilterPanel = ({ req, onChange }: Props) => {
       {isAuthenticated && <MemberGroups req={req} onChange={onChange} />}
       <PostingGroups req={req} onChange={onChange} />
       <CompanyGroups req={req} onChange={onChange} />
-      <Group
+      <FilterGroup
         title="등록일"
         note={
           isDateRangeInvalid(req) ? "시작일이 종료일보다 늦어요." : undefined
         }
       >
         <DateFilter req={req} onChange={onChange} />
-      </Group>
+      </FilterGroup>
     </div>
   );
 };

@@ -41,6 +41,7 @@ class CompanyBriefReader(
             metrics = metrics,
             salesGrowthPercent = salesGrowth(company, metrics),
             employeeGrowth = employeeGrowth(company),
+            industry = wanted?.industry,
         )
     }
 

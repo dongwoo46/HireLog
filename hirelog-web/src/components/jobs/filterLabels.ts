@@ -48,6 +48,8 @@ const CAREER_LABELS: Labels = {
 export const yearsLabel = (years: number) =>
   years === 0 ? "신입" : years >= 6 ? "6년 이상" : `${years}년`;
 
+export const SALARY_OPTIONS = [40_000_000, 50_000_000, 60_000_000, 70_000_000];
+
 export const salaryLabel = (won: number) =>
   `${(won / 10_000_000).toLocaleString()}천만 이상`;
 

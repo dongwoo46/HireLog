@@ -8,6 +8,7 @@ interface CompanyListResultProps {
   result?: PagedResult<CompanyProfileListView>;
   hasFailed: boolean;
   query: string;
+  isFiltered: boolean;
   onRetry: () => void;
   onPageChange: (page: number) => void;
 }
@@ -19,6 +20,7 @@ export function CompanyListResult({
   result,
   hasFailed,
   query,
+  isFiltered,
   onRetry,
   onPageChange,
 }: CompanyListResultProps) {
@@ -43,11 +45,13 @@ export function CompanyListResult({
   if (!result.items.length)
     return (
       <p className={BOX}>
-        {query
-          ? `«${query}»에 맞는 회사가 없어요.`
-          : result.totalElements
-            ? "이 쪽에는 회사가 없어요."
-            : "아직 모은 회사가 없어요."}
+        {result.totalElements
+          ? "이 쪽에는 회사가 없어요."
+          : isFiltered
+            ? "조건에 맞는 회사가 없어요. 조건을 줄여 보세요."
+            : query
+              ? `«${query}»에 맞는 회사가 없어요.`
+              : "아직 모은 회사가 없어요."}
       </p>
     );
   return (

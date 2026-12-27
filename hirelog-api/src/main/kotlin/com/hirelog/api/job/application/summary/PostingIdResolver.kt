@@ -3,7 +3,6 @@ package com.hirelog.api.job.application.summary
 import com.hirelog.api.company.application.CompanyBriefCatalog
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyBriefView
-import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
@@ -62,7 +61,7 @@ class PostingIdResolver(
     private fun companyPostings(conditions: JobCardConditions): Set<Long>? {
         val domains = conditions.domains
         if (domains.isEmpty() && !conditions.usesCompanyMetrics) return null
-        val companies = briefCatalog.read().filter { matchesMetrics(it, conditions) }
+        val companies = briefCatalog.read().filter(conditions.companyMetrics::matches)
         val matched = companies.filter { domains.isEmpty() || it.domain in domains }
         val postings = companyQuery.findPostingIds(matched.map { it.id }).toSet()
         return if (conditions.usesCompanyMetrics) postings else postings + postingsByOwnDomain(domains, companies)
@@ -75,17 +74,5 @@ class PostingIdResolver(
         // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음(검색은 최대 10분 늦음)
         val known = companyQuery.findPostingIds(companies.filter { it.domain != null }.map { it.id }).toSet()
         return jobSummaryQuery.findIdsByCompanyDomains(domains) - known
-    }
-
-    private fun matchesMetrics(
-        company: CompanyBriefView,
-        conditions: JobCardConditions,
-    ): Boolean {
-        val employees = company.valueOf(CompanyMetricType.EMPLOYEES)
-        val sales = company.valueOf(CompanyMetricType.SALES)
-        val salary = company.valueOf(CompanyMetricType.AVERAGE_SALARY) ?: company.valueOf(CompanyMetricType.ESTIMATED_SALARY)
-        return (conditions.employees.isEmpty() || conditions.employees.any { employees != null && employees in it.values }) &&
-            (conditions.sales.isEmpty() || conditions.sales.any { sales != null && sales in it.values }) &&
-            (conditions.minSalary == null || (salary ?: 0) >= conditions.minSalary)
     }
 }
