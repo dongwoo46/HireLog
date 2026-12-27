@@ -213,6 +213,7 @@ class JobSummary protected constructor(
     @Column(name = "content_changed_at")
     var contentChangedAt: LocalDateTime? = null,
     insight: JobSummaryInsight,
+    conditions: PostingConditions,
     /**
      * 요약 생성에 사용된 LLM Provider
      */
@@ -263,6 +264,12 @@ class JobSummary protected constructor(
     val insight: JobSummaryInsight = insight
         get() = Objects.requireNonNullElseGet(field, JobSummaryInsight::empty)
 
+    // 칸이 모두 비면 Hibernate 가 null 로 읽음
+    @Embedded
+    var conditions: PostingConditions = conditions
+        get() = Objects.requireNonNullElseGet(field, ::PostingConditions)
+        protected set
+
     /**
      * 비활성화 처리
      *
@@ -312,6 +319,7 @@ class JobSummary protected constructor(
             careerType = careerType,
             careerYears = careerYears,
             closedDate = closedDate,
+            conditions = conditions,
         )
 
     /**
@@ -333,6 +341,7 @@ class JobSummary protected constructor(
         careerType = content.careerType
         careerYears = content.careerYears
         closedDate = content.closedDate
+        conditions = content.conditions
         contentChangedAt = changedAt
         return true
     }
@@ -393,6 +402,7 @@ class JobSummary protected constructor(
             benefits: String? = null,
             additionalInfo: String? = null,
             closedDate: LocalDate? = null,
+            conditions: PostingConditions = PostingConditions(),
         ): JobSummary =
             JobSummary(
                 jobSnapshotId = jobSnapshotId,
@@ -419,6 +429,7 @@ class JobSummary protected constructor(
                 benefits = benefits,
                 additionalInfo = additionalInfo,
                 insight = insight,
+                conditions = conditions,
                 llmProvider = llmProvider,
                 llmModel = llmModel,
                 sourceUrl = sourceUrl,

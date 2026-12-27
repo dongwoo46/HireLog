@@ -69,13 +69,21 @@ class JobSummaryIndexManager(
         log.info("Index created: {}", INDEX_NAME)
     }
 
-    /** 이미 있는 인덱스에 마감 여부 필드를 더함. 같은 매핑이면 바뀌는 것 없음 */
+    /** 이미 있는 인덱스에 마감 여부와 공고 조건 필드를 더함. 같은 매핑이면 바뀌는 것 없음 */
     fun addPostingFields() {
         openSearchClient.indices().putMapping { it.index(INDEX_NAME).properties(postingFields()) }
     }
 
     private fun postingFields(): Map<String, Property> =
-        mapOf(Fields.POSTING_STATUS to keywordProperty(), Fields.CLOSED_DATE to dateProperty())
+        mapOf(
+            Fields.POSTING_STATUS to keywordProperty(),
+            Fields.CLOSED_DATE to dateProperty(),
+            Fields.MIN_YEARS to integerProperty(),
+            Fields.MAX_YEARS to integerProperty(),
+            Fields.LOCATION to keywordProperty(),
+            Fields.IS_REMOTE to Property.of { p -> p.boolean_ { it } },
+            Fields.INDEX_VERSION to integerProperty(),
+        )
 
     /**
      * 인덱스 삭제 (테스트/재생성용)
@@ -184,6 +192,8 @@ class JobSummaryIndexManager(
             .build()
 
     private fun longProperty(): Property = Property.of { p -> p.long_(LongNumberProperty.Builder().build()) }
+
+    private fun integerProperty(): Property = Property.of { p -> p.integer { it } }
 
     private fun keywordProperty(): Property = Property.of { p -> p.keyword(KeywordProperty.Builder().build()) }
 

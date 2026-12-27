@@ -19,7 +19,6 @@ def _detail(added=()):
 
 
 class DetailRunnerTest(unittest.TestCase):
-
     def setUp(self):
         self.repo = {
             name: self._patch(name)
@@ -31,6 +30,7 @@ class DetailRunnerTest(unittest.TestCase):
             )
         }
         self._patch("fetch_detail_targets", return_value=[URL])
+        self._patch("fetch_excluded_companies", return_value={"5"})
         self._patch(
             "collect_details",
             side_effect=lambda urls, on_html, _: [on_html(url, "html") for url in urls],
@@ -128,6 +128,23 @@ class DetailRunnerTest(unittest.TestCase):
         self.repo["save_detail"].assert_not_called()
         self.assertFalse(result.all_failed)
 
+    def test_관리자가_제외한_회사의_새_공고는_저장하지_않는다(self):
+        for company_id, reason in ((5, "EXCLUDED_COMPANY"), (6, None)):
+            with self.subTest(company_id=company_id):
+                self.repo["exclude_candidate"].reset_mock()
+                payload = {"id": 7, "company": {"company_id": company_id}}
+                self.parse.return_value = WantedDetail(URL, payload, (), (), (), ())
+
+                result = self.run_details()
+
+                self.assertEqual(result.excluded, int(reason is not None))
+                if reason:
+                    self.repo["exclude_candidate"].assert_called_once_with(
+                        "dsn", URL, reason
+                    )
+                else:
+                    self.repo["exclude_candidate"].assert_not_called()
+
     def test_데이터를_못_꺼내면_실패를_기록한다(self):
         self.parse.side_effect = DetailParseError("broken")
 
@@ -140,7 +157,10 @@ class DetailRunnerTest(unittest.TestCase):
         self.assertTrue(result.all_failed)
 
     def test_예상과_다른_모양의_값은_그_공고만_실패로_기록한다(self):
-        for error in (AttributeError("no get"), UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")):
+        for error in (
+            AttributeError("no get"),
+            UnicodeDecodeError("utf-8", b"x", 0, 1, "bad"),
+        ):
             with self.subTest(type(error).__name__):
                 self.repo["record_detail_failure"].reset_mock()
                 self.parse.side_effect = error

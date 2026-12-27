@@ -34,6 +34,7 @@ class PostingContentReader(
             careerType = posting.careerType,
             careerYears = posting.careerYears,
             closedDate = if (unreadableDate) knownClosedDate else posting.command.closedDate,
+            conditions = posting.conditions,
         )
     }
 }

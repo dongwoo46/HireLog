@@ -26,6 +26,8 @@ import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -308,5 +310,29 @@ class CrawlCandidateStoreDbTest : PostgresJpaTestBase() {
 
         assertThat(page.items.map { it.positionName }).containsExactly("공고 1", "공고 2")
         assertThat(page.totalElements).isEqualTo(3)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"annual_from": 5, "annual_to": 100, "is_newbie": false, "is_expert": true}""",
+            """{"annual_from": 0, "annual_to": 5, "is_newbie": true, "is_expert": true}""",
+            """{"annual_from": 0, "annual_to": 0, "is_newbie": true, "is_expert": false}""",
+            """{"annual_from": 7, "annual_to": 3, "is_newbie": false, "is_expert": true}""",
+            """{"annual_from": null, "annual_to": 3, "is_newbie": false, "is_expert": true}""",
+            """{"annual_from": 3, "annual_to": 7, "is_newbie": false, "is_expert": false}""",
+        ],
+    )
+    @DisplayName("이미 저장한 공고를 채우는 마이그레이션이 새로 저장할 때와 같은 조건을 만든다")
+    fun fillsConditionsLikeMapper(career: String) {
+        val conditions = "SELECT min_years, max_years, location, is_remote FROM job_summary"
+        submit(insert(1, "백엔드", detail = detail.replace(Regex("\"career\": \\{[^}]*}"), "\"career\": $career")))
+        val stored = jdbc.queryForMap(conditions)
+        assertThat(stored["location"]).isEqualTo("서울 서초구")
+
+        jdbc.update("UPDATE job_summary SET min_years = NULL, max_years = NULL, location = NULL, is_remote = NULL")
+        jdbc.execute(javaClass.getResource("/db/migration/V35__fill_job_summary_posting_conditions.sql")!!.readText())
+
+        assertThat(jdbc.queryForMap(conditions)).isEqualTo(stored)
     }
 }

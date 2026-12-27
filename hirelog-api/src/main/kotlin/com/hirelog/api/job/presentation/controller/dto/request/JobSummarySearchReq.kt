@@ -1,8 +1,18 @@
 package com.hirelog.api.job.presentation.controller.dto.request
 
+import com.hirelog.api.job.application.summary.query.DeadlineFilter
+import com.hirelog.api.job.application.summary.query.EmployeeRange
+import com.hirelog.api.job.application.summary.query.JobCardConditions
+import com.hirelog.api.job.application.summary.query.JobGroup
+import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
+import com.hirelog.api.job.application.summary.query.RatingFilter
+import com.hirelog.api.job.application.summary.query.SalesRange
 import com.hirelog.api.job.domain.type.CareerType
+import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
 
 data class JobSummarySearchReq(
@@ -38,7 +48,25 @@ data class JobSummarySearchReq(
     val createdTo: LocalDate? = null,
     /** OPEN 은 모집 중, CLOSED 는 마감. 비우면 전체 */
     val postingStatus: PostingStatus? = null,
+    val years: Int? = null,
+    val jobGroup: JobGroup? = null,
+    val regions: List<JobRegion>? = null,
+    val deadline: DeadlineFilter? = null,
+    val interestLevels: List<CompanyInterestLevel>? = null,
+    val ratings: List<RatingFilter>? = null,
+    val domains: List<CompanyDomain>? = null,
+    val employees: List<EmployeeRange>? = null,
+    val sales: List<SalesRange>? = null,
+    /** 원 단위 */
+    val minSalary: Long? = null,
+    val matchesMySkills: Boolean = false,
+    val matchesMyYears: Boolean = false,
 ) {
+    companion object {
+        /** 화면의 «6년 이상» */
+        private const val OPEN_YEARS = 6
+    }
+
     private fun <T> merge(
         single: T?,
         multiple: List<T>?,
@@ -87,13 +115,33 @@ data class JobSummarySearchReq(
             companySizes = normalizeStrings(companySizes),
             cursor = cursor,
             size = size.coerceIn(1, 100),
-            sortBy =
-                runCatching {
-                    JobSummarySearchQuery.SortBy.valueOf(sortBy)
-                }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
+            sortBy = resolveSort(),
             createdFrom = createdFrom,
             createdTo = createdTo,
             postingStatus = postingStatus,
+            years = years?.let { if (it >= OPEN_YEARS) it..Int.MAX_VALUE else it..it },
+            jobGroup = jobGroup,
+            regions = regions?.takeIf { it.isNotEmpty() },
+            deadline = deadline,
+            conditions = toConditions(),
         )
     }
+
+    private fun resolveSort(): SortBy {
+        val sort = runCatching { SortBy.valueOf(sortBy) }.getOrDefault(SortBy.CREATED_AT_DESC)
+        // 상시채용은 마감일이 없어 마감 임박순으로 줄 세울 수 없음
+        return if (sort == SortBy.DEADLINE_ASC && deadline == DeadlineFilter.OPEN_ENDED) SortBy.CREATED_AT_DESC else sort
+    }
+
+    private fun toConditions() =
+        JobCardConditions(
+            interestLevels = interestLevels.orEmpty().toSet(),
+            ratings = ratings.orEmpty().toSet(),
+            domains = domains.orEmpty().toSet(),
+            employees = employees.orEmpty().toSet(),
+            sales = sales.orEmpty().toSet(),
+            minSalary = minSalary,
+            matchesMySkills = matchesMySkills,
+            matchesMyYears = matchesMyYears,
+        )
 }

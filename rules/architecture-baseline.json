@@ -245,12 +245,6 @@
     {
       "rule": "AR3",
       "kind": "layer",
-      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryReadService.kt",
-      "target": "hirelog-api/src/main/kotlin/com/hirelog/api/job/infra/persistence/opensearch/JobSummaryOpenSearchQuery.kt"
-    },
-    {
-      "rule": "AR3",
-      "kind": "layer",
       "file": "hirelog-api/src/main/kotlin/com/hirelog/api/job/application/summary/JobSummaryRequestWriteService.kt",
       "target": "jvm:com.hirelog.api.relation.application.view.CreateMemberJobSummaryCommand"
     },

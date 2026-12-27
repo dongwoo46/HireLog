@@ -18,9 +18,9 @@ def _url(job_id):
     return f"https://www.wanted.co.kr/wd/{job_id}"
 
 
-def _target(job_id, raw_hash=None, payload=None):
+def _target(job_id, payload=None):
     detail = {"payload": payload or _PAYLOAD}
-    return RecheckTarget(job_id * 10, _url(job_id), raw_hash, detail)
+    return RecheckTarget(job_id * 10, _url(job_id), detail)
 
 
 def _detail(job_id, **changes):
@@ -74,8 +74,9 @@ class RecheckRunnerTest(unittest.TestCase):
         self.assertEqual(self.saved().record["payload"]["main_tasks"], "바뀐 업무")
         self.assertEqual(self.result.changed, 1)
 
-    def test_이전_해시가_있으면_그_값과_비교한다(self):
-        self.fetch.return_value = [_target(1, raw_hash="old")]
+    def test_원격_여부만_바뀌어도_새_원본을_남긴다(self):
+        self.fetch.return_value = [_target(1, {**_PAYLOAD, "is_remote_work": False})]
+        self.parse.return_value = _detail(1, is_remote_work=True)
 
         self.run_rechecks()
 

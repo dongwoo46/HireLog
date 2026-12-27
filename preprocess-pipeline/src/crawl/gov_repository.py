@@ -5,6 +5,7 @@
 from typing import Any, Dict, List, NamedTuple, Optional
 
 from crawl.company_repository import (
+    EXCLUDED_COMPANY_IDS_SQL,
     MAX_ERROR_LENGTH,
     save_source_data,
 )
@@ -18,7 +19,7 @@ SOURCE_DART = "DART"
 SOURCE_VENTURE = "VENTURE"
 
 # 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 30일마다 다시 읽음
-_SELECT_TARGETS_SQL = """
+_SELECT_TARGETS_SQL = f"""
 SELECT profile.id, profile.name,
        (SELECT jsonb_object_agg(collected.source, collected.payload)
           FROM company_source_data collected
@@ -29,11 +30,12 @@ SELECT profile.id, profile.name,
    AND basis.source = %s AND basis.status = 'FETCHED'
   LEFT JOIN company_source_data own
     ON own.company_profile_id = profile.id AND own.source = %s
- WHERE own.id IS NULL
+ WHERE (own.id IS NULL
     OR ((own.status = 'PENDING'
          OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days')
         AND (own.attempt_count < 3
-             OR own.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours'))
+             OR own.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
+   AND profile.id NOT IN ({EXCLUDED_COMPANY_IDS_SQL})
  ORDER BY COALESCE(own.attempt_count, 0), own.fetched_at NULLS FIRST, profile.id DESC
  LIMIT %s
 """

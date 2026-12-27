@@ -5,6 +5,7 @@ import com.hirelog.api.job.domain.type.HiringStage
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import jakarta.persistence.*
+import org.hibernate.annotations.DynamicUpdate
 import java.time.LocalDateTime
 
 /**
@@ -16,95 +17,90 @@ import java.time.LocalDateTime
  * 핵심 설계:
  * - JobSummary의 핵심 식별 정보는 생성 시점에 비정규화되어 고정된다.
  * - 채용 단계 기록(HiringStageRecord)은 이 Aggregate에 완전히 종속된다.
+ * - 평점과 저장 상태를 동시에 바꿔도 서로 덮어쓰지 않게 바뀐 컬럼만 저장
  */
+@DynamicUpdate
 @Entity
 @Table(
     name = "member_job_summary",
     indexes = [
         Index(
             name = "idx_member_job_summary_job_summary",
-            columnList = "job_summary_id"
+            columnList = "job_summary_id",
         ),
         Index(
             name = "ux_member_job_summary_member_job",
             columnList = "member_id, job_summary_id",
-            unique = true
-        )
-    ]
+            unique = true,
+        ),
+    ],
 )
 class MemberJobSummary private constructor(
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0L,
-
     @Column(name = "member_id", nullable = false)
     val memberId: Long,
-
     @Column(name = "job_summary_id", nullable = false)
     val jobSummaryId: Long,
-
     /* =========================
      * 비정규화 스냅샷 필드
      * ========================= */
-
     @Column(name = "brand_name", nullable = false, length = 200)
     val brandName: String,
-
     @Column(name = "position_name", nullable = false, length = 200)
     val positionName: String,
-
     @Column(name = "brand_position_name", nullable = false, length = 300)
     val brandPositionName: String,
-
     @Column(name = "position_category_name", nullable = false, length = 100)
     val positionCategoryName: String,
-
     @Column(name = "career_type", length = 20)
     val careerType: String? = null,
-
     @Column(name = "company_domain", length = 30)
     val companyDomain: String? = null,
-
     @Column(name = "company_size", length = 20)
     val companySize: String? = null,
-
     /* =========================
      * 상태
      * ========================= */
-
     @Enumerated(EnumType.STRING)
     @Column(name = "save_type", nullable = false, length = 20)
     var saveType: MemberJobSummarySaveType,
-
     /* =========================
      * 채용 단계 기록
      * ========================= */
-
     @OneToMany(
         fetch = FetchType.LAZY,
         cascade = [CascadeType.ALL],
-        orphanRemoval = true
+        orphanRemoval = true,
     )
     @JoinColumn(name = "member_job_summary_id", nullable = false)
     private val stageRecords: MutableList<HiringStageRecord> = mutableListOf(),
-
     /* =========================
      * 자기소개서
      * ========================= */
-
     @OneToMany(
         fetch = FetchType.LAZY,
         cascade = [CascadeType.ALL],
-        orphanRemoval = true
+        orphanRemoval = true,
     )
     @JoinColumn(name = "member_job_summary_id", nullable = false)
-    private val coverLetters: MutableList<CoverLetter> = mutableListOf()
-
+    private val coverLetters: MutableList<CoverLetter> = mutableListOf(),
 ) : BaseEntity() {
+    /** 매기지 않았으면 null */
+    @Embedded
+    var rating: JobRating? = null
+        protected set
+
+    fun rate(rating: JobRating) {
+        this.rating = rating
+    }
+
+    fun clearRating() {
+        rating = null
+    }
 
     companion object {
-
         /**
          * 최초 저장 생성 팩토리
          *
@@ -122,8 +118,8 @@ class MemberJobSummary private constructor(
             careerType: String? = null,
             companyDomain: String? = null,
             companySize: String? = null,
-        ): MemberJobSummary {
-            return MemberJobSummary(
+        ): MemberJobSummary =
+            MemberJobSummary(
                 memberId = memberId,
                 jobSummaryId = jobSummaryId,
                 brandName = brandName,
@@ -133,9 +129,8 @@ class MemberJobSummary private constructor(
                 careerType = careerType,
                 companyDomain = companyDomain,
                 companySize = companySize,
-                saveType = MemberJobSummarySaveType.SAVED
+                saveType = MemberJobSummarySaveType.SAVED,
             )
-        }
     }
 
     /* =========================
@@ -175,7 +170,11 @@ class MemberJobSummary private constructor(
      * 채용 단계 관리
      * ========================= */
 
-    fun addStageRecord(stage: HiringStage, note: String, result: HiringStageResult? = null) {
+    fun addStageRecord(
+        stage: HiringStage,
+        note: String,
+        result: HiringStageResult? = null,
+    ) {
         require(saveType == MemberJobSummarySaveType.APPLY) {
             "Stage records can be managed only in APPLY state"
         }
@@ -191,12 +190,16 @@ class MemberJobSummary private constructor(
                 memberJobSummaryId = id,
                 stage = stage,
                 note = note,
-                result = result
-            )
+                result = result,
+            ),
         )
     }
 
-    fun updateStage(stage: HiringStage, note: String, result: HiringStageResult?) {
+    fun updateStage(
+        stage: HiringStage,
+        note: String,
+        result: HiringStageResult?,
+    ) {
         require(note.isNotBlank()) {
             "Stage note must not be blank"
         }
@@ -213,19 +216,21 @@ class MemberJobSummary private constructor(
     /**
      * 조회 전용 (불변 컬렉션)
      */
-    fun getStageRecords(): List<HiringStageRecord> =
-        stageRecords.toList()
+    fun getStageRecords(): List<HiringStageRecord> = stageRecords.toList()
 
-    private fun findStageRecord(stage: HiringStage): HiringStageRecord {
-        return stageRecords.firstOrNull { it.stage == stage }
+    private fun findStageRecord(stage: HiringStage): HiringStageRecord =
+        stageRecords.firstOrNull { it.stage == stage }
             ?: throw IllegalStateException("Stage record not found for stage=$stage")
-    }
 
     /* =========================
      * 자기소개서 관리
      * ========================= */
 
-    fun addCoverLetter(question: String, content: String, sortOrder: Int = coverLetters.size) {
+    fun addCoverLetter(
+        question: String,
+        content: String,
+        sortOrder: Int = coverLetters.size,
+    ) {
         require(question.isNotBlank()) { "question must not be blank" }
         require(content.isNotBlank()) { "content must not be blank" }
 
@@ -234,12 +239,17 @@ class MemberJobSummary private constructor(
                 memberJobSummaryId = id,
                 question = question,
                 content = content,
-                sortOrder = sortOrder
-            )
+                sortOrder = sortOrder,
+            ),
         )
     }
 
-    fun updateCoverLetter(coverLetterId: Long, question: String, content: String, sortOrder: Int) {
+    fun updateCoverLetter(
+        coverLetterId: Long,
+        question: String,
+        content: String,
+        sortOrder: Int,
+    ) {
         require(question.isNotBlank()) { "question must not be blank" }
         require(content.isNotBlank()) { "content must not be blank" }
 
@@ -253,11 +263,9 @@ class MemberJobSummary private constructor(
         coverLetters.removeIf { it.id == coverLetterId }
     }
 
-    fun getCoverLetters(): List<CoverLetter> =
-        coverLetters.sortedBy { it.sortOrder }
+    fun getCoverLetters(): List<CoverLetter> = coverLetters.sortedBy { it.sortOrder }
 
-    private fun findCoverLetter(coverLetterId: Long): CoverLetter {
-        return coverLetters.firstOrNull { it.id == coverLetterId }
+    private fun findCoverLetter(coverLetterId: Long): CoverLetter =
+        coverLetters.firstOrNull { it.id == coverLetterId }
             ?: throw IllegalStateException("CoverLetter not found: id=$coverLetterId")
-    }
 }

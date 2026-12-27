@@ -1,5 +1,6 @@
 package com.hirelog.api.relation.application.memberjobsummary.view
 
+import com.hirelog.api.relation.domain.model.JobRating
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 
 /**
@@ -12,5 +13,6 @@ import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 data class JobSummarySavedStateView(
     val jobSummaryId: Long,
     val memberJobSummaryId: Long,
-    val saveType: MemberJobSummarySaveType
+    val saveType: MemberJobSummarySaveType,
+    val rating: JobRating? = null,
 )

@@ -1,7 +1,9 @@
 package com.hirelog.api.job.infra.persistence.jpa.repository
 
 import com.hirelog.api.job.domain.model.JobSummary
+import com.hirelog.api.job.domain.type.CompanyDomain
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 
 /**
  * JobSummary JPA Repository
@@ -34,6 +36,9 @@ interface JobSummaryJpaRepository : JpaRepository<JobSummary, Long> {
     fun findBySourceUrlAndIsActiveTrue(sourceUrl: String): JobSummary?
 
     fun findBySourceUrl(sourceUrl: String): JobSummary?
+
+    @Query("SELECT s.id FROM JobSummary s WHERE s.companyDomain IN :domains")
+    fun findIdsByCompanyDomainIn(domains: Set<CompanyDomain>): Set<Long>
 
     fun findByIdGreaterThanOrderByIdAsc(
         lastId: Long,
