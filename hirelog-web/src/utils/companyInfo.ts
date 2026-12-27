@@ -179,3 +179,15 @@ export const ESTIMATE_NOTE =
 
 export const hasEstimate = (metrics: CompanyMetricView[]) =>
   metrics.some(({ type }) => type === "ESTIMATED_SALARY");
+
+/** 검색 카드는 company, 내 공고 목록은 companyProfileId로 옴. 모으지 않은 회사는 null */
+export function companyPathOf({
+  company,
+  companyProfileId,
+}: {
+  company?: { id: number } | null;
+  companyProfileId?: number | null;
+}): string | null {
+  const id = company?.id ?? companyProfileId;
+  return id ? `/companies/${id}` : null;
+}

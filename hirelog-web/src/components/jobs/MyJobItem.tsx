@@ -2,6 +2,7 @@ import { COMPANY_SIZE_LABELS, isKnownValue } from "../../types/jobSummary";
 import type { JobSummaryView } from "../../types/jobSummary";
 import { Link } from "react-router-dom";
 import { openingPath } from "../../utils/jobOpening";
+import { CompanyNameLink } from "./CompanyNameLink";
 
 const CAREER_TYPE_LABELS: Record<string, string> = {
   NEW: "신입",
@@ -62,8 +63,8 @@ const MyJobTags = ({ jd }: { jd: JobSummaryView }) => (
 
 export const MyJobItem = ({ jd, isUnsaving, onUnsave }: Props) => (
   <div className="rounded-xl border border-gray-100 p-4 transition hover:border-[#3FB6B2]/30 hover:bg-[#3FB6B2]/5">
+    <CompanyNameLink summary={jd} className="text-sm font-bold text-gray-900" />
     <Link to={openingPath(jd.id, { screen: "MY_JOBS" })} className="block">
-      <p className="text-sm font-bold text-gray-900">{jd.brandName}</p>
       <p className="mt-1 text-xs text-gray-500">{jd.brandPositionName}</p>
       <MyJobTags jd={jd} />
       <p className="mt-2 text-[11px] text-gray-400">
