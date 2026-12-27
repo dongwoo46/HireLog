@@ -92,15 +92,6 @@ const MainPage = () => {
             기록을 전략으로 바꾸는 방법
           </h3>
 
-          <div className="mb-10 flex justify-center">
-            <button
-              onClick={() => navigate("/service-intro")}
-              className="rounded-[24px] border border-gray-200 px-12 py-4 text-base font-bold text-gray-700 transition hover:bg-gray-50"
-            >
-              서비스 소개 페이지 보기
-            </button>
-          </div>
-
           <button
             onClick={() => navigate("/jd/request")}
             className="mx-auto flex items-center gap-4 rounded-[24px] bg-[#0f172a] px-16 py-6 text-xl font-bold text-white shadow-2xl transition-all hover:scale-105"
