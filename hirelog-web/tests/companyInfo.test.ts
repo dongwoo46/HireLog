@@ -9,6 +9,8 @@ import {
   metricOrigin,
   metricValue,
   sourceEmptyMessage,
+  ventureNote,
+  venturePeriod,
 } from "../src/utils/companyInfo.ts";
 
 test("원 단위 금액을 억과 만으로 읽기 쉽게 바꾼다", () => {
@@ -61,7 +63,7 @@ test("국민연금 달을 읽기 쉽게 바꾼다", () => {
 
 test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () => {
   const message = (
-    source: "NPS" | "FSC" | "DART",
+    source: "NPS" | "FSC" | "DART" | "VENTURE",
     status: "PENDING" | "FAILED" | "NO_MATCH",
     reason?: string,
   ) => sourceEmptyMessage(source, { status, reason });
@@ -77,7 +79,38 @@ test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () =
   assert.match(message("DART", "NO_MATCH", "NO_REPORT"), /사업보고서가 없어요/);
   assert.match(message("DART", "NO_MATCH", "BASIS_NOT_MATCHED"), /금융위에서/);
   assert.match(message("DART", "PENDING"), /아직 전자공시/);
+  assert.match(message("VENTURE", "PENDING"), /아직 벤처기업명단/);
+  assert.match(message("VENTURE", "NO_MATCH", "NOT_LISTED"), /명단에 없어요/);
+  assert.match(message("VENTURE", "NO_MATCH", "NO_EVIDENCE"), /대표자/);
   assert.match(message("FSC", "NO_MATCH", "모르는 값"), /확인하지 못했어요/);
+});
+
+test("벤처 확인을 무엇으로 찾았는지와 대조하지 못한 것을 적는다", () => {
+  const venture = {
+    evidence: ["DISTRICT", "REPRESENTATIVE"],
+    certificates: [],
+    listedOn: "2026-05-21",
+    collectedAt: "2026-12-27",
+  };
+
+  assert.match(ventureNote(venture), /2026-05-21 기준 명단/);
+  assert.match(ventureNote(venture), /이름과 지역, 대표자의 성/);
+  assert.match(
+    ventureNote({ ...venture, evidence: ["DISTRICT"] }),
+    /이름과 지역으로 찾았어요. 대표자는 대조하지 못했어요/,
+  );
+});
+
+test("벤처 확인 기간이 끝났으면 끝났다고 적는다", () => {
+  const period = { startsOn: "2023-06-07", endsOn: "2026-06-06" };
+  const at = (today: string) => venturePeriod(period, new Date(today));
+
+  assert.equal(at("2026-06-06T23:59:00"), "2023-06-07 ~ 2026-06-06");
+  assert.equal(at("2026-06-07T00:00:00"), "2023-06-07 ~ 2026-06-06 (끝남)");
+  assert.equal(
+    venturePeriod({ startsOn: null, endsOn: null }, new Date()),
+    "기간 모름",
+  );
 });
 
 test("모르는 재무 구분을 별도로 적지 않는다", () => {

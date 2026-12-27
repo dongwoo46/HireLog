@@ -101,7 +101,7 @@ class RunScheduledTest(unittest.TestCase):
 
         self.assertEqual(
             [call.args[0].code for call in gov.call_args_list],
-            ["NPS", "FSC", "DART"] * 2,
+            ["NPS", "FSC", "DART", "VENTURE"] * 2,
         )
 
     def test_정부_출처가_실패해도_원티드_결과를_돌려준다(self):
@@ -111,7 +111,7 @@ class RunScheduledTest(unittest.TestCase):
             self.assertEqual(scheduler.run_hourly(False), 0)
 
         # 앞 출처가 실패해도 다음 출처를 읽음
-        self.assertEqual(gov.call_count, 3)
+        self.assertEqual(gov.call_count, 4)
         self.assertNotIn("s3cret", "".join(logs.output))
 
     def test_예외_메시지는_로그에_남기지_않는다(self):

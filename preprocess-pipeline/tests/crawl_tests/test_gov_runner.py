@@ -49,6 +49,7 @@ class RunGovSourceTest(unittest.TestCase):
         self.finish = self._patch("finish_run")
         self.save = self._patch("save_gov_data")
         self.no_match = self._patch("save_no_match")
+        self.withdraw = self._patch("withdraw_gov_data")
         self.fail_target = self._patch("record_gov_failure", return_value=1)
         self.lookup = mock.Mock(return_value=Lookup({"months": {}}))
         self.source = source(self.lookup)
@@ -81,6 +82,15 @@ class RunGovSourceTest(unittest.TestCase):
         )
         self.assertEqual((status, found), (RunStatus.SUCCEEDED, []))
         self.start.assert_called_once_with("dsn", "company-gov")
+
+    def test_다른_회사로_드러난_값은_지우고_이유를_남긴다(self):
+        self.lookup.return_value = Lookup(reason="NO_EVIDENCE", withdrawn=True)
+
+        _, metrics, _ = self.run_source()
+
+        self.withdraw.assert_called_with("dsn", 1, "NPS", "NO_EVIDENCE")
+        self.no_match.assert_not_called()
+        self.assertEqual(metrics["no_match"], {"NO_EVIDENCE": 2})
 
     def test_앞_회차가_멈춰_있었으면_알린다(self):
         self.start.return_value = StartedRun(5, True, 0)
@@ -247,6 +257,15 @@ class RunGovSourceTest(unittest.TestCase):
         self.lookup.assert_not_called()
         self.assertEqual((status, found), (RunStatus.FAILED, ["NPS_FAILED"]))
 
+    def test_키를_쓰지_않는_출처는_키_없이_읽는다(self):
+        del os.environ["DATA_GO_KR_KEY"]
+        self.source = replace(self.source, key_name=None)
+
+        status, metrics, found = self.run_source()
+
+        self.assertEqual(metrics["saved"], 2)
+        self.assertEqual((status, found), (RunStatus.SUCCEEDED, []))
+
     def test_DB_연결이_끊기면_종류만_남기고_멈춘다(self):
         self.save.side_effect = psycopg.OperationalError("password=s3cret")
 
@@ -313,12 +332,33 @@ class JudgeTest(unittest.TestCase):
         )
         self.assertEqual([item.type for item in judgement.found], ["DART_MATCH_LOW"])
 
+    def test_벤처명단에_없는_회사는_장애가_아니다(self):
+        venture = GOV_SOURCES[3]
+
+        judgement = judge_gov(venture, GovResult(no_match={"NOT_LISTED": 20}))
+        self.assertEqual(judgement.found, [])
+        # 파일 하나를 끝까지 읽었으므로 구조도 그대로라는 근거
+        healthy = ["VENTURE_FAILED", "VENTURE_SCHEMA_CHANGED", "RUN_INTERRUPTED"]
+        self.assertEqual(judgement.healthy, healthy)
+        judgement = judge_gov(venture, GovResult(unchanged=1))
+        self.assertEqual(judgement.healthy, healthy)
+        judgement = judge_gov(venture, GovResult(stopped="HTTP 500"))
+        self.assertEqual(judgement.healthy, [])
+
+        judgement = judge_gov(venture, GovResult(no_match={"NO_EVIDENCE": 10}))
+        self.assertEqual([item.type for item in judgement.found], ["VENTURE_MATCH_LOW"])
+
 
 class SourcesTest(unittest.TestCase):
     def test_출처마다_실행_기록과_장애_이름이_다르고_앞에서_모은_값을_쓴다(self):
         self.assertEqual(
             [(item.code, item.basis) for item in GOV_SOURCES],
-            [("NPS", "WANTED"), ("FSC", "NPS"), ("DART", "FSC")],
+            [
+                ("NPS", "WANTED"),
+                ("FSC", "NPS"),
+                ("DART", "FSC"),
+                ("VENTURE", "WANTED"),
+            ],
         )
         self.assertEqual(len({item.job_name for item in GOV_SOURCES}), len(GOV_SOURCES))
         judgement = judge_gov(GOV_SOURCES[1], GovResult(stopped="code 22"))

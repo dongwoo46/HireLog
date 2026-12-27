@@ -7,10 +7,12 @@ from crawl.dart_client import DartClient
 from crawl.dart_lookup import NO_DART_NUMBER, NO_REPORT, lookup_disclosure
 from crawl.fsc_client import FscClient
 from crawl.fsc_lookup import lookup_corporation
-from crawl.gov_repository import SOURCE_DART, SOURCE_FSC, SOURCE_NPS
+from crawl.gov_repository import SOURCE_DART, SOURCE_FSC, SOURCE_NPS, SOURCE_VENTURE
 from crawl.gov_runner import GovSource
 from crawl.nps_client import NpsClient
 from crawl.nps_lookup import lookup_company
+from crawl.venture_client import VentureClient
+from crawl.venture_lookup import NOT_LISTED, lookup_certificate
 
 # 디코딩된 인증키. 인코딩된 값을 넣으면 주소를 만들 때 한 번 더 인코딩돼 거절됨
 _DATA_GO_KR_KEY = "DATA_GO_KR_KEY"
@@ -48,4 +50,18 @@ DART = GovSource(
     absent_reasons=frozenset({NO_REPORT, NO_DART_NUMBER}),
     read_reasons=frozenset({NO_REPORT}),
 )
-GOV_SOURCES = (NPS, FSC, DART)
+VENTURE = GovSource(
+    code=SOURCE_VENTURE,
+    label="벤처기업명단",
+    job_name="company-venture",
+    key_name=None,
+    # 국민연금과 금융위에서 확인하지 못한 회사도 원티드 주소로 찾음
+    basis=SOURCE_WANTED,
+    open_client=lambda _key: VentureClient(),
+    lookup=lookup_certificate,
+    # 벤처 확인을 받지 않은 회사가 많음
+    absent_reasons=frozenset({NOT_LISTED}),
+    read_reasons=frozenset({NOT_LISTED}),
+    is_single_file=True,
+)
+GOV_SOURCES = (NPS, FSC, DART, VENTURE)

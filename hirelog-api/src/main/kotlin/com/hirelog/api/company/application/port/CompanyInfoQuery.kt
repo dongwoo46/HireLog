@@ -36,4 +36,4 @@ data class CompanySourceRecord(
 )
 
 /** 수집기의 SOURCE_* 값과 같음 */
-enum class CompanyDataSource { WANTED, NPS, ESTIMATE, FSC, DART }
+enum class CompanyDataSource { WANTED, NPS, ESTIMATE, FSC, DART, VENTURE }

@@ -108,6 +108,11 @@ def is_same_address(workplace: str, company: str) -> bool:
     return any(road.fullmatch(word) for word in theirs.words)
 
 
+def is_same_district(ours: str, theirs: str) -> bool:
+    """시도와 시군구가 같은지. 시군구가 없는 세종은 시도만 봄"""
+    return _is_same_area(_parse(ours), _parse(theirs))
+
+
 def _is_same_area(ours: _Address, theirs: _Address) -> bool:
     # 어느 한쪽에만 있는 단계는 비교하지 않음. 원티드는 시도나 시를 빼고 적기도 함
     if ours.regions and theirs.regions and not ours.regions & theirs.regions:
