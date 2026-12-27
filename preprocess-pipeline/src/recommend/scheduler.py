@@ -14,6 +14,7 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Callable, NamedTuple, Optional
 
 import psycopg
@@ -70,15 +71,19 @@ def run_forever(
     target = next_run_after(now_fn())
     while not stop_event.wait(timeout=_REQUEST_SECONDS):
         is_due = now_fn() >= target
-        try:
-            if is_due:
-                job(target)
-            else:
-                answer_requests()
-        except (OSError, ValueError):
-            logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
+        _keep_running(partial(job, target) if is_due else answer_requests)
         if is_due:
             target = next_run_after(now_fn())
+
+
+def _keep_running(action: Callable[[], None]) -> None:
+    """실패해도 스케줄러가 살아야 하는 자리(시작 확인, 반복)의 공통 경계"""
+    try:
+        action()
+    except psycopg.Error as exc:
+        log_error(logger, "[RECOMMEND_JOB_NOT_STARTED]", exc)
+    except (OSError, ValueError):
+        logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
 
 
 class Ticker:
@@ -189,11 +194,7 @@ def report_interrupted() -> None:
 
     그대로 두면 Spring 이 도는 계산으로 보아 밀린 요청을 알리지 못함. 정상 종료는 스스로 닫아 남지 않음
     """
-    try:
-        interrupted = [job for job in JOBS if close_open_runs(read_dsn(), job.name)]
-    except (psycopg.Error, ValueError) as exc:
-        log_error(logger, "[RECOMMEND_INTERRUPTED_CHECK_FAILED]", exc)
-        return
+    interrupted = [job for job in JOBS if close_open_runs(read_dsn(), job.name)]
     for job in interrupted:
         _report_crash(job, "계산 도중 수집기가 꺼짐")
 
@@ -260,7 +261,7 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
-    report_interrupted()
+    _keep_running(report_interrupted)
     run_forever(
         stop_event,
         Ticker(stop_event, datetime.now()),

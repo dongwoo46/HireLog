@@ -187,21 +187,24 @@ class RunInChildTest(unittest.TestCase):
         self.assertEqual([incident.type for incident in raised], ["VECTOR_CRASHED"])
         self.assertIn("수집기가 꺼짐", raised[0].message)
 
-    def test_남은_실행을_확인하지_못해도_스케줄러는_시작한다(self):
-        self.close.side_effect = psycopg.OperationalError("password=secret")
+    def test_남은_실행_확인이_어떻게_실패해도_스케줄러는_돈다(self):
+        self._patch("ensure_kst", return_value=True)
+        run = self._patch("run_forever")
+        failures = (
+            psycopg.OperationalError("password=secret"),
+            ValueError("invalid DB port"),
+            OSError("network is unreachable"),
+        )
 
-        with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
-            scheduler.report_interrupted()
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__):
+                run.reset_mock()
+                self.close.side_effect = failure
+                with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
+                    scheduler.run_scheduler_process(self.stop)
 
-        self.assertNotIn("secret", str(logs.output))
-
-    def test_DB_설정이_틀려도_스케줄러는_시작한다(self):
-        self._patch("read_dsn", side_effect=ValueError("invalid DB port"))
-
-        with self.assertLogs("recommend.scheduler", level="ERROR"):
-            scheduler.report_interrupted()
-
-        self.close.assert_not_called()
+                run.assert_called_once()
+                self.assertNotIn("secret", str(logs.output))
 
     def test_켜질_때_남은_실행을_먼저_확인하고_돌기_시작한다(self):
         self._patch("ensure_kst", return_value=True)
