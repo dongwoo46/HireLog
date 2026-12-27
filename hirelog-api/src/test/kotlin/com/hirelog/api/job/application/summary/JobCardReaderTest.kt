@@ -5,7 +5,13 @@ import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.member.application.port.MemberQuery
+import com.hirelog.api.recommend.domain.PostingPrediction
+import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendLevel
+import com.hirelog.api.recommend.domain.RecommendWeights
+import com.hirelog.api.recommend.domain.RecommendationBoard
 import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
@@ -70,7 +76,7 @@ class JobCardReaderTest {
                 2L to JobSummarySavedStateView(2, 200, MemberJobSummarySaveType.UNSAVED, rating),
             )
 
-        val (applied, rated, untouched) = reader.attach(listOf(item(1), item(2), item(3)), 7)
+        val (applied, rated, untouched) = reader.attach(listOf(item(1), item(2), item(3)), 7, null)
 
         assertThat(applied.isSaved).isTrue()
         assertThat(applied.memberSaveType).isEqualTo("APPLY")
@@ -86,7 +92,7 @@ class JobCardReaderTest {
         every { companyQuery.findByPostingIds(setOf(1, 2, 3)) } returns mapOf(1L to company, 2L to company)
         every { interestQuery.findLevels(7) } returns mapOf(5L to CompanyInterestLevel.TOP)
 
-        val items = reader.attach(listOf(item(1), item(2), item(3)), 7)
+        val items = reader.attach(listOf(item(1), item(2), item(3)), 7, null)
 
         assertThat(items.map { it.interestLevel }).containsExactly(CompanyInterestLevel.TOP, CompanyInterestLevel.TOP, null)
         assertThat(items.map { it.company }).containsExactly(brief, brief, null)
@@ -100,7 +106,7 @@ class JobCardReaderTest {
     fun survivesCompanyFailure() {
         every { companyQuery.findByPostingIds(any()) } throws IllegalStateException("broken")
 
-        assertThat(reader.attach(listOf(item(1)), 7).single().company).isNull()
+        assertThat(reader.attach(listOf(item(1)), 7, null).single().company).isNull()
     }
 
     @Test
@@ -110,16 +116,29 @@ class JobCardReaderTest {
         every { companyQuery.findById(5) } returns company
         every { briefReader.read(company) } throws IllegalStateException("broken")
 
-        val item = reader.attach(listOf(item(1).copy(techStackParsed = listOf("Kotlin"))), 7).single()
+        val item = reader.attach(listOf(item(1).copy(techStackParsed = listOf("Kotlin"))), 7, null).single()
 
         assertThat(item.judgement!!.matchedSkills).containsExactly("Kotlin")
         assertThat(item.judgement!!.salaryDiff).isNull()
     }
 
     @Test
+    @DisplayName("순위표를 주면 추천 단계와 이유를 붙이고, 계산하지 않은 공고는 비운다")
+    fun attachesRecommendation() {
+        val prediction =
+            PostingPrediction(1, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to 1.0), emptyMap(), emptyMap())
+        val board = RecommendationBoard(LocalDateTime.now(), RecommendWeights.DEFAULT, listOf(prediction))
+
+        val (scored, waiting) = reader.attach(listOf(item(1), item(2)), 7, board)
+
+        assertThat(scored.recommendation!!.level).isEqualTo(RecommendLevel.STRONG)
+        assertThat(waiting.recommendation).isNull()
+    }
+
+    @Test
     @DisplayName("공고가 없으면 아무것도 조회하지 않는다")
     fun skipsEmpty() {
-        assertThat(reader.attach(emptyList(), 7)).isEmpty()
+        assertThat(reader.attach(emptyList(), 7, null)).isEmpty()
         verify(exactly = 0) { savedQuery.findSavedStatesByJobSummaryIds(any(), any()) }
     }
 }

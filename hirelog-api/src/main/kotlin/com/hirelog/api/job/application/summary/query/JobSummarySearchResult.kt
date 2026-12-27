@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.recommend.application.ranking.RecommendationView
 import com.hirelog.api.relation.domain.model.JobRating
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
@@ -21,6 +22,16 @@ data class JobSummarySearchResult(
     val size: Int,
     val hasNext: Boolean,
     val nextCursor: String?,
+    /** 추천순에만 있음 */
+    val ranking: RankingView? = null,
+)
+
+data class RankingView(
+    /** 마지막으로 새 점수를 남긴 시각. 계산한 적이 없으면 null */
+    val computedAt: LocalDateTime?,
+    /** 목록을 내리는 사이 점수나 비중이 바뀜 */
+    @get:JsonProperty("isOutdated")
+    val isOutdated: Boolean,
 )
 
 /**
@@ -66,6 +77,7 @@ data class JobSummarySearchItem(
     val company: CompanyBriefView? = null,
     val interestLevel: CompanyInterestLevel? = null,
     val judgement: JobJudgement? = null,
+    val recommendation: RecommendationView? = null,
 ) : JudgedPosting {
     /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
     val closed: Boolean

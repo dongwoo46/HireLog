@@ -5,6 +5,8 @@ import com.hirelog.api.company.application.CompanyBriefReader
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.recommend.application.ranking.RecommendationView
+import com.hirelog.api.recommend.domain.RecommendationBoard
 import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
@@ -22,6 +24,8 @@ class JobCardReader(
     fun attach(
         items: List<JobSummarySearchItem>,
         memberId: Long,
+        /** 추천을 보이지 않을 화면이면 null */
+        board: RecommendationBoard?,
     ): List<JobSummarySearchItem> {
         if (items.isEmpty()) return items
         val ids = items.map { it.id }.toSet()
@@ -40,6 +44,7 @@ class JobCardReader(
                 company = company,
                 interestLevel = company?.let { interests[it.id] },
                 judgement = judge.judge(item, company),
+                recommendation = board?.let { RecommendationView.of(it, item.id) },
             )
         }
     }

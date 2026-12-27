@@ -1,7 +1,9 @@
 package com.hirelog.api.job.application.summary.query
 
 import com.hirelog.api.job.domain.type.CareerType
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.recommend.domain.RecommendCategory
 import java.time.LocalDate
 
 data class JobSummarySearchQuery(
@@ -33,6 +35,8 @@ data class JobSummarySearchQuery(
     val regions: List<JobRegion>? = null,
     val deadline: DeadlineFilter? = null,
     val conditions: JobCardConditions = JobCardConditions(),
+    /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
+    val recommendCategory: RecommendCategory? = null,
     /** conditions 를 DB 에서 푼 결과 */
     val postingIds: PostingIdFilter = PostingIdFilter(),
     /** 이 기술과 MIN_SKILL_MATCHES 개 이상 겹치는 공고 */
@@ -48,6 +52,9 @@ data class JobSummarySearchQuery(
 
         /** 마감일이 있고 지나지 않은 공고만, 가까운 순서 */
         DEADLINE_ASC,
+
+        /** 저장된 추천 점수가 높은 순서. 마감 공고는 빠짐 */
+        RECOMMENDED,
     }
 
     companion object {
