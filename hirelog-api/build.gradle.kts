@@ -75,6 +75,7 @@ dependencies {
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:testcontainers")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
 }
 
 kotlin {
