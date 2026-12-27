@@ -109,6 +109,25 @@ class RecommendationBoardTest {
     }
 
     @Test
+    @DisplayName("연차가 많이 모자란 공고는 순위를 지키되 강추 대신 추천으로 둔다")
+    fun keepsShortYearsOutOfStrong() {
+        val top = prediction(200, GROWTH to 1.0, DIRECTION to 1.0, PAY to 1.0).copy(isShortOfYears = true)
+        val board = boardOf(line(100) + top)
+
+        assertThat(board.levelOf(200)).isEqualTo(RecommendLevel.RECOMMENDED)
+        assertThat((1L..100L).maxOf { board.keyOf(it, null) }).isLessThan(board.keyOf(200, null))
+    }
+
+    @Test
+    @DisplayName("고른 단계의 공고 번호를 준다")
+    fun findsIdsByLevel() {
+        val board = boardOf(line(100))
+
+        assertThat(board.idsAt(setOf(RecommendLevel.STRONG))).containsExactlyInAnyOrder(96, 97, 98, 99, 100)
+        assertThat(board.idsAt(RecommendLevel.entries.toSet())).hasSize(20)
+    }
+
+    @Test
     @DisplayName("아는 점수가 없으면 단계를 매기지 않고, 성장과 방향성을 모두 모르면 강추하지 않는다")
     fun skipsUnknown() {
         val empty = boardOf((1L..10L).map { prediction(it) })

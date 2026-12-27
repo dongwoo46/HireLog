@@ -94,6 +94,8 @@ class McpClientFilterTest {
         assertThat(authenticate("GET", "/api/recommendation/postings/1")).isNull()
         assertThat(authenticate("GET", "/api/recommendation/weights")).isNull()
         assertThat(authenticate("PUT", "/api/recommendation/weights")).isNull()
+        assertThat(authenticate("GET", "/api/recommendation/compute")).isNull()
+        assertThat(authenticate("POST", "/api/recommendation/compute")).isNull()
     }
 
     @Test

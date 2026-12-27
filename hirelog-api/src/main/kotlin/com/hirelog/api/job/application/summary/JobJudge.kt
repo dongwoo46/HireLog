@@ -53,11 +53,13 @@ class JobJudge(
         return careerYears - careerYears.coerceIn(min, max.coerceAtLeast(min))
     }
 
-    /** 카드에 보이는 도메인과 같음. 회사에서 읽지 못하면 공고에 적힌 값 */
+    /** 카드에 보이는 도메인과 같음. 회사에서 읽지 못하면 공고에 적힌 값. «기타» 는 분류하지 못했다는 뜻이라 모름 */
     private fun domainOf(
         item: JudgedPosting,
         company: CompanyBriefView?,
-    ): CompanyDomain? = company?.domain ?: CompanyDomain.entries.find { it.name == item.companyDomain }
+    ): CompanyDomain? =
+        (company?.domain ?: CompanyDomain.entries.find { it.name == item.companyDomain })
+            .takeUnless { it == CompanyDomain.OTHER }
 
     private fun wantedDomain(domain: CompanyDomain?): Boolean? =
         when (domain) {
