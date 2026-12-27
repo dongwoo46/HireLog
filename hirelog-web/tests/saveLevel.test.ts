@@ -154,6 +154,41 @@ test("로그인하지 않으면 요청을 보내지 않는다", async () => {
   assert.deepEqual(calls, []);
 });
 
+test("회원이 바뀌거나 로그아웃하면 앞 회원이 고른 단계를 지운다", () => {
+  const { change } = useCompanyInterestStore.getState();
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 1 } });
+  change(COMPANY_ID, "TOP");
+  useAuthStore.setState({ user: { id: 1, username: "새 이름" } });
+  assert.deepEqual(changedLevels(), { [COMPANY_ID]: "TOP" });
+
+  useAuthStore.setState({ user: { id: 2 } });
+  assert.deepEqual(changedLevels(), {});
+
+  change(COMPANY_ID, "TOP");
+  useAuthStore.setState({ isAuthenticated: false, user: null });
+  assert.deepEqual(changedLevels(), {});
+});
+
+test("저장 목록의 공고에 마감과 공고 등록일을 옮긴다", async () => {
+  const saved = { jobSummaryId: 3, saveType: "SAVED", createdAt: "2026-12-27" };
+  reply.data = {
+    items: [
+      {
+        ...saved,
+        postedAt: "2026-01-02",
+        closed: true,
+        closedDate: "2026-02-01",
+      },
+      { ...saved, postedAt: null },
+    ],
+  };
+  const { items } = await jdSummaryService.getMySaves();
+  assert.equal(items[0].closed, true);
+  assert.equal(items[0].closedDate, "2026-02-01");
+  assert.equal(items[0].createdAt, "2026-01-02");
+  assert.equal(items[1].createdAt, "2026-12-27");
+});
+
 test("카드에 회사, 공고, 연차와 상세 주소가 나온다", () => {
   const html = render(
     createElement(JobSummaryCard, {

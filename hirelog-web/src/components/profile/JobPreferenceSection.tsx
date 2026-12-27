@@ -84,7 +84,7 @@ const SalaryField = ({ preference, onChange }: EditProps) => (
       onChange={(e) =>
         onChange({
           ...preference,
-          baseSalary: Number(e.target.value) * WON_PER_MAN || null,
+          baseSalary: Math.max(0, Number(e.target.value)) * WON_PER_MAN || null,
         })
       }
       className="h-10 w-32 rounded-lg border border-gray-200 px-3 text-right outline-none focus:border-[#3FB6B2]"

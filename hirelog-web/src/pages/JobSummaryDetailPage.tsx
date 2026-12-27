@@ -25,7 +25,7 @@ import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { jdSummaryService } from "../services/jdSummaryService";
 import { reportService } from "../services/reportService";
-import { recordJobEvent } from "../hooks/useJobEvents";
+import { recordJobEvent, useOpenedEvent } from "../hooks/useJobEvents";
 import { useAuthStore } from "../store/authStore";
 import {
   HIRING_STAGE_LABELS,
@@ -117,6 +117,8 @@ const JobSummaryDetailPage = () => {
   const [coverContent, setCoverContent] = useState("");
   const [savingCover, setSavingCover] = useState(false);
   const [isEditingCover, setIsEditingCover] = useState(true);
+
+  useOpenedEvent(Number(id));
 
   useEffect(() => {
     if (!id) return;
@@ -883,7 +885,11 @@ const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
         <a
           href={jd.sourceUrl}
           onClick={() =>
-            recordJobEvent({ jobSummaryId: jd.id, kind: "SOURCE_OPENED" })
+            recordJobEvent({
+              jobSummaryId: jd.id,
+              kind: "SOURCE_OPENED",
+              screen: "DETAIL",
+            })
           }
           target="_blank"
           rel="noopener noreferrer"

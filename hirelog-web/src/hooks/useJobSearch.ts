@@ -1,41 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jdSummaryService } from "../services/jdSummaryService";
+import { useCompanyInterestStore } from "../store/companyInterestStore";
 import type { JobSummarySearchReq, JobSummaryView } from "../types/jobSummary";
 
 const PAGE_SIZE = 12;
 
-/** 화면 끝의 표시가 보이면 onReach 를 부름. 감시는 처음 한 번만 등록 */
+/** 화면 끝의 표시가 보이면 onReach 를 부름. onReach 가 바뀌면 다시 감시해, 표시가 계속 보여도 이어서 부름 */
 const useReachEnd = (onReach: () => void) => {
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const onReachRef = useRef(onReach);
-
-  useEffect(() => {
-    onReachRef.current = onReach;
-  }, [onReach]);
-
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) onReachRef.current();
+        if (entries[0].isIntersecting) onReach();
       },
       { threshold: 0.1 },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, []);
+  }, [onReach]);
 
   return sentinelRef;
 };
 
 interface Page {
+  /** 이 목록을 읽은 조건 */
+  req: JobSummarySearchReq | null;
   items: JobSummaryView[];
   hasNext: boolean;
   nextCursor: string | null;
 }
 
-const EMPTY_PAGE: Page = { items: [], hasNext: false, nextCursor: null };
+const EMPTY_PAGE: Page = {
+  req: null,
+  items: [],
+  hasNext: false,
+  nextCursor: null,
+};
 
 const fetchPage = async (
   req: JobSummarySearchReq,
@@ -47,6 +49,7 @@ const fetchPage = async (
     cursor: cursor || undefined,
   });
   return {
+    req,
     items: result?.items || [],
     hasNext: result?.hasNext || false,
     nextCursor: result?.nextCursor || null,
@@ -57,7 +60,11 @@ const fetchPage = async (
 export const useJobSearch = (req: JobSummarySearchReq) => {
   const [page, setPage] = useState(EMPTY_PAGE);
   const [isLoading, setIsLoading] = useState(true);
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
+  /** 다음 쪽을 읽는 중이거나 읽지 못한 조건 */
+  const [fetchingFor, setFetchingFor] = useState<JobSummarySearchReq | null>(
+    null,
+  );
+  const [failedFor, setFailedFor] = useState<JobSummarySearchReq | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
@@ -66,6 +73,7 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
       setIsLoading(true);
       setPage(EMPTY_PAGE);
       setHasFailed(false);
+      useCompanyInterestStore.getState().reset();
       try {
         const first = await fetchPage(req);
         if (!cancelled) setPage(first);
@@ -83,21 +91,25 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
   }, [req]);
 
   const { hasNext, nextCursor } = page;
+  const isFetchingMore = fetchingFor === req;
+  const hasMoreFailed = failedFor === req;
   const fetchMore = useCallback(async () => {
     if (!hasNext || isFetchingMore || isLoading) return;
-    setIsFetchingMore(true);
+    setFetchingFor(req);
+    setFailedFor(null);
     try {
       const next = await fetchPage(req, nextCursor);
       // 읽는 사이 조건이 바뀌었으면 옛 조건의 공고라 버림
       setPage((prev) =>
-        prev.nextCursor === nextCursor
+        prev.req === req
           ? { ...next, items: [...prev.items, ...next.items] }
           : prev,
       );
     } catch (error) {
       console.error(error);
+      setFailedFor(req);
     } finally {
-      setIsFetchingMore(false);
+      setFetchingFor((current) => (current === req ? null : current));
     }
   }, [hasNext, isFetchingMore, isLoading, nextCursor, req]);
 
@@ -112,12 +124,18 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     }));
   }, []);
 
-  const sentinelRef = useReachEnd(fetchMore);
+  // 실패하면 저절로 되풀이하지 않고 사람이 다시 누르게 함
+  const reachEnd = useCallback(() => {
+    if (!hasMoreFailed) void fetchMore();
+  }, [hasMoreFailed, fetchMore]);
+  const sentinelRef = useReachEnd(reachEnd);
   return {
     jds: page.items,
     isLoading,
     hasFailed,
     isFetchingMore,
+    hasMoreFailed,
+    onRetryMore: fetchMore,
     hasNext,
     sentinelRef,
     markUnsaved,

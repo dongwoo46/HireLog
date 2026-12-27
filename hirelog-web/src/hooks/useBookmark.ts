@@ -14,6 +14,9 @@ export const useBookmark = (summary: JobSummaryView) => {
   const { isAuthenticated } = useAuthStore();
   const { changed, change } = useCompanyInterestStore();
   const [isSaved, setIsSaved] = useState(summary.isSaved || false);
+  const [isApplied, setIsApplied] = useState(
+    summary.memberSaveType === "APPLY",
+  );
   const [isSaving, setIsSaving] = useState(false);
   const companyId = summary.company?.id ?? summary.companyProfileId ?? null;
   const level =
@@ -23,7 +26,8 @@ export const useBookmark = (summary: JobSummaryView) => {
 
   useEffect(() => {
     setIsSaved(Boolean(summary.isSaved));
-  }, [summary.isSaved]);
+    setIsApplied(summary.memberSaveType === "APPLY");
+  }, [summary.isSaved, summary.memberSaveType]);
 
   const run = async (request: () => Promise<void>) => {
     if (isSaving) return;
@@ -54,7 +58,7 @@ export const useBookmark = (summary: JobSummaryView) => {
       }
       const isExcluded = next === "EXCLUDED";
       // 지원한 공고는 제외해도 내 공고에 남음
-      setIsSaved(!isExcluded || summary.memberSaveType === "APPLY");
+      setIsSaved(!isExcluded || isApplied);
       toast.success(
         isExcluded
           ? "제외했어요. 이 회사 공고는 다음부터 목록에 나오지 않아요."
@@ -74,6 +78,7 @@ export const useBookmark = (summary: JobSummaryView) => {
       const remaining = await jdSummaryService.unsave(summary.id);
       if (companyId !== null) change(companyId, remaining);
       setIsSaved(false);
+      setIsApplied(false);
       toast.info("저장을 해제했어요.");
     });
 

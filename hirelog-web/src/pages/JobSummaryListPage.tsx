@@ -121,6 +121,7 @@ const JobSummaryListPage = () => {
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="필터"
+        fullOnMobile
       >
         <JobFilterPanel req={req} onChange={change} />
         <button

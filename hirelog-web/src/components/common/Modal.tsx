@@ -8,6 +8,8 @@ interface ModalProps {
   title?: string;
   children: React.ReactNode;
   maxWidth?: string;
+  /** 휴대폰에서 화면을 가득 채움 */
+  fullOnMobile?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -16,6 +18,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   maxWidth = "max-w-2xl",
+  fullOnMobile = false,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -34,7 +37,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-all duration-300 ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center ${fullOnMobile ? "sm:p-4" : "p-4"} transition-all duration-300 ${
         isOpen ? "opacity-100" : "opacity-0"
       }`}
     >
@@ -47,7 +50,7 @@ export const Modal: React.FC<ModalProps> = ({
       {/* Modal Card */}
       <div
         className={`
-        relative w-full ${maxWidth} bg-white rounded-[2.5rem] shadow-2xl overflow-hidden transition-all duration-500 ease-out flex flex-col max-h-[90vh]
+        relative w-full ${maxWidth} bg-white ${fullOnMobile ? "h-dvh sm:h-auto sm:max-h-[90vh] sm:rounded-[2.5rem]" : "max-h-[90vh] rounded-[2.5rem]"} shadow-2xl overflow-hidden transition-all duration-500 ease-out flex flex-col
         ${isOpen ? "scale-100 translate-y-0" : "scale-95 translate-y-8"}
       `}
       >
@@ -65,7 +68,11 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-8 overflow-y-auto custom-scrollbar">{children}</div>
+        <div
+          className={`${fullOnMobile ? "p-4 sm:p-8" : "p-8"} overflow-y-auto custom-scrollbar`}
+        >
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

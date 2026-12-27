@@ -45,6 +45,14 @@ export const jobCardService = {
     return response.data;
   },
 
+  /** 내가 저장하거나 지원한 공고에 나온 기술 */
+  getSkillCandidates: async (): Promise<string[]> => {
+    const response = await apiClient.get<string[]>(
+      "/member-job-preference/skill-candidates",
+    );
+    return response.data;
+  },
+
   savePreference: async (preference: JobPreference): Promise<void> => {
     await apiClient.put("/member-job-preference", preference);
   },

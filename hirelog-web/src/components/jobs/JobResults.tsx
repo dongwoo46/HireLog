@@ -1,11 +1,12 @@
-import type { RefObject } from "react";
-import { recordJobEvent, useShownEvents } from "../../hooks/useJobEvents";
+import type { ReactNode, RefObject } from "react";
+import { Link } from "react-router-dom";
 import type {
   JobSummarySearchReq,
   JobSummaryView,
 } from "../../types/jobSummary";
-import { JobSummaryCard } from "../JobSummaryCard";
 import { appliedFilters } from "./filterLabels";
+import { JobCardList } from "./JobCardList";
+import { PreferenceHint } from "./PreferenceHint";
 
 interface Props {
   req: JobSummarySearchReq;
@@ -13,56 +14,54 @@ interface Props {
   isLoading: boolean;
   hasFailed: boolean;
   isFetchingMore: boolean;
+  hasMoreFailed: boolean;
   hasNext: boolean;
+  onRetryMore: () => void;
   sentinelRef: RefObject<HTMLDivElement | null>;
 }
 
-const Message = ({ children }: { children: string }) => (
+const Message = ({ children }: { children: ReactNode }) => (
   <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-24 text-center text-sm text-gray-500">
     {children}
   </p>
 );
 
-const JobCards = ({ req, jds }: Pick<Props, "req" | "jds">) => {
-  const context = {
-    sortBy: req.sortBy,
-    filtered: Boolean(req.keyword) || appliedFilters(req).length > 0,
-  };
-  const observe = useShownEvents(context);
-  return (
-    <ul className="grid gap-3.5 md:grid-cols-2">
-      {jds.map((jd, position) => (
-        <li
-          key={jd.id}
-          ref={observe}
-          data-job-id={jd.id}
-          data-position={position}
-          className="min-w-0"
-        >
-          <JobSummaryCard
-            summary={jd}
-            onOpen={() =>
-              recordJobEvent({
-                jobSummaryId: jd.id,
-                kind: "OPENED",
-                position,
-                ...context,
-              })
-            }
-          />
-        </li>
-      ))}
-    </ul>
-  );
-};
+const NoMatch = ({ req }: Pick<Props, "req">) => (
+  <Message>
+    조건에 맞는 공고가 없어요. 조건을 줄여 보세요.
+    {(req.matchesMySkills || req.matchesMyYears) && (
+      <>
+        <br />내 기술과 연차를 적지 않았으면 맞는 공고도 없어요.{" "}
+        <Link to="/profile" className="font-semibold text-[#1f7f7b] underline">
+          프로필에서 적기
+        </Link>
+      </>
+    )}
+  </Message>
+);
 
 const ListEnd = ({
   isFetchingMore,
+  hasMoreFailed,
+  onRetryMore,
   hasReachedEnd,
-}: {
-  isFetchingMore: boolean;
+}: Pick<Props, "isFetchingMore" | "hasMoreFailed" | "onRetryMore"> & {
   hasReachedEnd: boolean;
 }) => {
+  if (hasMoreFailed) {
+    return (
+      <p className="py-6 text-center text-sm text-gray-500">
+        더 불러오지 못했어요.{" "}
+        <button
+          type="button"
+          onClick={onRetryMore}
+          className="font-semibold text-[#1f7f7b] underline"
+        >
+          다시 불러오기
+        </button>
+      </p>
+    );
+  }
   if (!isFetchingMore && !hasReachedEnd) return null;
   return (
     <p className="py-6 text-center text-sm text-gray-500">
@@ -77,23 +76,29 @@ export const JobResults = ({
   jds,
   isLoading,
   hasFailed,
-  isFetchingMore,
   hasNext,
   sentinelRef,
+  ...more
 }: Props) => (
   <>
+    <PreferenceHint />
     {isLoading && <Message>공고를 불러오는 중이에요.</Message>}
     {hasFailed && (
       <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
     )}
-    {!isLoading && !hasFailed && jds.length === 0 && (
-      <Message>조건에 맞는 공고가 없어요. 조건을 줄여 보세요.</Message>
+    {!isLoading && !hasFailed && jds.length === 0 && <NoMatch req={req} />}
+    {jds.length > 0 && (
+      <JobCardList
+        jds={jds}
+        screen="LIST"
+        sortBy={req.sortBy}
+        filtered={Boolean(req.keyword) || appliedFilters(req).length > 0}
+      />
     )}
-    {jds.length > 0 && <JobCards req={req} jds={jds} />}
 
     <div ref={sentinelRef} className="h-10" />
     <ListEnd
-      isFetchingMore={isFetchingMore}
+      {...more}
       hasReachedEnd={!hasNext && !isLoading && jds.length > 0}
     />
   </>

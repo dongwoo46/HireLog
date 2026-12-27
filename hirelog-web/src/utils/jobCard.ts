@@ -1,4 +1,8 @@
-import type { CompanyBriefView, JobJudgement } from "../types/jobCard";
+import type {
+  CompanyBriefView,
+  JobJudgement,
+  JobPreference,
+} from "../types/jobCard";
 import type { CompanyMetricType, JobSummaryView } from "../types/jobSummary";
 
 const JO = 1_000_000_000_000;
@@ -162,6 +166,21 @@ const betterNotes = (
     ),
   ];
 };
+
+/** 연차는 회원 정보라 보지 않음 */
+export const isEmptyPreference = (preference: JobPreference) =>
+  preference.skills.length === 0 &&
+  preference.wantedDomains.length === 0 &&
+  preference.avoidedDomains.length === 0 &&
+  !preference.currentCompanyProfileId &&
+  !preference.baseSalary;
+
+/** 소개글의 첫 문장. API 의 CompanyBriefReader 와 같은 규칙 */
+export const firstSentence = (text?: string | null): string | undefined =>
+  text
+    ?.split(/(?<=[.!?])\s+|\n/)
+    .map((sentence) => sentence.trim())
+    .find(Boolean);
 
 /** 근거가 있는 질문만. 점수로 합치지 않음 */
 export function judgementLines(summary: JobSummaryView): JudgementLine[] {

@@ -67,8 +67,21 @@ export interface JobPreference {
   baseSalary?: number | null;
 }
 
+/** 공고를 보거나 연 화면. DIRECT 는 주소로 바로 엶 */
+export const JOB_SCREENS = [
+  "LIST",
+  "RATING",
+  "MAIN",
+  "MY_JOBS",
+  "DETAIL",
+  "DIRECT",
+] as const;
+
+export type JobScreen = (typeof JOB_SCREENS)[number];
+
 export interface JobEvent {
   jobSummaryId: number;
+  screen: JobScreen;
   kind: "SHOWN" | "OPENED" | "SOURCE_OPENED";
   position?: number;
   sortBy?: string;

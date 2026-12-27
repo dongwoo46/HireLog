@@ -60,7 +60,7 @@ const MyJobTags = ({ jd }: { jd: JobSummaryView }) => (
 
 export const MyJobItem = ({ jd, isUnsaving, onUnsave }: Props) => (
   <div className="rounded-xl border border-gray-100 p-4 transition hover:border-[#3FB6B2]/30 hover:bg-[#3FB6B2]/5">
-    <a href={`/jd/${jd.id}`} className="block">
+    <a href={`/jd/${jd.id}?from=MY_JOBS`} className="block">
       <p className="text-sm font-bold text-gray-900">{jd.brandName}</p>
       <p className="mt-1 text-xs text-gray-500">{jd.brandPositionName}</p>
       <MyJobTags jd={jd} />

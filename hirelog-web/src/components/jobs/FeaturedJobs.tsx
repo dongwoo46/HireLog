@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { jdSummaryService } from "../../services/jdSummaryService";
+import { useCompanyInterestStore } from "../../store/companyInterestStore";
 import type { JobSummaryView } from "../../types/jobSummary";
-import { JobSummaryCard } from "../JobSummaryCard";
+import { JobCardList } from "./JobCardList";
 
 const COUNT = 3;
 
@@ -11,6 +12,7 @@ export const FeaturedJobs = () => {
 
   useEffect(() => {
     const loadFeatured = async () => {
+      useCompanyInterestStore.getState().reset();
       try {
         const result = await jdSummaryService.search({
           size: COUNT,
@@ -24,16 +26,24 @@ export const FeaturedJobs = () => {
     loadFeatured();
   }, []);
 
+  if (jds.length > 0) {
+    return (
+      <JobCardList
+        jds={jds}
+        screen="MAIN"
+        sortBy="CREATED_AT_DESC"
+        className="lg:grid-cols-3"
+      />
+    );
+  }
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 md:gap-8">
-      {jds.length > 0
-        ? jds.map((jd) => <JobSummaryCard key={jd.id} summary={jd} />)
-        : Array.from({ length: COUNT }, (_, index) => (
-            <div
-              key={index}
-              className="h-80 rounded-3xl border border-gray-100 bg-white shadow-sm"
-            />
-          ))}
+    <div className="grid gap-3.5 lg:grid-cols-3">
+      {Array.from({ length: COUNT }, (_, index) => (
+        <div
+          key={index}
+          className="h-80 rounded-3xl border border-gray-100 bg-white shadow-sm"
+        />
+      ))}
     </div>
   );
 };

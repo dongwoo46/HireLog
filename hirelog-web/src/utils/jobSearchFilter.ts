@@ -75,16 +75,24 @@ export const parseSearchParams = (
 ): JobSummarySearchReq => {
   const text = (key: string) => params.get(key) || undefined;
   const list = (key: string) => splitCsv(params.get(key));
+  /** 옛 주소의 값 하나짜리 조건도 목록으로 읽어 고른 조건에 함께 보임 */
+  const names = (key: string, single: string) => {
+    const values = [
+      ...(list(key) ?? []),
+      ...(text(single) ? [text(single)!] : []),
+    ];
+    return values.length > 0 ? [...new Set(values)] : undefined;
+  };
   return {
     keyword: text("keyword"),
     careerType: text("careerType") as CareerType | undefined,
     careerTypes: list("careerTypes") as CareerType[] | undefined,
-    brandName: text("brandName"),
-    brandNames: list("brandNames"),
-    positionCategoryName: text("positionCategoryName"),
-    positionCategoryNames: list("positionCategoryNames"),
-    positionName: text("positionName"),
-    positionNames: list("positionNames"),
+    brandNames: names("brandNames", "brandName"),
+    positionCategoryNames: names(
+      "positionCategoryNames",
+      "positionCategoryName",
+    ),
+    positionNames: names("positionNames", "positionName"),
     techStacks: list("techStacks"),
     companyDomains: list("companyDomains"),
     companySizes: list("companySizes"),
@@ -96,6 +104,7 @@ export const parseSearchParams = (
     jobGroup: pick(params.get("jobGroup"), JOB_GROUPS),
     regions: pickAll(params.get("regions"), REGIONS),
     matchesMySkills: params.get("matchesMySkills") === "true" || undefined,
+    matchesMyYears: params.get("matchesMyYears") === "true" || undefined,
     interestLevels: pickAll(params.get("interestLevels"), INTEREST_LEVELS),
     ratings: pickAll(params.get("ratings"), RATING_FILTERS),
     domains: list("domains"),

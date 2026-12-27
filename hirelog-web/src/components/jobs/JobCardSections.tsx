@@ -4,6 +4,7 @@ import { metricOrigin } from "../../utils/companyInfo";
 import {
   careerLabel,
   companyFacts,
+  firstSentence,
   judgementLines,
   type Tone,
 } from "../../utils/jobCard";
@@ -21,9 +22,9 @@ const TONE_STYLES: Record<Tone, string> = {
   plain: "text-gray-600",
 };
 
-/** 어떤 회사인지 한 줄과 도메인. 회사 소개가 없으면 공고 소개의 첫 줄 */
+/** 어떤 회사인지 한 줄과 도메인. 회사 소개가 없으면 공고 소개의 첫 문장 */
 export const CompanyIntro = ({ summary }: Props) => {
-  const intro = summary.company?.intro || summary.summaryText?.split("\n")[0];
+  const intro = summary.company?.intro || firstSentence(summary.summaryText);
   const domain = [summary.company?.domain, summary.companyDomain].find((item) =>
     isKnownValue(item ?? undefined),
   );

@@ -90,3 +90,16 @@ test("걸린 조건을 하나씩 지우고, 지운 조건만 사라진다", () =
   assert.deepEqual(appliedFilters(clearFilters(req)), []);
   assert.equal(clearFilters(req).keyword, "결제");
 });
+
+test("옛 주소의 값 하나짜리 조건도 고른 조건에 보이고 지울 수 있다", () => {
+  const req = parseSearchParams(
+    new URLSearchParams(
+      "positionName=Backend&positionNames=Backend,Data&brandName=A&careerTypes=NEW&matchesMyYears=true",
+    ),
+  );
+  assert.deepEqual(req.positionNames, ["Backend", "Data"]);
+  assert.deepEqual(req.brandNames, ["A"]);
+  const labels = appliedFilters(req).map(({ label }) => label);
+  for (const label of ["Backend", "Data", "A", "신입", "내 연차에 맞음"])
+    assert.ok(labels.includes(label), `${label} 없음`);
+});

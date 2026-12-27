@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { JobSummaryCard } from "../components/JobSummaryCard";
 import { RatingForm } from "../components/jobs/rating/RatingForm";
+import { useShownEvents } from "../hooks/useJobEvents";
 import { useRatingQueue } from "../hooks/useRatingQueue";
 import type { JobRating } from "../types/jobCard";
 import type { JobSummaryView, RatingQueueView } from "../types/jobSummary";
@@ -22,12 +23,19 @@ interface StepProps {
 
 const RatingStep = ({ posting, isSaving, onSkip, onRate }: StepProps) => {
   const [rating, setRating] = useState(EMPTY_RATING);
+  const observe = useShownEvents({ screen: "RATING" });
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="min-w-0">
-        <JobSummaryCard summary={posting} canRate={false} />
+        <div ref={observe} data-job-id={posting.id} data-position={0}>
+          <JobSummaryCard
+            summary={posting}
+            openedFrom={{ screen: "RATING" }}
+            canRate={false}
+          />
+        </div>
         <Link
-          to={`/jd/${posting.id}`}
+          to={`/jd/${posting.id}?from=RATING`}
           target="_blank"
           className="mt-3 inline-block text-sm font-semibold text-[#1f7f7b] underline"
         >

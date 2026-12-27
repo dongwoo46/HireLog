@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { jdSummaryService } from "../services/jdSummaryService";
-import { JobSummaryCard } from "../components/JobSummaryCard";
+import { JobCardList } from "../components/jobs/JobCardList";
 import type { JobSummaryView } from "../types/jobSummary";
 import {
   HIRING_STAGE_LABELS,
@@ -16,6 +16,7 @@ import {
 } from "react-icons/tb";
 import { Modal } from "../components/common/Modal";
 import { MyJobsStageFilter } from "../components/jobs/MyJobsStageFilter";
+import { useCompanyInterestStore } from "../store/companyInterestStore";
 import { useMyJobsFilterStore } from "../store/myJobsFilterStore";
 
 const JobSummaryArchivePage = () => {
@@ -47,6 +48,7 @@ const JobSummaryArchivePage = () => {
   useEffect(() => {
     setIsLoading(true);
     const timer = setTimeout(async () => {
+      useCompanyInterestStore.getState().reset();
       try {
         if (activeTab === "SAVED") {
           const data = await jdSummaryService.getMySaves(
@@ -168,14 +170,7 @@ const JobSummaryArchivePage = () => {
             ))}
           </div>
         ) : items.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {items.map((item) => (
-              <JobSummaryCard
-                key={`${item.id}-${item.memberSaveType}`}
-                summary={item}
-              />
-            ))}
-          </div>
+          <JobCardList jds={items} screen="MY_JOBS" />
         ) : (
           <div className="rounded-3xl border border-dashed border-gray-200 bg-white py-28 text-center">
             <p className="text-gray-400">

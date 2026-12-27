@@ -6,6 +6,8 @@ import {
   careerLabel,
   companyFacts,
   deadlineOf,
+  firstSentence,
+  isEmptyPreference,
   judgementLines,
   shortWon,
 } from "../src/utils/jobCard.ts";
@@ -112,4 +114,24 @@ test("견준 근거를 좋고 나쁨과 함께 적는다", () => {
 test("견줄 값이 없으면 줄을 만들지 않는다", () => {
   assert.deepEqual(judgementLines(posting({})), []);
   assert.deepEqual(judged({}), []);
+});
+
+test("소개는 첫 문장만 옮긴다", () => {
+  assert.equal(
+    firstSentence("\n 물류를 만들어요. 34억원 투자."),
+    "물류를 만들어요.",
+  );
+  assert.equal(firstSentence(" \n"), undefined);
+  assert.equal(firstSentence(null), undefined);
+});
+
+test("내 기준을 하나라도 적었으면 비지 않은 것으로 본다", () => {
+  const empty = { skills: [], wantedDomains: [], avoidedDomains: [] };
+  assert.equal(isEmptyPreference(empty), true);
+  assert.equal(isEmptyPreference({ ...empty, skills: ["Kotlin"] }), false);
+  assert.equal(isEmptyPreference({ ...empty, baseSalary: 50_000_000 }), false);
+  assert.equal(
+    isEmptyPreference({ ...empty, currentCompanyProfileId: 3 }),
+    false,
+  );
 });

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { OpenedFrom } from "../hooks/useJobEvents";
 import type { JobSummaryView } from "../types/jobSummary";
 import { deadlineOf } from "../utils/jobCard";
 import { InterestSelect } from "./jobs/InterestSelect";
@@ -14,12 +15,13 @@ import { JobRatingControl } from "./jobs/rating/JobRatingControl";
 
 interface Props {
   summary: JobSummaryView;
-  onOpen?: () => void;
+  /** 상세 화면이 여는 기록에 함께 남김 */
+  openedFrom?: OpenedFrom;
   /** 평가 화면처럼 별점 입력이 따로 있으면 false */
   canRate?: boolean;
 }
 
-const CardFooter = ({ summary, canRate }: Omit<Props, "onOpen">) => {
+const CardFooter = ({ summary, canRate }: Omit<Props, "openedFrom">) => {
   const deadline = deadlineOf(summary);
   return (
     <div className="mt-auto flex items-center gap-2 border-t border-gray-100 pt-2.5 text-xs text-gray-500">
@@ -45,7 +47,11 @@ const CardFooter = ({ summary, canRate }: Omit<Props, "onOpen">) => {
   );
 };
 
-export const JobSummaryCard = ({ summary, onOpen, canRate = true }: Props) => (
+export const JobSummaryCard = ({
+  summary,
+  openedFrom,
+  canRate = true,
+}: Props) => (
   <article
     className={`relative flex h-full min-w-0 flex-col gap-2.5 rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md ${summary.closed ? "opacity-70" : ""}`}
   >
@@ -63,7 +69,7 @@ export const JobSummaryCard = ({ summary, onOpen, canRate = true }: Props) => (
       {/* 카드 전체가 눌리게 링크 영역을 넓힘. 위의 단추들은 z-10 */}
       <Link
         to={`/jd/${summary.id}`}
-        onClick={onOpen}
+        state={{ openedFrom }}
         className="line-clamp-2 break-keep after:absolute after:inset-0 after:rounded-xl"
       >
         {summary.brandPositionName}

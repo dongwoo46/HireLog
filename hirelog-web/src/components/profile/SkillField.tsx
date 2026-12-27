@@ -1,6 +1,10 @@
 import { TbX } from "react-icons/tb";
 import { useSearchPicker } from "../../hooks/useSearchPickers";
-import { jdSummaryService } from "../../services/jdSummaryService";
+import {
+  jdSummaryService,
+  type SearchOptionItem,
+} from "../../services/jdSummaryService";
+import { jobCardService } from "../../services/jobCardService";
 import { ToggleChip } from "../common/ToggleChip";
 
 const MAX_OPTIONS = 15;
@@ -10,12 +14,19 @@ interface Props {
   onChange: (skills: string[]) => void;
 }
 
+/** 검색어가 없으면 내가 저장하거나 지원한 공고의 기술이 앞. 없으면 자주 나오는 기술 */
+const searchSkills = async (query?: string): Promise<SearchOptionItem[]> => {
+  const [mine, all] = await Promise.all([
+    query ? [] : jobCardService.getSkillCandidates(),
+    jdSummaryService.searchTechStacks(query),
+  ]);
+  const names = new Set([...mine, ...all.map(({ name }) => name)]);
+  return [...names].map((name, id) => ({ id, name }));
+};
+
 /** 공고에 쓰인 기술 이름에서 고름. 이름이 같아야 겹친 기술로 셈 */
 export const SkillField = ({ skills, onChange }: Props) => {
-  const { query, setQuery, options } = useSearchPicker(
-    jdSummaryService.searchTechStacks,
-    "기술",
-  );
+  const { query, setQuery, options } = useSearchPicker(searchSkills, "기술");
   const mine = new Set(skills.map((skill) => skill.toLowerCase()));
   const candidates = options
     .filter(({ name }) => !mine.has(name.toLowerCase()))

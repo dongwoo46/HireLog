@@ -221,15 +221,8 @@ const PostingGroups = ({ req, onChange }: Props) => {
           </ToggleChip>
         ))}
       </Group>
-      <Group title="지역">
-        <ListChips
-          {...list}
-          field="regions"
-          options={labeled(REGIONS, REGION_LABELS)}
-        />
-      </Group>
-      <Group title="기술">
-        {isAuthenticated && (
+      {isAuthenticated && (
+        <Group title="나와 맞는지">
           <ToggleChip
             selected={req.matchesMySkills ?? false}
             onClick={() =>
@@ -241,7 +234,27 @@ const PostingGroups = ({ req, onChange }: Props) => {
           >
             내 기술과 3개 이상 겹침
           </ToggleChip>
-        )}
+          <ToggleChip
+            selected={req.matchesMyYears ?? false}
+            onClick={() =>
+              onChange({
+                ...req,
+                matchesMyYears: req.matchesMyYears ? undefined : true,
+              })
+            }
+          >
+            내 연차에 맞음
+          </ToggleChip>
+        </Group>
+      )}
+      <Group title="지역">
+        <ListChips
+          {...list}
+          field="regions"
+          options={labeled(REGIONS, REGION_LABELS)}
+        />
+      </Group>
+      <Group title="기술">
         <PickerInput picker={techStack} label="기술 검색" />
         <ListChips
           {...list}

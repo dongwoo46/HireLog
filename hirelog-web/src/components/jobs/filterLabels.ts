@@ -39,7 +39,11 @@ export const SALES_LABELS: Labels = {
   FROM_10B: "100억~1,000억",
   FROM_100B: "1,000억 이상",
 };
-const CAREER_LABELS: Labels = { NEW: "신입", EXPERIENCED: "경력" };
+const CAREER_LABELS: Labels = {
+  NEW: "신입",
+  EXPERIENCED: "경력",
+  BOTH: "신입, 경력",
+};
 
 export const yearsLabel = (years: number) =>
   years === 0 ? "신입" : years >= 6 ? "6년 이상" : `${years}년`;
@@ -64,6 +68,7 @@ const LISTS: [keyof JobSummarySearchReq, (value: string) => string][] = [
   ["employees", (value) => EMPLOYEE_LABELS[value]],
   ["sales", (value) => `매출 ${SALES_LABELS[value]}`],
   // 아래는 옛 주소로 들어온 조건
+  ["careerTypes", (value) => CAREER_LABELS[value] ?? value],
   ["brandNames", (value) => value],
   ["positionCategoryNames", (value) => value],
   ["companyDomains", (value) => DOMAIN_LABELS[value] ?? value],
@@ -104,6 +109,11 @@ export function appliedFilters(req: JobSummarySearchReq): AppliedFilter[] {
         "matchesMySkills",
         req.matchesMySkills ? "내 기술과 3개 이상 겹침" : undefined,
         { matchesMySkills: undefined },
+      ],
+      [
+        "matchesMyYears",
+        req.matchesMyYears ? "내 연차에 맞음" : undefined,
+        { matchesMyYears: undefined },
       ],
       [
         "years",

@@ -82,6 +82,7 @@ export interface JobSummarySearchReq {
   jobGroup?: JobGroup;
   regions?: JobRegion[];
   matchesMySkills?: boolean;
+  matchesMyYears?: boolean;
   interestLevels?: CompanyInterestLevel[];
   ratings?: RatingFilter[];
   domains?: string[];
@@ -321,6 +322,10 @@ export interface MemberJobSummaryListItem {
   companySize?: string;
   saveType: MemberJobSummarySaveType;
   createdAt: string;
+  /** 공고를 등록한 시각. createdAt 은 내가 저장한 시각 */
+  postedAt?: string | null;
+  closed?: boolean;
+  closedDate?: string | null;
   companyProfileId?: number | null;
   interestLevel?: CompanyInterestLevel | null;
 }
