@@ -1,6 +1,11 @@
 {
   "_generated": "devkit wiring-ledger — 손으로 고치지 마세요. 판정·기록은 tools/wiring-ledger.js 가 합니다.",
   "items": {
+    "arch": {
+      "status": "done",
+      "checkedVersion": "1.13.1",
+      "checkedAt": "2026-12-27"
+    },
     "lint": {
       "status": "done",
       "checkedVersion": "1.13.1",

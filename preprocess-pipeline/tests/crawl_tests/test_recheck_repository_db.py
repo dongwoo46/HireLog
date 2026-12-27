@@ -18,7 +18,9 @@ _MIGRATIONS = (
 )
 # 조회에 쓰는 칸만 둔 최소 표. 나머지는 마이그레이션 파일 그대로
 _BASE_TABLES = """
-DROP TABLE IF EXISTS job_snapshot, job_summary, crawl_candidate;
+DROP TABLE IF EXISTS job_snapshot, job_summary, crawl_candidate,
+    member_company_interest, member, company_source_data, company_profile;
+CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL);
 CREATE TABLE job_snapshot (
     id BIGSERIAL PRIMARY KEY, platform VARCHAR(30), source_url VARCHAR(1000),
     created_at TIMESTAMP NOT NULL);
@@ -42,7 +44,9 @@ class RecheckRepositoryDbTest(unittest.TestCase):
                 "V14__create_crawl_candidate",
                 "V15__add_crawl_candidate_detail",
                 "V20__add_gone_count_to_crawl_candidate",
+                "V23__create_company_profile",
                 "V27__add_recheck_columns",
+                "V31__create_member_company_interest",
             ):
                 sql = (_MIGRATIONS / f"{name}.sql").read_text(encoding="utf-8")
                 connection.execute(sql)
@@ -83,6 +87,24 @@ class RecheckRepositoryDbTest(unittest.TestCase):
         self.insert(5, closed_date="2020-01-01")
 
         self.assertEqual(self.target_urls(), [_url(1), _url(5)])
+
+    def test_관리자가_제외한_회사의_공고는_읽지_않는다(self):
+        self.insert(1)
+        self.insert(2)
+        with psycopg.connect(DSN) as connection:
+            connection.execute(
+                "UPDATE crawl_candidate SET detail = jsonb_set(detail, '{payload,company}',"
+                " '{\"company_id\": 5}') WHERE url = %s",
+                (_url(1),),
+            )
+            connection.execute(
+                "INSERT INTO member (role) VALUES ('ADMIN');"
+                "INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', '5', '회사');"
+                "INSERT INTO member_company_interest (member_id, company_profile_id, level, created_at, updated_at)"
+                " VALUES (1, 1, 'EXCLUDED', now(), now())"
+            )
+
+        self.assertEqual(self.target_urls(), [_url(2)])
 
     def test_확인한_공고는_다시_읽지_않는다(self):
         snapshot_id = self.insert(1)

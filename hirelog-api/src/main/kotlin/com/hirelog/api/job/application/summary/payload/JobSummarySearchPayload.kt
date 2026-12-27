@@ -1,5 +1,7 @@
 package com.hirelog.api.job.application.summary.payload
 
+import com.fasterxml.jackson.annotation.JsonProperty
+
 /**
  * JobSummary OpenSearch 인덱싱용 Payload
  *
@@ -47,9 +49,15 @@ data class JobSummarySearchPayload(
     val questionsToAsk: String?,
     val considerations: String?,
     val createdAt: String, // ISO-8601 형식
-    // null 이면 다음 시작 때 JobSummaryPostingFieldsBackfill 이 채움
     val postingStatus: String?,
     val closedDate: String?,
+    val minYears: Int?,
+    val maxYears: Int?,
+    val location: String?,
+    // data class 의 is 접두어가 JSON 이름에서 빠지지 않게 고정
+    @get:JsonProperty("isRemote")
+    val isRemote: Boolean?,
+    val indexVersion: Int?,
     // === 임베딩 벡터 (k-NN 검색용) ===
     // null: 임베딩 서버 호출 실패 시 (BM25 검색은 동작)
     val embeddingVector: List<Float>? = null,
@@ -99,6 +107,11 @@ data class JobSummarySearchPayload(
                 createdAt = outbox.createdAt,
                 postingStatus = outbox.postingStatus,
                 closedDate = outbox.closedDate,
+                minYears = outbox.minYears,
+                maxYears = outbox.maxYears,
+                location = outbox.location,
+                isRemote = outbox.isRemote,
+                indexVersion = outbox.indexVersion,
             )
     }
 }

@@ -14,6 +14,7 @@ from crawl.candidate_repository import (
     record_detail_failure,
     save_detail,
 )
+from crawl.company_repository import fetch_excluded_companies
 from crawl.tech_stack import extract_tech_stack
 from crawl.wanted_collector import DetailUnavailableError, collect_details
 from crawl.wanted_detail_parser import (
@@ -21,7 +22,7 @@ from crawl.wanted_detail_parser import (
     WantedDetail,
     parse_wanted_detail,
 )
-from crawl.wanted_filter import first_filter
+from crawl.wanted_filter import FilterReason, first_filter
 
 logger = logging.getLogger("crawl.detail_runner")
 
@@ -90,6 +91,7 @@ def run_details(
     도중에 차단돼 예외로 끝나도 그때까지의 결과가 result 에 남는다.
     """
     gone_urls: List[str] = []
+    excluded_companies = fetch_excluded_companies(dsn)
 
     def on_failure(url: str, exc: Exception) -> None:
         gone = _is_gone(exc)
@@ -104,7 +106,7 @@ def run_details(
 
     def on_html(url: str, html: str) -> None:
         try:
-            _store(dsn, url, html, result)
+            _store(dsn, url, html, excluded_companies, result)
         except BROKEN_POSTING_ERRORS as exc:
             on_failure(url, exc)
 
@@ -134,10 +136,25 @@ def _count_fields(result: DetailResult, detail: WantedDetail) -> None:
     result.without_skill_tags += not detail.skill_tags
 
 
-def _store(dsn: str, url: str, html: str, result: DetailResult) -> None:
+def _filter_reason(
+    payload: Dict[str, Any], excluded_companies: AbstractSet[str]
+) -> Optional[FilterReason]:
+    company_id = (payload.get("company") or {}).get("company_id")
+    if str(company_id) in excluded_companies:
+        return FilterReason.EXCLUDED_COMPANY
+    return first_filter(payload)
+
+
+def _store(
+    dsn: str,
+    url: str,
+    html: str,
+    excluded_companies: AbstractSet[str],
+    result: DetailResult,
+) -> None:
     detail = parse_wanted_detail(html, job_id_of(url))
     _warn_if_changed(detail)
-    reason = first_filter(detail.payload)
+    reason = _filter_reason(detail.payload, excluded_companies)
     if reason:
         exclude_candidate(dsn, url, reason.value)
         result.excluded += 1

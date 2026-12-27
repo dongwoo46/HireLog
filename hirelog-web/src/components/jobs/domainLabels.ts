@@ -2,8 +2,8 @@
 export const DOMAIN_LABELS: Record<string, string> = {
   FINTECH: "핀테크",
   E_COMMERCE: "이커머스",
-  FOOD_DELIVERY: "푸드/배달",
-  LOGISTICS: "물류/유통",
+  FOOD_DELIVERY: "배달/음식",
+  LOGISTICS: "물류/배송",
   MOBILITY: "모빌리티",
   HEALTHCARE: "헬스케어",
   EDTECH: "에듀테크",

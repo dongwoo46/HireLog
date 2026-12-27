@@ -1,4 +1,11 @@
-﻿export type CareerType = "NEW" | "EXPERIENCED" | "ANY";
+﻿import type {
+  CompanyBriefView,
+  CompanyInterestLevel,
+  JobJudgement,
+  JobRating,
+} from "./jobCard";
+
+export type CareerType = "NEW" | "EXPERIENCED" | "BOTH" | "ANY" | "UNKNOWN";
 
 export type CompanySizeType =
   | "SEED"
@@ -23,6 +30,13 @@ export const COMPANY_SIZE_LABELS: Record<CompanySizeType, string> = {
 export type MemberJobSummarySaveType = "SAVED" | "APPLY" | "UNSAVED";
 
 export type PostingStatus = "OPEN" | "CLOSED";
+
+export type DeadlineFilter = "WITHIN_7_DAYS" | "OPEN_ENDED";
+export type JobGroup = "DEVELOPMENT" | "PLANNING";
+export type JobRegion = "SEOUL" | "GYEONGGI" | "REMOTE";
+export type RatingFilter = "UNRATED" | "HIGH" | "MIDDLE" | "LOW";
+export type EmployeeRange = "UNDER_50" | "FROM_50" | "FROM_300" | "FROM_1000";
+export type SalesRange = "UNDER_10B" | "FROM_10B" | "FROM_100B";
 
 export interface JobSummarySearchReq {
   keyword?: string;
@@ -61,6 +75,21 @@ export interface JobSummarySearchReq {
 
   // 비우면 마감 공고까지 전체
   postingStatus?: PostingStatus;
+  deadline?: DeadlineFilter;
+
+  /** 이 연차로 지원할 수 있는 공고 */
+  years?: number;
+  jobGroup?: JobGroup;
+  regions?: JobRegion[];
+  matchesMySkills?: boolean;
+  matchesMyYears?: boolean;
+  interestLevels?: CompanyInterestLevel[];
+  ratings?: RatingFilter[];
+  domains?: string[];
+  employees?: EmployeeRange[];
+  sales?: SalesRange[];
+  /** 원 단위 */
+  minSalary?: number;
 
   sortBy?: string; // e.g., "CREATED_AT_DESC"
   cursor?: string;
@@ -96,6 +125,17 @@ export interface JobSummaryView {
   isSaved?: boolean;
   memberJobSummaryId?: number;
   memberSaveType?: MemberJobSummarySaveType;
+  location?: string | null;
+  isRemote?: boolean | null;
+  /** 주요 업무와 자격 요건의 앞 두 줄 */
+  responsibilityLines?: string[];
+  requirementLines?: string[];
+  rating?: JobRating | null;
+  company?: CompanyBriefView | null;
+  /** 내 공고 목록에는 company 대신 번호만 옴 */
+  companyProfileId?: number | null;
+  interestLevel?: CompanyInterestLevel | null;
+  judgement?: JobJudgement | null;
 }
 
 export interface JobSummarySearchResult {
@@ -155,6 +195,7 @@ export interface JobSummaryDetailView extends JobSummaryView {
   sourceUrl?: string;
   memberJobSummaryId?: number;
   memberSaveType?: MemberJobSummarySaveType;
+  rating?: JobRating | null;
   insights?: string;
   reviews?: unknown[];
   preparationFocus?: string;
@@ -281,6 +322,12 @@ export interface MemberJobSummaryListItem {
   companySize?: string;
   saveType: MemberJobSummarySaveType;
   createdAt: string;
+  /** 공고를 등록한 시각. createdAt 은 내가 저장한 시각 */
+  postedAt?: string | null;
+  closed?: boolean;
+  closedDate?: string | null;
+  companyProfileId?: number | null;
+  interestLevel?: CompanyInterestLevel | null;
 }
 
 export type HiringStageResult = "PASSED" | "FAILED" | "PENDING";
@@ -303,4 +350,11 @@ export interface CoverLetterView {
   question: string;
   content: string;
   sortOrder: number;
+}
+
+/** 처음에 이어서 평가할 공고 */
+export interface RatingQueueView {
+  target: number;
+  rated: number;
+  items: JobSummaryView[];
 }

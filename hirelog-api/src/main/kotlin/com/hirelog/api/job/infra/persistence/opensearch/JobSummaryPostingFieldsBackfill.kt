@@ -1,6 +1,7 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
 import com.hirelog.api.common.logging.log
+import com.hirelog.api.job.application.summary.payload.JobSummaryOutboxPayload.Companion.INDEX_VERSION
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
 import com.hirelog.api.job.domain.model.JobSummary
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.Fields
@@ -13,7 +14,7 @@ import org.opensearch.client.opensearch.core.SearchRequest
 import org.springframework.stereotype.Component
 
 /**
- * 마감 여부가 없는 옛 색인 문서를 DB 값으로 채움
+ * 마감 여부나 공고 조건이 없는 옛 색인 문서를 DB 값으로 채움
  *
  * reindexAll 은 색인을 먼저 지우고 임베딩도 다시 만들어 쓰지 않음
  */
@@ -55,7 +56,7 @@ class JobSummaryPostingFieldsBackfill(
                     q.bool { b ->
                         b
                             .filter { f -> f.range { it.field(Fields.ID).gt(JsonData.of(lastId)) } }
-                            .mustNot { m -> m.exists { it.field(Fields.POSTING_STATUS) } }
+                            .mustNot { m -> m.range { it.field(Fields.INDEX_VERSION).gte(JsonData.of(INDEX_VERSION)) } }
                     }
                 }.build()
         return openSearchClient
@@ -71,7 +72,7 @@ class JobSummaryPostingFieldsBackfill(
         val request = BulkRequest.Builder().index(INDEX_NAME)
         summaries.forEach { summary ->
             request.operations { op ->
-                op.update<Map<String, String?>> { it.id(summary.id.toString()).document(fieldsOf(summary)) }
+                op.update<Map<String, Any?>> { it.id(summary.id.toString()).document(fieldsOf(summary)) }
             }
         }
         val failed = openSearchClient.bulk(request.build()).items().filter { it.error() != null }
@@ -81,9 +82,14 @@ class JobSummaryPostingFieldsBackfill(
         return failed.size
     }
 
-    private fun fieldsOf(summary: JobSummary): Map<String, String?> =
+    private fun fieldsOf(summary: JobSummary): Map<String, Any?> =
         mapOf(
             Fields.POSTING_STATUS to summary.postingStatus.name,
             Fields.CLOSED_DATE to summary.closedDate?.toString(),
+            Fields.MIN_YEARS to summary.conditions.minYears,
+            Fields.MAX_YEARS to summary.conditions.maxYears,
+            Fields.LOCATION to summary.conditions.location,
+            Fields.IS_REMOTE to summary.conditions.isRemote,
+            Fields.INDEX_VERSION to INDEX_VERSION,
         )
 }

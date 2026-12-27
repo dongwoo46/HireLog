@@ -25,6 +25,8 @@ _TABLES = (
     "V15__add_crawl_candidate_detail",
     "V17__create_pipeline_run_and_system_incident",
     "V20__add_gone_count_to_crawl_candidate",
+    "V23__create_company_profile",
+    "V31__create_member_company_interest",
 )
 _PAGE_SIZE = 20
 _LIST = "development:0-5"
@@ -105,7 +107,9 @@ class MissedPostingsE2eTest(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(
-                "DROP TABLE IF EXISTS crawl_candidate, pipeline_run, system_incident"
+                "DROP TABLE IF EXISTS crawl_candidate, pipeline_run, system_incident,"
+                " member_company_interest, member, company_source_data, company_profile;"
+                "CREATE TABLE member (id BIGSERIAL PRIMARY KEY, role VARCHAR(20) NOT NULL)"
             )
             for name in _TABLES:
                 connection.execute(

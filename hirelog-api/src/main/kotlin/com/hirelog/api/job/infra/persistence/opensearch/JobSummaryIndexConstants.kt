@@ -57,6 +57,13 @@ object JobSummaryIndexConstants {
         const val CREATED_AT = "createdAt"
         const val POSTING_STATUS = "postingStatus"
         const val CLOSED_DATE = "closedDate"
+        const val INDEX_VERSION = "indexVersion"
+
+        // 공고 조건
+        const val MIN_YEARS = "minYears"
+        const val MAX_YEARS = "maxYears"
+        const val LOCATION = "location"
+        const val IS_REMOTE = "isRemote"
 
         // Multi-field suffixes
         const val ENGLISH_SUFFIX = "english"

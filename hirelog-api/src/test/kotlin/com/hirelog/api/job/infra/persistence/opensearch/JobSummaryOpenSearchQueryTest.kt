@@ -1,6 +1,8 @@
 package com.hirelog.api.job.infra.persistence.opensearch
 
+import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.domain.type.PostingStatus
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -85,6 +87,40 @@ class JobSummaryOpenSearchQueryTest {
         assertTrue(rendered.contains("\"must_not\""))
         assertTrue(rendered.contains("\"postingStatus\":{\"query\":\"CLOSED\"}"))
         assertTrue(rendered.contains("\"closedDate\":{\"lt\":\"${LocalDate.now()}\"}"))
+    }
+
+    @Test
+    fun `연차는 맞지 않는 공고만 빼서 모르는 공고를 남긴다`() {
+        val rendered = render(JobSummarySearchQuery(years = 3..3))
+
+        assertTrue(rendered.contains("\"must_not\""))
+        assertTrue(rendered.contains("\"minYears\":{\"gt\":3}"))
+        assertTrue(rendered.contains("\"maxYears\":{\"lt\":3}"))
+    }
+
+    @Test
+    fun `지역과 원격은 하나라도 맞으면 찾는다`() {
+        val rendered = render(JobSummarySearchQuery(regions = listOf(JobRegion.SEOUL, JobRegion.REMOTE)))
+
+        assertTrue(rendered.contains("\"prefix\":{\"location\":{\"value\":\"서울\"}}"))
+        assertTrue(rendered.contains("\"isRemote\":{\"value\":true}"))
+        assertTrue(rendered.contains("\"minimum_should_match\":\"1\""))
+        assertFalse(rendered.contains("경기"))
+    }
+
+    @Test
+    fun `찾은 공고 번호만 남기고 뺄 번호는 뺀다`() {
+        val rendered = render(JobSummarySearchQuery(postingIds = PostingIdFilter(include = setOf(1, 2), exclude = setOf(3))))
+
+        assertTrue(rendered.contains("\"terms\":{\"id\":[1,2]}"))
+        assertTrue(rendered.substringAfter("must_not").contains("\"terms\":{\"id\":[3]}"))
+    }
+
+    @Test
+    fun `맞는 공고 번호가 없으면 검색하지 않고 빈 결과를 준다`() {
+        val result = searchQuery.search(JobSummarySearchQuery(postingIds = PostingIdFilter(include = emptySet())))
+
+        assertTrue(result.items.isEmpty())
     }
 
     @Test
