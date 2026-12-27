@@ -241,8 +241,11 @@ export const PostingDetail = ({
 }) => (
   <div className="space-y-6">
     {jd.sourceUrl && <SourceLink jd={jd} screen={screen} />}
+    <CompanyInfoSection
+      jobSummaryId={jd.id}
+      opensInNewTab={screen === "RATING"}
+    />
     <PostingDocument techTags={techTagsOf(jd)} sections={sectionsOf(jd)} />
-    <CompanyInfoSection jobSummaryId={jd.id} />
     {hasAny([jd.technicalContext, jd.keyChallenges]) && (
       <ContextBlocks jd={jd} />
     )}

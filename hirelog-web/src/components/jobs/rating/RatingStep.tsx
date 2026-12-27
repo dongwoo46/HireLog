@@ -58,6 +58,7 @@ const PostingPane = ({ posting }: { posting: JobSummaryView }) => {
         <PostingHeader
           jd={data}
           canCorrectPosition={false}
+          opensCompanyInNewTab
           onPositionCorrected={() => {}}
         />
       </div>
