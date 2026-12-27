@@ -2,7 +2,7 @@
 ## devkit rules (dev-team)
 
 ■ dev-team 규칙 — 항상 지킬 것:
-· common: 새로 만들기 전에 이미 있는 함수·컴포넌트·조회(API·쿼리)를 찾아 재사용한다. 함수는 40줄, 중첩은 3단계를 넘기면 나눈다. 주석은 문장이 아니라 표지 — 코드가 못 말하는 것(함정·실사고·거부한 대안·숫자의 근거)만 명사형 한 줄, 종결어미(~한다)·마크다운 강조 금지. 건드린 파일의 린트·구조 위반은 그 커밋에서 같이 고친다. 포맷은 줄 수와 상관없이 묻지 않고 정리한다. 그 밖은 고치면 호출처·공개 계약·동작이 바뀌거나, 건드린 함수·블록 밖이면서 고칠 줄이 본 변경 줄보다 많을 때만 사람에게 묻고(지금 고치기가 맨 위·추천), 미루기를 고른 때만 커밋 본문 `Lint-Deferred: <path> — <규칙 이름 · 1 또는 2 · 사유>` 로 넘긴다(CS35).
+· common: 새로 만들기 전에 이미 있는 함수·컴포넌트·조회(API·쿼리)를 찾아 재사용한다. 함수는 40줄, 중첩은 3단계를 넘기면 나눈다. 주석은 문장이 아니라 표지 — 코드가 못 말하는 것(함정·실사고·거부한 대안·숫자의 근거)만 명사형 한 줄, 종결어미(~한다)·마크다운 강조 금지. 고친 줄과 고친 함수의 린트·구조 위반을 같이 고치고, 파일의 옛 위반은 따로 갚는다. 포맷은 손댄 파일 전체를 묻지 않고 정리한다. 고치면 호출처·공개 계약·동작이 바뀔 때만 사람에게 묻고(지금 고치기가 맨 위·추천), 미루기를 고른 때만 커밋 본문 `Lint-Deferred: <path> — <규칙 이름 · 사유>` 로 넘긴다(CS35).
 · tests: 동작은 시험으로 먼저 못박은 뒤 구현한다 — 소스를 고칠 때도 실패하는 시험이 먼저다.
 · time: 시간은 KST 하나로 다룬다 — DB·런타임을 KST 로 고정하고 컬럼은 naive, 코드에서 시간대를 붙이지 않는다.
 
@@ -30,4 +30,4 @@ When you are about to edit code, the edit hook names the rules that apply. Open 
 | 기능 진행 기록(단계·게이트·완료) | `~/.devkit/rules/dev-team/workflow.md` | `~/.devkit/rules/dev-team/guides/workflow-how.md` · `~/.devkit/adr/dev-team-workflow.md` |
 | 날짜·시간을 다루는 코드 | `~/.devkit/rules/dev-team/time.md` | — |
 <!-- /devkit:agents-entry -->
-<!-- devkit:agents-entry-version 1.10.0 -->
+<!-- devkit:agents-entry-version 1.13.1 -->

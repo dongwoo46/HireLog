@@ -17,8 +17,9 @@
 
 - 단계: 3단계 중 평점, 저장 4단계(최고 관심, 관심, 지켜보기, 제외), 카드와 필터, 직군(개발, 기획) 필터, 이어서 평가하기, 내 기준 개발 끝
 - 브랜치: session/job-rating-card. 설계는 `job-rating-card.md`
-- 회사 정보(`company-info.md`)는 다른 세션이 나란히 진행. 금융위(PR #113), OpenDART(PR #114) 머지됨
-- 남음: 합동 리뷰, PR. 머지와 배포는 따로 확인
+- 회사 정보(`company-info.md`)는 다른 세션이 나란히 진행. 금융위(PR #113), OpenDART(PR #114), 벤처기업명단(PR #115) 머지됨
+- 합동 리뷰 4회차까지 끝. 기록은 `review/job-rating-card-panel.md`, `review/job-rating-card-rereview-1.md`~`3.md`
+- 남음: 머지와 배포(따로 확인)
 - 배포 뒤 할 일: 도메인 규칙을 실제 회사 50곳과 대조, 한 줄 소개와 도메인이 채워진 비율 확인
 - 배포 순서: 수집기가 V31 의 테이블을 읽으므로 API 먼저
 
