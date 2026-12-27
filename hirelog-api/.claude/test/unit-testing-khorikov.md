@@ -135,7 +135,7 @@ val summary = JobSummary.create(
 
 // ✅ 방법 2: mockk relaxed (id 제어 필요 시 — 커서 테스트 등)
 fun createSummaryMock(id: Long): JobSummary = mockk(relaxed = true) {
-    every { this@mockk.id } returns id
+    every { ***PII*** } returns id
     every { careerType } returns CareerType.EXPERIENCED
     every { createdAt } returns LocalDateTime.of(2026, 4, 13, 12, 0, 0)
     every { insight } returns JobSummaryInsight.empty()
