@@ -19,8 +19,8 @@
 - 브랜치: session/job-rating-card. 설계는 `job-rating-card.md`
 - 회사 정보(`company-info.md`)는 다른 세션이 나란히 진행. 금융위(PR #113), OpenDART(PR #114), 벤처기업명단(PR #115) 머지됨
 - 합동 리뷰 4회차까지 끝. 기록은 `review/job-rating-card-panel.md`, `review/job-rating-card-rereview-1.md`~`3.md`
-- 남음: 머지와 배포(따로 확인)
-- 배포 뒤 할 일: 도메인 규칙을 실제 회사 50곳과 대조, 한 줄 소개와 도메인이 채워진 비율 확인
+- PR #117 머지, 운영 배포 끝(2026-12-27)
+- 배포 뒤 확인(2026-12-27): 도메인 규칙 대조와 수정(`job-rating-card.md` 3절). 공고가 있는 회사 160곳 중 한 줄 소개 152곳
 - 배포 순서: 수집기가 V31 의 테이블을 읽으므로 API 먼저
 
 ## 1단계 기록
