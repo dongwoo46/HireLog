@@ -1,5 +1,6 @@
 package com.hirelog.api.job.application.summary
 
+import com.hirelog.api.company.application.CompanyBriefCatalog
 import com.hirelog.api.company.application.CompanyBriefReader
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
@@ -30,7 +31,8 @@ class PostingIdResolverTest {
     private val interestQuery = mockk<CompanyInterestQuery>()
     private val memberQuery = mockk<MemberJobSummaryQuery>()
     private val jobQuery = mockk<JobSummaryQuery>()
-    private val resolver = PostingIdResolver(companyQuery, briefReader, interestQuery, memberQuery, jobQuery)
+    private val catalog = CompanyBriefCatalog(companyQuery, briefReader)
+    private val resolver = PostingIdResolver(companyQuery, catalog, interestQuery, memberQuery, jobQuery)
 
     // 회사 1은 공고 10, 11, 회사 2는 20, 회사 3은 30
     @BeforeEach

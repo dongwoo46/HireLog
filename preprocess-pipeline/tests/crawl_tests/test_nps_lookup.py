@@ -181,5 +181,97 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(found.payload, stored)
 
 
+CHOSEN = {
+    "name": "(주)가나",
+    "businessNo": "111111",
+    "address": "서울특별시 관악구 관악로",
+}
+
+
+class ChosenWorkplaceTest(unittest.TestCase):
+    """국민연금에서 회원이 고른 사업장. 원티드 값이 없음"""
+
+    def setUp(self):
+        self.client = mock.Mock()
+        self.client.read_month.side_effect = lambda place: (
+            NpsMonth(30, 9_500_000, 1, 2),
+            DETAIL,
+        )
+
+    def lookup(self, places, stored=None):
+        self.client.find_workplaces.return_value = WorkplaceSearch(
+            places, complete=True
+        )
+        payloads = {"CHOSEN": CHOSEN}
+        if stored is not None:
+            payloads["NPS"] = stored
+        return lookup_company(self.client, GovTarget(1, "(주)가나", payloads), TODAY)
+
+    def test_고른_번호와_주소의_사업장만_저장한다(self):
+        branch = workplace("202611", address="부산광역시 중구 중앙로")
+        other = workplace("202611", no="222222")
+
+        found = self.lookup([workplace("202611"), branch._replace(seq=1), other])
+
+        self.assertEqual(
+            _sure(found.payload)["match"],
+            {"business_no": "111111", "evidence": ["CHOSEN"]},
+        )
+        self.assertEqual(
+            _sure(found.payload)["workplace"]["address"], "서울특별시 관악구 관악로"
+        )
+        self.assertEqual(self.client.read_month.call_count, 1)
+
+    def test_고른_주소의_사업장이_없으면_저장하지_않는다(self):
+        found = self.lookup([workplace(address="부산광역시 중구 중앙로")])
+
+        self.assertEqual((found.payload, found.reason), (None, "NAME_NOT_FOUND"))
+
+    def test_다시_읽을_때_같은_번호의_지점과_섞이지_않는다(self):
+        stored = {
+            "match": {"business_no": "111111", "evidence": ["CHOSEN"]},
+            "workplace": {"name": "(주)가나"},
+            "months": {},
+        }
+        branch = workplace("202611", address="부산광역시 중구 중앙로")._replace(seq=1)
+
+        found = self.lookup([branch, workplace("202611")], stored=stored)
+
+        self.assertEqual(
+            _sure(found.payload)["workplace"]["address"], "서울특별시 관악구 관악로"
+        )
+
+    def test_다시_읽을_때_다른_지점만_있는_달은_더하지_않는다(self):
+        old = {"employees": 30, "amount": 1, "hired": 0, "left": 0}
+        stored = {
+            "match": {"business_no": "111111", "evidence": ["CHOSEN"]},
+            "workplace": {"name": "(주)가나"},
+            "months": {"202610": old},
+        }
+
+        found = self.lookup(
+            [workplace("202611", address="부산광역시 중구 중앙로")], stored=stored
+        )
+
+        self.assertEqual(found.payload, stored)
+
+    def test_번호와_주소가_같아도_고른_이름의_사업장만_읽는다(self):
+        daily = workplace("202611", name="(주)가나(일용)")._replace(seq=1)
+
+        found = self.lookup([workplace("202611"), daily])
+
+        self.assertEqual(list(_sure(found.payload)["months"]), ["202611"])
+
+    def test_이름을_고치지_않고_한_번만_찾는다(self):
+        self.lookup([workplace()])
+
+        self.client.find_workplaces.assert_called_once_with("(주)가나")
+
+    def test_이름과_주소가_같은_곳이_둘이면_저장하지_않는다(self):
+        found = self.lookup([workplace(), workplace()._replace(seq=1)])
+
+        self.assertEqual((found.payload, found.reason), (None, "SEVERAL_MATCHED"))
+
+
 if __name__ == "__main__":
     unittest.main()

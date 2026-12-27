@@ -4,6 +4,7 @@ import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import org.assertj.core.api.Assertions.assertThat
@@ -110,6 +111,19 @@ class JobJudgeTest {
         val estimated = company(2, null, CompanyMetricType.ESTIMATED_SALARY to 70_000_000, CompanyMetricType.EMPLOYEES to 10)
         assertThat(judge.judge(item(), estimated)).isEqualTo(judge.judge(item(), null))
         assertThat(judge.judge(item(), mine).salaryDiff).isNull()
+    }
+
+    @Test
+    @DisplayName("견줄 때 쓴 도메인과 내 비교 연봉을 알려 주고, 지금 회사의 공고면 연봉은 비운다")
+    fun tellsBasis() {
+        val mine = company(1, null, CompanyMetricType.AVERAGE_SALARY to 50_000_000)
+        val judge = JobJudge(JobPreference(), null, mine)
+        val posting = item().copy(companyDomain = "FINTECH")
+
+        assertThat(judge.basisOf(posting, null)).isEqualTo(JudgementBasis(CompanyDomain.FINTECH, 50_000_000))
+        assertThat(judge.basisOf(posting, company(2, CompanyDomain.GAME)).domain).isEqualTo(CompanyDomain.GAME)
+        assertThat(judge.basisOf(posting, mine).baseSalary).isNull()
+        assertThat(JobJudge(JobPreference(baseSalary = 60), null, null).basisOf(item(), null)).isEqualTo(JudgementBasis(null, 60))
     }
 
     @Test

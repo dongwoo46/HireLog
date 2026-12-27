@@ -20,7 +20,6 @@ import org.springframework.security.core.context.SecurityContextHolder
 
 @DisplayName("McpClientFilter 테스트")
 class McpClientFilterTest {
-
     private val registerLimiter = mockk<McpRegisterLimiter>()
     private lateinit var response: MockHttpServletResponse
     private lateinit var chain: MockFilterChain
@@ -37,7 +36,7 @@ class McpClientFilterTest {
         method: String,
         path: String,
         client: String? = McpClientFilter.MCP_CLIENT,
-        properties: McpProperties = McpProperties(memberId = 7L)
+        properties: McpProperties = McpProperties(memberId = 7L),
     ): Authentication? {
         val request = MockHttpServletRequest(method, path)
         if (client != null) request.addHeader(McpClientFilter.HEADER, client)
@@ -50,7 +49,11 @@ class McpClientFilterTest {
     @Test
     @DisplayName("로그인 없는 공고 검색과 상세는 MCP 요청 표시가 있을 때만 연다")
     fun opensPostingReadOnlyForMcp() {
-        fun matches(method: String, path: String, client: String? = McpClientFilter.MCP_CLIENT): Boolean {
+        fun matches(
+            method: String,
+            path: String,
+            client: String? = McpClientFilter.MCP_CLIENT,
+        ): Boolean {
             val request = MockHttpServletRequest(method, path)
             if (client != null) request.addHeader(McpClientFilter.HEADER, client)
             return McpClientFilter.isPostingRead(request)
@@ -87,6 +90,10 @@ class McpClientFilterTest {
     fun rejectsOtherApis() {
         assertThat(authenticate("GET", "/api/admin/incidents")).isNull()
         assertThat(authenticate("DELETE", "/api/member-job-summary")).isNull()
+        // 추천 점수와 비중은 로그인한 본인에게만 줌
+        assertThat(authenticate("GET", "/api/recommendation/postings/1")).isNull()
+        assertThat(authenticate("GET", "/api/recommendation/weights")).isNull()
+        assertThat(authenticate("PUT", "/api/recommendation/weights")).isNull()
     }
 
     @Test

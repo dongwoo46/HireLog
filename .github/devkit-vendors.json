@@ -64,6 +64,46 @@
         "asked": true,
         "at": "2026-12-27"
       }
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini API",
+      "hosts": [
+        "^generativelanguage\\.googleapis\\.com$"
+      ],
+      "configKeys": [],
+      "signals": {
+        "content": [],
+        "path": []
+      },
+      "docDomains": [
+        "ai.google.dev"
+      ],
+      "entryDocs": [],
+      "confirmed": {
+        "asked": true,
+        "at": "2026-12-27"
+      }
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI API",
+      "hosts": [
+        "^api\\.openai\\.com$"
+      ],
+      "configKeys": [],
+      "signals": {
+        "content": [],
+        "path": []
+      },
+      "docDomains": [
+        "developers.openai.com"
+      ],
+      "entryDocs": [],
+      "confirmed": {
+        "asked": true,
+        "at": "2026-12-27"
+      }
     }
   ],
   "internal": [

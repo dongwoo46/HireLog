@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.job.domain.type.PostingStatus
+import com.hirelog.api.recommend.application.ranking.RecommendationView
 import com.hirelog.api.relation.domain.model.JobRating
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
@@ -21,6 +22,18 @@ data class JobSummarySearchResult(
     val size: Int,
     val hasNext: Boolean,
     val nextCursor: String?,
+    /** 추천순에만 있음 */
+    val ranking: RankingView? = null,
+)
+
+data class RankingView(
+    /** 순위를 마지막으로 확인한 시각. 바뀐 점수가 없어도 새로워짐. 계산한 적이 없으면 null */
+    val computedAt: LocalDateTime?,
+    /** 목록을 내리는 사이 점수나 비중이 바뀜 */
+    @get:JsonProperty("isOutdated")
+    val isOutdated: Boolean,
+    /** 배우는 데 쓴 내 평점 수 */
+    val ratingCount: Int = 0,
 )
 
 /**
@@ -39,10 +52,10 @@ data class JobSummarySearchItem(
     val brandPositionName: String?,
     val positionCategoryName: String,
     val careerType: String,
-    val companyDomain: String?,
+    override val companyDomain: String?,
     val companySize: String?,
     val summaryText: String,
-    val techStackParsed: List<String>?,
+    override val techStackParsed: List<String>?,
     val createdAt: LocalDateTime,
     val isSaved: Boolean = false,
     val memberJobSummaryId: Long? = null,
@@ -52,8 +65,8 @@ data class JobSummarySearchItem(
     val closedDate: LocalDate? = null,
     val positionName: String? = null,
     val careerYears: String? = null,
-    val minYears: Int? = null,
-    val maxYears: Int? = null,
+    override val minYears: Int? = null,
+    override val maxYears: Int? = null,
     val location: String? = null,
     // JSON 이름에서 is 가 빠지지 않게 고정
     @get:JsonProperty("isRemote")
@@ -66,7 +79,8 @@ data class JobSummarySearchItem(
     val company: CompanyBriefView? = null,
     val interestLevel: CompanyInterestLevel? = null,
     val judgement: JobJudgement? = null,
-) {
+    val recommendation: RecommendationView? = null,
+) : JudgedPosting {
     /** 마감 표시 여부. 마감일이 지난 공고도 포함 */
     val closed: Boolean
         get() = postingStatus.isClosedOn(LocalDate.now(), closedDate)

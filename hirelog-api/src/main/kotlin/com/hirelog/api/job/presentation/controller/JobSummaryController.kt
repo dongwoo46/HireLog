@@ -7,6 +7,7 @@ import com.hirelog.api.company.application.view.CompanyInfoView
 import com.hirelog.api.job.application.intake.JdIntakeService
 import com.hirelog.api.job.application.intake.UrlIntakeResult
 import com.hirelog.api.job.application.summary.JobPositionCorrectionService
+import com.hirelog.api.job.application.summary.JobSummaryDetailReadService
 import com.hirelog.api.job.application.summary.JobSummaryReadService
 import com.hirelog.api.job.application.summary.JobSummaryWriteService
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
@@ -39,6 +40,7 @@ class JobSummaryController(
     private val jobSummaryWriteService: JobSummaryWriteService,
     private val companyInfoReadService: CompanyInfoReadService,
     private val positionCorrectionService: JobPositionCorrectionService,
+    private val detailReadService: JobSummaryDetailReadService,
 ) {
     /**
      * JobSummary OpenSearch 검색
@@ -78,7 +80,7 @@ class JobSummaryController(
         @CurrentUser member: AuthenticatedMember?,
     ): ResponseEntity<JobSummaryDetailView> {
         val detail =
-            readService.getDetail(id, member?.memberId)
+            detailReadService.getDetail(id, member?.memberId)
                 ?: throw IllegalArgumentException("JobSummary not found: $id")
         return ResponseEntity.ok(detail)
     }

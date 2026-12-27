@@ -55,11 +55,40 @@ class JobSummaryOpenSearchQuery(
     companion object {
         private const val POPULAR_CANDIDATE_LIMIT = 800
         private const val TECH_STACK_CANDIDATE_LIMIT = 300
+
+        // 색인이 한 번에 주는 가장 많은 건수(index.max_result_window 기본값)
+        private const val MAX_IDS = 10_000
         private const val PREVIEW_LINES = 2
         private const val PREVIEW_LENGTH = 120
         private const val BULLETS = "•-*·ㆍ■●▪✓–"
         private val EMPTY_RESULT =
             JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
+
+        // mapToSearchItem 이 읽는 필드. 문서 전체는 벡터와 긴 본문까지 와서 800건에 34MB (지어낸 문서 실측)
+        private val CARD_FIELDS =
+            listOf(
+                Fields.ID,
+                Fields.BRAND_NAME,
+                Fields.BRAND_POSITION_NAME,
+                Fields.POSITION_CATEGORY_NAME,
+                Fields.CAREER_TYPE,
+                Fields.COMPANY_DOMAIN,
+                Fields.COMPANY_SIZE,
+                Fields.SUMMARY_TEXT,
+                Fields.TECH_STACK_PARSED,
+                Fields.TECH_STACK,
+                Fields.POSITION_NAME,
+                Fields.CAREER_YEARS,
+                Fields.MIN_YEARS,
+                Fields.MAX_YEARS,
+                Fields.LOCATION,
+                Fields.IS_REMOTE,
+                Fields.RESPONSIBILITIES,
+                Fields.REQUIRED_QUALIFICATIONS,
+                Fields.CREATED_AT,
+                Fields.POSTING_STATUS,
+                Fields.CLOSED_DATE,
+            )
         private val SEARCH_FIELDS =
             listOf(
                 Fields.POSITION_NAME,
@@ -146,6 +175,7 @@ class JobSummaryOpenSearchQuery(
                 is SearchCursor.Relevance -> "relevance" to setOf(SortBy.RELEVANCE)
                 is SearchCursor.CreatedAt -> "createdAt" to setOf(SortBy.CREATED_AT_DESC, SortBy.CREATED_AT_ASC)
                 is SearchCursor.Deadline -> "deadline" to setOf(SortBy.DEADLINE_ASC)
+                is SearchCursor.Recommended -> "recommended" to setOf(SortBy.RECOMMENDED)
             }
         if (sortBy !in expected) {
             throw InvalidCursorException(
@@ -174,6 +204,7 @@ class JobSummaryOpenSearchQuery(
                 .index(INDEX_NAME)
                 .query(buildQuery(query))
                 .size(query.size + 1)
+                .source { source -> source.filter { it.includes(CARD_FIELDS) } }
                 .sort(buildSort(query))
 
         if (cursor != null) {
@@ -211,7 +242,8 @@ class JobSummaryOpenSearchQuery(
                 )
             }
 
-            is SearchCursor.Popular -> {
+            // 검색이 아니라 부른 쪽이 줄 세움
+            is SearchCursor.Popular, is SearchCursor.Recommended -> {
                 emptyList()
             }
         }
@@ -401,7 +433,7 @@ class JobSummaryOpenSearchQuery(
             }
 
         return when (query.sortBy) {
-            SortBy.SAVE_COUNT_DESC -> {
+            SortBy.SAVE_COUNT_DESC, SortBy.RECOMMENDED -> {
                 listOf(
                     SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
                     idTiebreaker,
@@ -453,7 +485,7 @@ class JobSummaryOpenSearchQuery(
         if (sortValues.isEmpty()) return null
 
         return when (sortBy) {
-            SortBy.SAVE_COUNT_DESC -> {
+            SortBy.SAVE_COUNT_DESC, SortBy.RECOMMENDED -> {
                 null
             }
 
@@ -476,13 +508,21 @@ class JobSummaryOpenSearchQuery(
         }
     }
 
+    override fun findIds(query: JobSummarySearchQuery): List<Long> {
+        if (query.postingIds.include?.isEmpty() == true) return emptyList()
+        val hits = searchOrNull(newestFirst(buildQuery(query), MAX_IDS, listOf(Fields.ID)))?.hits()?.hits().orEmpty()
+        if (hits.size == MAX_IDS) log.warn("[OPENSEARCH_IDS_TRUNCATED] limit={}", MAX_IDS)
+        return hits.mapNotNull { (it.source()?.get(Fields.ID) as? Number)?.toLong() }
+    }
+
     override fun searchTechStacks(
         keyword: String?,
         size: Int,
     ): List<String> {
         val normalized = keyword?.trim()?.takeIf { it.isNotEmpty() }
         val query = normalized?.let(::buildTechStackQuery) ?: Query.of { q -> q.matchAll { it } }
-        val hits = searchOrNull(newestFirst(query, TECH_STACK_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
+        val request = newestFirst(query, TECH_STACK_CANDIDATE_LIMIT, listOf(Fields.TECH_STACK_PARSED))
+        val hits = searchOrNull(request)?.hits()?.hits().orEmpty()
 
         return hits
             .flatMap { (it.source()?.get(Fields.TECH_STACK_PARSED) as? List<*>).orEmpty() }
@@ -508,12 +548,14 @@ class JobSummaryOpenSearchQuery(
     private fun newestFirst(
         query: Query,
         size: Int,
+        fields: List<String>,
     ): SearchRequest =
         SearchRequest
             .Builder()
             .index(INDEX_NAME)
             .query(query)
             .size(size)
+            .source { source -> source.filter { it.includes(fields) } }
             .sort(
                 listOf(
                     SortOptions.of { s -> s.field { f -> f.field(Fields.CREATED_AT).order(SortOrder.Desc) } },
@@ -525,7 +567,8 @@ class JobSummaryOpenSearchQuery(
         query: JobSummarySearchQuery,
         cursor: SearchCursor.Popular?,
     ): JobSummarySearchResult {
-        val hits = searchOrNull(newestFirst(buildQuery(query), POPULAR_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
+        val request = newestFirst(buildQuery(query), POPULAR_CANDIDATE_LIMIT, CARD_FIELDS)
+        val hits = searchOrNull(request)?.hits()?.hits().orEmpty()
         val candidates =
             hits.mapNotNull { hit ->
                 @Suppress("UNCHECKED_CAST")

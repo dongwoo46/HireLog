@@ -64,16 +64,6 @@ data class PostingIdFilter(
     val exclude: Set<Long> = emptySet(),
 )
 
-/** 직무를 크게 나눈 값. 이름은 position_category 의 name 과 같음 */
-enum class JobGroup(
-    val categoryNames: List<String>,
-) {
-    DEVELOPMENT(
-        listOf("IT / Software", "Data / AI", "Infrastructure / Platform", "Security / Quality", "IT Planning / Support"),
-    ),
-    PLANNING(listOf("Product / Planning")),
-}
-
 enum class JobRegion { SEOUL, GYEONGGI, REMOTE }
 
 enum class DeadlineFilter { WITHIN_7_DAYS, OPEN_ENDED }

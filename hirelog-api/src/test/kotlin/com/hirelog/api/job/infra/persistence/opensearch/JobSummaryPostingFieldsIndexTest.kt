@@ -6,12 +6,12 @@ import com.hirelog.api.incident.domain.IncidentKind
 import com.hirelog.api.job.application.summary.payload.JobSummaryOutboxPayload.Companion.INDEX_VERSION
 import com.hirelog.api.job.application.summary.port.JobSummaryCommand
 import com.hirelog.api.job.application.summary.query.DeadlineFilter
-import com.hirelog.api.job.application.summary.query.JobGroup
 import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.domain.model.JobSummary
 import com.hirelog.api.job.domain.model.PostingConditions
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.job.infra.persistence.opensearch.JobSummaryIndexConstants.INDEX_NAME
 import io.mockk.every
@@ -34,6 +34,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @SpringBootTest(classes = [OpenSearchConfig::class], webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
@@ -191,6 +192,19 @@ class JobSummaryPostingFieldsIndexTest {
     }
 
     @Test
+    @DisplayName("조건에 맞는 번호를 모두 준다")
+    fun findsIds() {
+        (1L..3L).forEach(::putDocument)
+        putDocument(4, mapOf("postingStatus" to "CLOSED"))
+        val searchQuery = JobSummaryOpenSearchQuery(client, mockk())
+
+        assertThat(searchQuery.findIds(JobSummarySearchQuery(size = 1))).containsExactly(4, 3, 2, 1)
+        val open = JobSummarySearchQuery(postingStatus = PostingStatus.OPEN, postingIds = PostingIdFilter(exclude = setOf(2L)))
+        assertThat(searchQuery.findIds(open)).containsExactly(3, 1)
+        assertThat(searchQuery.findIds(JobSummarySearchQuery(postingIds = PostingIdFilter(include = emptySet())))).isEmpty()
+    }
+
+    @Test
     @DisplayName("마감 여부 필드는 keyword 와 date 로 더해진다")
     fun addsMapping() {
         initialize()
@@ -257,6 +271,48 @@ class JobSummaryPostingFieldsIndexTest {
 
         assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(include = many))).items.map { it.id }).containsExactly(70_000)
         assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(exclude = many))).items.map { it.id }).containsExactly(1)
+    }
+
+    private val fullCard =
+        mapOf(
+            "brandPositionName" to "결제 백엔드",
+            "positionCategoryName" to "IT / Software",
+            "careerType" to "EXPERIENCED",
+            "companyDomain" to "FINTECH",
+            "companySize" to "STARTUP",
+            "summaryText" to "요약",
+            "techStackParsed" to listOf("Kotlin"),
+            "positionName" to "Backend Engineer",
+            "careerYears" to "3년 이상",
+            "minYears" to 3,
+            "maxYears" to 7,
+            "location" to "서울",
+            "isRemote" to true,
+            "responsibilities" to "- 결제 설계",
+            "requiredQualifications" to "- Kotlin 3년",
+            "postingStatus" to "CLOSED",
+            "closedDate" to "2026-12-31",
+        )
+
+    // 문서의 값과 이름이 같은 카드 값. 나머지는 변환돼 따로 확인
+    private val sameNamed =
+        fullCard.keys - setOf("responsibilities", "requiredQualifications", "postingStatus", "closedDate")
+
+    @Test
+    @DisplayName("읽는 필드를 줄여도 카드 값은 빠지지 않는다")
+    fun keepsEveryCardField() {
+        initialize()
+        putDocument(1, fullCard)
+
+        val item = find(JobSummarySearchQuery()).items.single()
+
+        sameNamed.forEach { assertThat(item).describedAs(it).hasFieldOrPropertyWithValue(it, fullCard[it]) }
+        assertThat(item.brandName).isEqualTo("회사 1")
+        assertThat(item.responsibilityLines).containsExactly("결제 설계")
+        assertThat(item.requirementLines).containsExactly("Kotlin 3년")
+        assertThat(item.createdAt).isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0))
+        assertThat(item.postingStatus).isEqualTo(PostingStatus.CLOSED)
+        assertThat(item.closedDate).isEqualTo(LocalDate.of(2026, 12, 31))
     }
 
     @Test

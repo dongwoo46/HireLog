@@ -1,58 +1,90 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { jdSummaryService } from "../services/jdSummaryService";
-import type { CompanyInfoView } from "../types/jobSummary";
+import type { CompanyInfoView, CompanyMetricType } from "../types/jobSummary";
 import {
   ESTIMATE_NOTE,
   hasEstimate,
-  METRIC_LABELS,
+  metricLabelWithYear,
   metricOrigin,
   metricValue,
 } from "../utils/companyInfo";
-import { CompanySection } from "./company/CompanySection";
 
-function CompanySummary({ company }: { company: CompanyInfoView }) {
+/** 공고를 읽을 때 먼저 볼 값. 입사·퇴사는 회사 상세에서 */
+const CORE_METRICS: CompanyMetricType[] = [
+  "AVERAGE_SALARY",
+  "ESTIMATED_SALARY",
+  "EMPLOYEES",
+  "SALES",
+  "OPERATING_PROFIT",
+];
+
+function CompanyHighlights({
+  company,
+  opensInNewTab,
+}: {
+  company: CompanyInfoView;
+  opensInNewTab: boolean;
+}) {
   const summary = company.summary ?? [];
+  const metrics = CORE_METRICS.flatMap(
+    (type) => summary.find((metric) => metric.type === type) ?? [],
+  );
   return (
-    <CompanySection title="회사 정보">
-      <div className="space-y-1 text-[15px]">
-        <p className="font-bold text-gray-900">{company.name}</p>
+    <section
+      aria-label="회사 정보"
+      className="space-y-3 rounded-2xl border border-gray-100 bg-white p-5"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2.5">
+        {company.companyId ? (
+          <Link
+            to={`/companies/${company.companyId}`}
+            target={opensInNewTab ? "_blank" : undefined}
+            className="text-base font-extrabold text-gray-900 underline decoration-[#3FB6B2] underline-offset-4 hover:text-[#1f8a83]"
+          >
+            {company.name} <span aria-hidden>›</span>
+          </Link>
+        ) : (
+          <p className="text-base font-extrabold text-gray-900">
+            {company.name}
+          </p>
+        )}
         {company.industry && (
-          <p className="text-gray-600">{company.industry}</p>
+          <p className="text-sm text-gray-500">{company.industry}</p>
         )}
       </div>
-      {summary.length > 0 && (
-        <dl className="space-y-2.5 text-[15px]">
-          {summary.map((metric) => (
-            <div key={metric.type} className="flex flex-wrap gap-x-3">
-              <dt className="w-20 shrink-0 text-gray-500">
-                {METRIC_LABELS[metric.type]}
+      {metrics.length > 0 && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {metrics.map((metric) => (
+            <div key={metric.type} className="min-w-0">
+              <dt className="text-xs text-gray-500">
+                {metricLabelWithYear(metric)}
               </dt>
-              <dd className="font-bold text-gray-900">{metricValue(metric)}</dd>
-              <dd className="text-xs leading-6 text-gray-500">
+              <dd className="text-[15px] font-bold text-gray-900">
+                {metricValue(metric)}
+              </dd>
+              <dd className="text-[11px] text-gray-400">
                 {metricOrigin(metric)}
               </dd>
             </div>
           ))}
         </dl>
       )}
-      {hasEstimate(summary) && (
-        <p className="text-xs text-gray-500">{ESTIMATE_NOTE}</p>
+      {hasEstimate(metrics) && (
+        <p className="text-[11px] text-gray-400">{ESTIMATE_NOTE}</p>
       )}
-      {company.companyId && (
-        <Link
-          to={`/companies/${company.companyId}`}
-          className="inline-block text-sm font-bold text-[#1f8a83] underline"
-        >
-          회사 정보 상세 보기
-        </Link>
-      )}
-    </CompanySection>
+    </section>
   );
 }
 
-/** 공고를 낸 회사의 요약. 아직 모으지 못한 회사면 아무것도 그리지 않음 */
-export function CompanyInfoSection({ jobSummaryId }: { jobSummaryId: number }) {
+/** 공고를 낸 회사의 핵심 값. 아직 모으지 못한 회사면 아무것도 그리지 않음 */
+export function CompanyInfoSection({
+  jobSummaryId,
+  opensInNewTab = false,
+}: {
+  jobSummaryId: number;
+  opensInNewTab?: boolean;
+}) {
   const [company, setCompany] = useState<CompanyInfoView | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -80,5 +112,9 @@ export function CompanyInfoSection({ jobSummaryId }: { jobSummaryId: number }) {
         회사 정보를 불러오지 못했어요.
       </p>
     );
-  return company && <CompanySummary company={company} />;
+  return (
+    company && (
+      <CompanyHighlights company={company} opensInNewTab={opensInNewTab} />
+    )
+  );
 }

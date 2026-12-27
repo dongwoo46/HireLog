@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import type { ElementType } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   TbChevronLeft,
@@ -7,25 +6,13 @@ import {
   TbChevronUp,
   TbDeviceFloppy,
   TbReload,
-  TbBulb,
-  TbDiscount,
-  TbMessages,
-  TbEye,
-  TbExternalLink,
-  TbTarget,
-  TbShieldCheck,
-  TbScale,
-  TbStars,
-  TbMountain,
-  TbCpu,
-  TbAlertCircle,
   TbFlag3,
 } from "react-icons/tb";
 import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { jdSummaryService } from "../services/jdSummaryService";
 import { reportService } from "../services/reportService";
-import { recordJobEvent, useOpenedEvent } from "../hooks/useJobEvents";
+import { useOpenedEvent } from "../hooks/useJobEvents";
 import { useAuthStore } from "../store/authStore";
 import {
   HIRING_STAGE_LABELS,
@@ -39,10 +26,9 @@ import {
   type ReviewSortType,
   type ReviewWriteReq,
 } from "../types/jobSummary";
-import { CompanyInfoSection } from "../components/CompanyInfoSection";
-import { PostingText } from "../components/PostingText";
 import { PostingHeader } from "../components/jobs/PostingHeader";
-import { JobRatingControl } from "../components/jobs/rating/JobRatingControl";
+import { PostingDetail } from "../components/jobs/detail/PostingDetail";
+import { DetailRatingPanel } from "../components/jobs/rating/DetailRatingPanel";
 import { ReviewFormFields } from "../components/jobs/ReviewFormFields";
 import { DynamicStarDisplay } from "../components/jobs/StarRating";
 import { type StageRecords } from "../components/jobs/hiringStages";
@@ -510,8 +496,8 @@ const JobSummaryDetailPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-20 pt-24">
-      <div className="mx-auto max-w-5xl px-6">
+    <div className="min-h-screen bg-[#F8F9FA] pb-28 pt-24 lg:pb-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <button
           onClick={() => navigate(-1)}
           className="mb-6 flex items-center gap-2 text-gray-500 hover:text-gray-700"
@@ -527,766 +513,287 @@ const JobSummaryDetailPage = () => {
           }
         />
 
-        <div className="mb-8 flex flex-wrap items-center gap-3">
-          <span className="text-sm font-bold text-gray-900">내 평점</span>
-          <JobRatingControl
-            jobSummaryId={jd.id}
-            title={`${jd.brandName} · ${jd.brandPositionName}`}
-            saved={jd.rating}
-            size={24}
-          />
-        </div>
-
-        <div className="mb-8 flex gap-6 border-b text-sm font-bold">
-          <TabButton
-            label="상세 정보"
-            active={activeTab === "detail"}
-            onClick={() => setActiveTab("detail")}
-          />
-          <TabButton
-            label="리뷰"
-            active={activeTab === "review"}
-            onClick={() => setActiveTab("review")}
-          />
-          <TabButton
-            label="준비 기록"
-            active={activeTab === "prep"}
-            onClick={() => setActiveTab("prep")}
-            disabled={!isAuthenticated}
-          />
-        </div>
-
-        {activeTab === "detail" && <DetailSection jd={jd} />}
-
-        {activeTab === "review" && (
-          <ReviewSection
-            reviewPage={reviewPage}
-            loading={reviewLoading}
-            form={reviewForm}
-            submitting={reviewSubmitting}
-            onChange={setReviewForm}
-            onSubmit={handleReviewSubmit}
-            showComposer={showReviewComposer}
-            setShowComposer={setShowReviewComposer}
-            alreadyReviewed={alreadyReviewed}
-            isAuthenticated={isAuthenticated}
-            isAdmin={isAdmin}
-            sortBy={reviewSortBy}
-            onSortChange={(value) => {
-              setReviewPageNumber(0);
-              setReviewSortBy(value);
-            }}
-            onPrevPage={() =>
-              setReviewPageNumber((prev) => Math.max(0, prev - 1))
-            }
-            onNextPage={() => {
-              if (reviewPage?.hasNext) {
-                setReviewPageNumber((prev) => prev + 1);
-              }
-            }}
-            likedByMeMap={likedByMeMap}
-            reviewLikePendingId={reviewLikePendingId}
-            onToggleReviewLike={handleToggleReviewLike}
-            onReportReview={handleReportReview}
-            editingReviewId={editingReviewId}
-            adminReviewForm={adminReviewForm}
-            adminReviewSubmitting={adminReviewSubmitting}
-            adminReviewDeletingId={adminReviewDeletingId}
-            onStartAdminEdit={startAdminEditReview}
-            onCancelAdminEdit={cancelAdminEditReview}
-            onAdminFormChange={setAdminReviewForm}
-            onSubmitAdminEdit={submitAdminEditReview}
-            onDeleteAsAdmin={deleteReviewAsAdmin}
-            onRestoreAsAdmin={restoreReviewAsAdmin}
-          />
-        )}
-
-        {activeTab === "prep" && isAuthenticated && (
-          <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-              <StageSelector
-                stages={stages}
-                activeStage={activeStage}
-                onSelect={setActiveStage}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0">
+            <div className="mb-8 flex gap-6 border-b text-sm font-bold">
+              <TabButton
+                label="상세 정보"
+                active={activeTab === "detail"}
+                onClick={() => setActiveTab("detail")}
               />
+              <TabButton
+                label="리뷰"
+                active={activeTab === "review"}
+                onClick={() => setActiveTab("review")}
+              />
+              <TabButton
+                label="준비 기록"
+                active={activeTab === "prep"}
+                onClick={() => setActiveTab("prep")}
+                disabled={!isAuthenticated}
+              />
+            </div>
 
-              <div className="space-y-4 rounded-2xl border bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-gray-900">
-                    {HIRING_STAGE_LABELS[activeStage]} 준비 메모
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={loadPreparationData}
-                      className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                    >
-                      <TbReload size={14} /> 새로고침
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsPrepMemoCollapsed((prev) => !prev)}
-                      className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                    >
-                      {isPrepMemoCollapsed ? (
-                        <>
-                          펼치기 <TbChevronDown size={14} />
-                        </>
-                      ) : (
-                        <>
-                          접기 <TbChevronUp size={14} />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
+            {activeTab === "detail" && <PostingDetail jd={jd} />}
 
-                {isPrepMemoCollapsed ? (
-                  <LatestStageMemo stages={stages} />
-                ) : prepLoading ? (
-                  <div className="py-10 text-center text-sm text-gray-400">
-                    불러오는 중...
-                  </div>
-                ) : isEditingPrep ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-gray-500">
-                        결과
-                      </span>
-                      {(
-                        ["PASSED", "FAILED", "PENDING"] as HiringStageResult[]
-                      ).map((r) => (
+            {activeTab === "review" && (
+              <ReviewSection
+                reviewPage={reviewPage}
+                loading={reviewLoading}
+                form={reviewForm}
+                submitting={reviewSubmitting}
+                onChange={setReviewForm}
+                onSubmit={handleReviewSubmit}
+                showComposer={showReviewComposer}
+                setShowComposer={setShowReviewComposer}
+                alreadyReviewed={alreadyReviewed}
+                isAuthenticated={isAuthenticated}
+                isAdmin={isAdmin}
+                sortBy={reviewSortBy}
+                onSortChange={(value) => {
+                  setReviewPageNumber(0);
+                  setReviewSortBy(value);
+                }}
+                onPrevPage={() =>
+                  setReviewPageNumber((prev) => Math.max(0, prev - 1))
+                }
+                onNextPage={() => {
+                  if (reviewPage?.hasNext) {
+                    setReviewPageNumber((prev) => prev + 1);
+                  }
+                }}
+                likedByMeMap={likedByMeMap}
+                reviewLikePendingId={reviewLikePendingId}
+                onToggleReviewLike={handleToggleReviewLike}
+                onReportReview={handleReportReview}
+                editingReviewId={editingReviewId}
+                adminReviewForm={adminReviewForm}
+                adminReviewSubmitting={adminReviewSubmitting}
+                adminReviewDeletingId={adminReviewDeletingId}
+                onStartAdminEdit={startAdminEditReview}
+                onCancelAdminEdit={cancelAdminEditReview}
+                onAdminFormChange={setAdminReviewForm}
+                onSubmitAdminEdit={submitAdminEditReview}
+                onDeleteAsAdmin={deleteReviewAsAdmin}
+                onRestoreAsAdmin={restoreReviewAsAdmin}
+              />
+            )}
+
+            {activeTab === "prep" && isAuthenticated && (
+              <div className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+                  <StageSelector
+                    stages={stages}
+                    activeStage={activeStage}
+                    onSelect={setActiveStage}
+                  />
+
+                  <div className="space-y-4 rounded-2xl border bg-white p-5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-bold text-gray-900">
+                        {HIRING_STAGE_LABELS[activeStage]} 준비 메모
+                      </h3>
+                      <div className="flex items-center gap-2">
                         <button
-                          key={r}
+                          onClick={loadPreparationData}
+                          className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                        >
+                          <TbReload size={14} /> 새로고침
+                        </button>
+                        <button
                           type="button"
                           onClick={() =>
-                            setStageResult(stageResult === r ? null : r)
+                            setIsPrepMemoCollapsed((prev) => !prev)
                           }
-                          className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                            stageResult === r
-                              ? "bg-[#3FB6B2] text-white"
-                              : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                          }`}
+                          className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                         >
-                          {HIRING_STAGE_RESULT_LABELS[r]}
+                          {isPrepMemoCollapsed ? (
+                            <>
+                              펼치기 <TbChevronDown size={14} />
+                            </>
+                          ) : (
+                            <>
+                              접기 <TbChevronUp size={14} />
+                            </>
+                          )}
                         </button>
-                      ))}
+                      </div>
                     </div>
-                    <textarea
-                      className="min-h-[220px] w-full rounded-xl border border-gray-200 p-4 text-sm"
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="이 단계에서 받은 질문, 부족했던 점, 다음 액션을 기록해 주세요."
-                    />
-                    <button
-                      onClick={savePreparation}
-                      disabled={savingPrep}
-                      className="flex items-center gap-2 rounded-xl bg-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                    >
-                      <TbDeviceFloppy size={16} />
-                      {savingPrep ? "저장 중..." : "단계 메모 저장"}
-                    </button>
-                    {stages[activeStage] && (
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingPrep(false)}
-                        className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50"
-                      >
-                        취소
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-gray-500">
-                        결과
-                      </span>
-                      {stageResult ? (
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                            stageResult === "PENDING"
-                              ? "bg-gray-100 text-gray-600"
-                              : "bg-[#3FB6B2]/15 text-[#237b78]"
-                          }`}
+
+                    {isPrepMemoCollapsed ? (
+                      <LatestStageMemo stages={stages} />
+                    ) : prepLoading ? (
+                      <div className="py-10 text-center text-sm text-gray-400">
+                        불러오는 중...
+                      </div>
+                    ) : isEditingPrep ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-gray-500">
+                            결과
+                          </span>
+                          {(
+                            [
+                              "PASSED",
+                              "FAILED",
+                              "PENDING",
+                            ] as HiringStageResult[]
+                          ).map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              onClick={() =>
+                                setStageResult(stageResult === r ? null : r)
+                              }
+                              className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                                stageResult === r
+                                  ? "bg-[#3FB6B2] text-white"
+                                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                              }`}
+                            >
+                              {HIRING_STAGE_RESULT_LABELS[r]}
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          className="min-h-[220px] w-full rounded-xl border border-gray-200 p-4 text-sm"
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          placeholder="이 단계에서 받은 질문, 부족했던 점, 다음 액션을 기록해 주세요."
+                        />
+                        <button
+                          onClick={savePreparation}
+                          disabled={savingPrep}
+                          className="flex items-center gap-2 rounded-xl bg-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
                         >
-                          {HIRING_STAGE_RESULT_LABELS[stageResult]}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-500">
-                          미설정
-                        </span>
-                      )}
-                    </div>
-                    <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-                      <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                        {stages[activeStage]?.note}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingPrep(true)}
-                      className="rounded-xl border border-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-[#2b8f8c] hover:bg-[#3FB6B2]/5"
-                    >
-                      수정하기
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-2xl border bg-white p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-bold text-gray-900">
-                  자소서 메모
-                </h3>
-                {!isEditingCover && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingCover(true)}
-                    className="rounded-xl border border-[#3FB6B2] px-4 py-2 text-sm font-semibold text-[#2b8f8c] hover:bg-[#3FB6B2]/5"
-                  >
-                    수정하기
-                  </button>
-                )}
-              </div>
-
-              {isEditingCover ? (
-                <>
-                  <input
-                    value={coverQuestion}
-                    onChange={(e) => setCoverQuestion(e.target.value)}
-                    className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm"
-                    placeholder="메모 제목"
-                  />
-                  <textarea
-                    value={coverContent}
-                    onChange={(e) => setCoverContent(e.target.value)}
-                    className="min-h-[260px] w-full resize-y rounded-xl border border-gray-200 p-4 text-sm"
-                    placeholder="자소서 핵심 메시지, 사례, 숫자 근거 등을 정리해 주세요."
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={saveCoverLetter}
-                      disabled={savingCover}
-                      className="rounded-xl border border-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-[#3FB6B2] disabled:opacity-60"
-                    >
-                      {savingCover ? "저장 중..." : "자소서 메모 저장"}
-                    </button>
-                    {!!coverContent.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsEditingCover(false);
-                          void loadPreparationData();
-                        }}
-                        className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50"
-                      >
-                        취소
-                      </button>
+                          <TbDeviceFloppy size={16} />
+                          {savingPrep ? "저장 중..." : "단계 메모 저장"}
+                        </button>
+                        {stages[activeStage] && (
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingPrep(false)}
+                            className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                          >
+                            취소
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-gray-500">
+                            결과
+                          </span>
+                          {stageResult ? (
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                                stageResult === "PENDING"
+                                  ? "bg-gray-100 text-gray-600"
+                                  : "bg-[#3FB6B2]/15 text-[#237b78]"
+                              }`}
+                            >
+                              {HIRING_STAGE_RESULT_LABELS[stageResult]}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-500">
+                              미설정
+                            </span>
+                          )}
+                        </div>
+                        <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                            {stages[activeStage]?.note}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingPrep(true)}
+                          className="rounded-xl border border-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-[#2b8f8c] hover:bg-[#3FB6B2]/5"
+                        >
+                          수정하기
+                        </button>
+                      </div>
                     )}
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-                    <p className="text-xs font-semibold text-gray-500">
-                      메모 제목
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-gray-800">
-                      {coverQuestion}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-                    <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                      {coverContent}
-                    </p>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
 
-const PostingDocument = ({
-  sections,
-  techTags,
-}: {
-  sections: { title: string; text?: string | null }[];
-  techTags: string[];
-}) => (
-  <article className="rounded-3xl border border-gray-100 bg-white px-6 py-8 sm:px-10">
-    <div className="mx-auto max-w-3xl divide-y divide-gray-100">
-      {techTags.length > 0 && (
-        <div className="flex flex-wrap gap-2 pb-6">
-          {techTags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-lg bg-[#3FB6B2]/10 px-2.5 py-1 text-xs font-bold text-[#2ca9a1]"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-      {sections
-        .filter((section) => section.text)
-        .map((section) => (
-          <section key={section.title} className="py-9 first:pt-0 last:pb-0">
-            <h3 className="mb-4 flex items-center gap-2.5 text-lg font-extrabold text-gray-900">
-              <span aria-hidden className="h-5 w-1 rounded-full bg-[#3FB6B2]" />
-              {section.title}
-            </h3>
-            <PostingText text={section.text!} title={section.title} />
-          </section>
-        ))}
-    </div>
-  </article>
-);
+                <div className="space-y-3 rounded-2xl border bg-white p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-bold text-gray-900">
+                      자소서 메모
+                    </h3>
+                    {!isEditingCover && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingCover(true)}
+                        className="rounded-xl border border-[#3FB6B2] px-4 py-2 text-sm font-semibold text-[#2b8f8c] hover:bg-[#3FB6B2]/5"
+                      >
+                        수정하기
+                      </button>
+                    )}
+                  </div>
 
-const SectionDivider = ({ label }: { label: string }) => (
-  <div className="flex items-center gap-3 pt-2">
-    <span className="text-xs font-black uppercase tracking-widest text-gray-400">
-      {label}
-    </span>
-    <div className="flex-1 border-t border-gray-100" />
-  </div>
-);
-
-const DetailSection = ({ jd }: { jd: JobSummaryDetailView }) => {
-  const techTags = jd.techStackParsed?.length
-    ? jd.techStackParsed
-    : jd.techStack
-      ? jd.techStack
-          .split(/[,\n]/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
-
-  // LLM 없이 수집한 공고는 분석 항목이 모두 비고, summaryText 는 요약이 아니라 회사 소개
-  const hasStrategy = [
-    jd.idealCandidate,
-    jd.mustHaveSignals,
-    jd.considerations,
-    jd.preparationFocus,
-    jd.proofPointsAndMetrics,
-    jd.transferableStrengthsAndGapPlan,
-  ].some(Boolean);
-  const hasInterview = [jd.storyAngles, jd.insights, jd.questionsToAsk].some(
-    Boolean,
-  );
-
-  return (
-    <div className="space-y-6">
-      {jd.sourceUrl && (
-        <a
-          href={jd.sourceUrl}
-          onClick={() =>
-            recordJobEvent({
-              jobSummaryId: jd.id,
-              kind: "SOURCE_OPENED",
-              screen: "DETAIL",
-            })
-          }
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 w-fit rounded-2xl border border-[#3FB6B2]/30 bg-[#3FB6B2]/5 px-4 py-2.5 text-sm font-bold text-[#3FB6B2] transition-all hover:bg-[#3FB6B2]/10 hover:border-[#3FB6B2]/50"
-        >
-          <TbExternalLink size={16} />
-          원본 공고 보기
-        </a>
-      )}
-
-      <PostingDocument
-        techTags={techTags}
-        sections={[
-          ...(hasStrategy || hasInterview
-            ? [{ title: "요약", text: jd.summaryText }]
-            : []),
-          { title: "주요 업무", text: jd.responsibilities },
-          { title: "자격 요건", text: jd.requiredQualifications },
-          { title: "우대 사항", text: jd.preferredQualifications },
-          { title: "채용 절차", text: jd.recruitmentProcess },
-          { title: "혜택·복지", text: jd.benefits },
-          { title: "그 밖의 안내", text: jd.additionalInfo },
-          ...(hasStrategy || hasInterview
-            ? []
-            : [{ title: "회사 소개", text: jd.summaryText }]),
-        ]}
-      />
-
-      <CompanyInfoSection jobSummaryId={jd.id} />
-
-      {(jd.technicalContext || jd.keyChallenges) && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <Block
-            title="기술 맥락"
-            content={jd.technicalContext}
-            icon={TbCpu}
-            delay={400}
-          />
-          <Block
-            title="핵심 도전과제"
-            content={jd.keyChallenges}
-            icon={TbMountain}
-            delay={420}
-          />
-        </div>
-      )}
-
-      {/* 지원 전략 */}
-      {hasStrategy && (
-        <>
-          <SectionDivider label="지원 전략" />
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="col-span-1 md:col-span-2">
-              <Block
-                title="이상적인 후보자"
-                content={jd.idealCandidate}
-                icon={TbTarget}
-                delay={440}
-              />
-            </div>
-            <div className="col-span-1">
-              <Block
-                title="필수 신호"
-                content={jd.mustHaveSignals}
-                icon={TbShieldCheck}
-                delay={460}
-              />
-            </div>
-            <div className="col-span-1">
-              <Block
-                title="고려사항"
-                content={jd.considerations}
-                icon={TbAlertCircle}
-                delay={480}
-              />
-            </div>
-            <div className="col-span-1">
-              <Block
-                title="준비 포인트"
-                content={jd.preparationFocus}
-                icon={TbBulb}
-                delay={500}
-              />
-            </div>
-            <div className="col-span-1">
-              <Block
-                title="증명 포인트"
-                content={jd.proofPointsAndMetrics}
-                icon={TbDiscount}
-                useProofMetricsLayout
-                delay={520}
-              />
-            </div>
-            <div className="col-span-1 md:col-span-2">
-              <Block
-                title="강점 및 보완점"
-                content={jd.transferableStrengthsAndGapPlan}
-                icon={TbScale}
-                delay={540}
-              />
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* 면접 준비 */}
-      {hasInterview && (
-        <>
-          <SectionDivider label="면접 준비" />
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="col-span-1 md:col-span-2">
-              <Block
-                title="스토리 앵글"
-                content={jd.storyAngles}
-                icon={TbStars}
-                delay={560}
-              />
-            </div>
-            {jd.insights && (
-              <div className="col-span-1 md:col-span-2">
-                <Block
-                  title="인사이트"
-                  content={jd.insights}
-                  icon={TbEye}
-                  delay={580}
-                />
+                  {isEditingCover ? (
+                    <>
+                      <input
+                        value={coverQuestion}
+                        onChange={(e) => setCoverQuestion(e.target.value)}
+                        className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm"
+                        placeholder="메모 제목"
+                      />
+                      <textarea
+                        value={coverContent}
+                        onChange={(e) => setCoverContent(e.target.value)}
+                        className="min-h-[260px] w-full resize-y rounded-xl border border-gray-200 p-4 text-sm"
+                        placeholder="자소서 핵심 메시지, 사례, 숫자 근거 등을 정리해 주세요."
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={saveCoverLetter}
+                          disabled={savingCover}
+                          className="rounded-xl border border-[#3FB6B2] px-5 py-2.5 text-sm font-semibold text-[#3FB6B2] disabled:opacity-60"
+                        >
+                          {savingCover ? "저장 중..." : "자소서 메모 저장"}
+                        </button>
+                        {!!coverContent.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsEditingCover(false);
+                              void loadPreparationData();
+                            }}
+                            className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                          >
+                            취소
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                        <p className="text-xs font-semibold text-gray-500">
+                          메모 제목
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-gray-800">
+                          {coverQuestion}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                          {coverContent}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
-            <div className="col-span-1 md:col-span-2">
-              <Block
-                title="면접 질문"
-                content={jd.questionsToAsk}
-                icon={TbMessages}
-                delay={600}
-              />
-            </div>
           </div>
-        </>
-      )}
-    </div>
-  );
-};
-
-const highlightKeywords = (text: string) => {
-  const keywords = [
-    "Python",
-    "TypeScript",
-    "JavaScript",
-    "Java",
-    "Spring",
-    "React",
-    "Vue",
-    "Node.js",
-    "Go",
-    "C++",
-    "AWS",
-    "GCP",
-    "Docker",
-    "Kubernetes",
-    "CI/CD",
-    "Git",
-    "SQL",
-    "NoSQL",
-    "RDBMS",
-    "RESTful",
-    "API",
-    "AI",
-    "데이터",
-    "플랫폼",
-    "인프라",
-    "파이프라인",
-    "백엔드",
-    "프론트엔드",
-    "풀스택",
-    "아키텍처",
-    "글로벌",
-  ];
-
-  const escapeRegex = (value: string) =>
-    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const joined = keywords.map(escapeRegex).join("|");
-  const tokenRegex = new RegExp(`(${joined})`, "gi");
-  const isAsciiWordChar = (char: string) => /[A-Za-z0-9_]/.test(char);
-
-  const parts: Array<{ value: string; highlighted: boolean }> = [];
-  let lastIndex = 0;
-
-  for (const match of text.matchAll(tokenRegex)) {
-    const value = match[0];
-    const start = match.index ?? 0;
-    const end = start + value.length;
-    const prev = start > 0 ? text[start - 1] : "";
-    const next = end < text.length ? text[end] : "";
-
-    // Prevent false positives like 'tailwind' -> 'ai'.
-    if (isAsciiWordChar(prev) || isAsciiWordChar(next)) {
-      continue;
-    }
-
-    if (start > lastIndex) {
-      parts.push({ value: text.slice(lastIndex, start), highlighted: false });
-    }
-    parts.push({ value, highlighted: true });
-    lastIndex = end;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push({ value: text.slice(lastIndex), highlighted: false });
-  }
-
-  if (parts.length === 0) return <>{text}</>;
-
-  return (
-    <>
-      {parts.map((part, i) =>
-        part.highlighted ? (
-          <span
-            key={i}
-            className="inline-block px-1.5 py-0.5 mx-0.5 -my-0.5 align-baseline text-[13px] font-extrabold text-[#3FB6B2] bg-[#3FB6B2]/10 rounded-md shadow-sm ring-1 ring-[#3FB6B2]/20"
-          >
-            {part.value}
-          </span>
-        ) : (
-          part.value
-        ),
-      )}
-    </>
-  );
-};
-
-const parseProofMetricsSections = (content: string) => {
-  const lines = content
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-
-  const proofs: string[] = [];
-  const metrics: string[] = [];
-  let currentSection: "proof" | "metric" | null = null;
-
-  const pushToCurrent = (value: string) => {
-    if (!value) return;
-    if (currentSection === "metric") {
-      metrics.push(value);
-      return;
-    }
-    proofs.push(value);
-  };
-
-  for (const rawLine of lines) {
-    const cleanLine = rawLine.replace(/^[-•*]\s*/, "").trim();
-    if (!cleanLine) continue;
-
-    const bracketMatch = cleanLine.match(/^\[(.*?)\]\s*(.*)$/);
-    if (bracketMatch) {
-      const label = bracketMatch[1].trim();
-      const value = bracketMatch[2].trim();
-      if (/지표|metric/i.test(label)) {
-        currentSection = "metric";
-        if (value) metrics.push(value);
-        continue;
-      }
-      if (/증명|증거|proof/i.test(label)) {
-        currentSection = "proof";
-        if (value) proofs.push(value);
-        continue;
-      }
-    }
-
-    const labeledMatch = cleanLine.match(
-      /^(증명|증거|proof|지표|metric|metrics)\s*[:：]\s*(.+)$/i,
-    );
-    if (labeledMatch) {
-      const label = labeledMatch[1];
-      const value = labeledMatch[2].trim();
-      if (/지표|metric/i.test(label)) {
-        currentSection = "metric";
-        metrics.push(value);
-      } else {
-        currentSection = "proof";
-        proofs.push(value);
-      }
-      continue;
-    }
-
-    if (/^(증명|증거|proof)\s*[:：]?$/i.test(cleanLine)) {
-      currentSection = "proof";
-      continue;
-    }
-
-    if (/^(지표|metric|metrics)\s*[:：]?$/i.test(cleanLine)) {
-      currentSection = "metric";
-      continue;
-    }
-
-    pushToCurrent(cleanLine);
-  }
-
-  return { proofs, metrics };
-};
-
-const ProofList = ({ title, items }: { title: string; items: string[] }) =>
-  items.length > 0 && (
-    <div className="rounded-2xl bg-gray-50/80 p-4">
-      <div className="mb-2 text-sm font-extrabold text-gray-800">- {title}</div>
-      <ul className="space-y-2 pl-4">
-        {items.map((item, idx) => (
-          <li
-            key={idx}
-            className="text-[15px] leading-[1.6] text-gray-600 font-medium break-keep"
-          >
-            <span className="mr-1.5 text-[#3FB6B2]">-</span>
-            {highlightKeywords(item)}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
-const Block = ({
-  title,
-  content,
-  icon: Icon,
-  useProofMetricsLayout = false,
-  delay = 0,
-}: {
-  title: string;
-  content?: string | null;
-  icon?: ElementType;
-  useProofMetricsLayout?: boolean;
-  delay?: number;
-}) => {
-  if (!content) return null;
-
-  const lines = content.split("\n").filter((line) => line.trim() !== "");
-  const proofMetrics = useProofMetricsLayout
-    ? parseProofMetricsSections(content)
-    : null;
-
-  return (
-    <div
-      className="group flex flex-col h-full rounded-3xl border border-gray-100 bg-white p-7 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#3FB6B2]/40 hover:shadow-[0_8px_30px_-4px_rgba(63,182,178,0.15)] overflow-hidden relative"
-      style={{
-        animationDelay: `${delay}ms`,
-        animationFillMode: "both",
-        animationName: "fadeUp",
-        animationDuration: "0.6s",
-      }}
-    >
-      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#3FB6B2] to-[#6EC8A7] opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-
-      <div className="mb-5 flex items-center gap-3 text-xl font-bold text-gray-800">
-        {Icon && (
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3FB6B2]/10 to-[#6EC8A7]/10 text-2xl text-[#3FB6B2] transition-all duration-300 group-hover:scale-110 group-hover:bg-[#3FB6B2] group-hover:text-white group-hover:shadow-md">
-            <Icon />
-          </div>
-        )}
-        {title}
+          <DetailRatingPanel key={jd.id} jd={jd} />
+        </div>
       </div>
-      {useProofMetricsLayout && proofMetrics ? (
-        <div className="grow space-y-4">
-          <ProofList title="증명" items={proofMetrics.proofs} />
-          <ProofList title="지표" items={proofMetrics.metrics} />
-
-          {proofMetrics.proofs.length === 0 &&
-            proofMetrics.metrics.length === 0 && (
-              <ul className="space-y-4">
-                {lines.map((line, idx) => {
-                  const cleanLine = line.replace(/^[-•*]\s*/, "").trim();
-                  if (!cleanLine) return null;
-
-                  return (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-3.5 rounded-xl px-2 py-2 transition-colors hover:bg-gray-50/80 -mx-2"
-                    >
-                      <span className="mt-2.5 flex h-1.5 w-1.5 shrink-0 items-center justify-center rounded-full bg-[#3FB6B2]/40 ring-4 ring-[#3FB6B2]/10 transition-all duration-300 group-hover:bg-[#3FB6B2] group-hover:ring-[#3FB6B2]/20" />
-                      <div className="text-[15px] leading-[1.6] text-gray-600 font-medium break-keep">
-                        {highlightKeywords(cleanLine)}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-        </div>
-      ) : (
-        <div className="grow">
-          <PostingText text={content} />
-        </div>
-      )}
-      <style>{`
-        @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </div>
   );
 };

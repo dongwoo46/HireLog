@@ -4,13 +4,12 @@ import com.hirelog.api.common.exception.BusinessErrorCode
 import com.hirelog.api.common.exception.BusinessException
 import com.hirelog.api.job.application.summary.port.JobSearchPort
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
-import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.view.JobSummaryAdminView
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
-import com.hirelog.api.member.application.port.MemberQuery
-import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
+import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -33,36 +32,25 @@ import org.springframework.stereotype.Service
 class JobSummaryReadService(
     private val jobSummaryQuery: JobSummaryQuery,
     private val searchPort: JobSearchPort,
-    private val idResolver: PostingIdResolver,
+    private val conditionResolver: SearchConditionResolver,
     private val cardReader: JobCardReader,
-    private val preferenceService: JobPreferenceService,
-    private val memberQuery: MemberQuery,
+    private val recommendedReader: RecommendedPostingReader,
+    private val recommendationReader: RecommendationReader,
 ) {
     fun search(
         query: JobSummarySearchQuery,
         memberId: Long?,
     ): JobSummarySearchResult {
-        if (query.conditions.needsMember && memberId == null) {
-            throw BusinessException(BusinessErrorCode.LOGIN_REQUIRED)
+        val isRecommended = query.sortBy == SortBy.RECOMMENDED
+        if (memberId == null) {
+            if (query.conditions.needsMember || isRecommended) throw BusinessException(BusinessErrorCode.LOGIN_REQUIRED)
+            return searchPort.search(conditionResolver.resolve(query, null))
         }
-        val result = searchPort.search(resolve(query, memberId))
-        return if (memberId == null) result else result.copy(items = cardReader.attach(result.items, memberId))
+        val resolved = conditionResolver.resolve(query, memberId)
+        if (isRecommended) return recommendedReader.search(resolved, memberId)
+        val result = searchPort.search(resolved)
+        return result.copy(items = cardReader.attach(result.items, memberId, recommendationReader.readLatest(memberId)))
     }
-
-    private fun resolve(
-        query: JobSummarySearchQuery,
-        memberId: Long?,
-    ): JobSummarySearchQuery {
-        val conditions = query.conditions
-        if (conditions == JobCardConditions() && memberId == null) return query
-        return query.copy(
-            postingIds = idResolver.resolve(conditions, memberId),
-            skills = if (conditions.matchesMySkills) preferenceService.get(checkNotNull(memberId)).skills else null,
-            memberYears = if (conditions.matchesMyYears) yearsOf(checkNotNull(memberId)) else null,
-        )
-    }
-
-    private fun yearsOf(memberId: Long): IntRange = memberQuery.findDetailById(memberId)?.careerYears?.let { it..it } ?: IntRange.EMPTY
 
     fun searchTechStacks(
         keyword: String?,

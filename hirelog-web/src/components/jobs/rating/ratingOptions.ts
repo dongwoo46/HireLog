@@ -66,12 +66,29 @@ export const ASPECT_GROUPS: { title: string; aspects: AspectOption[] }[] = [
         ],
       },
       {
+        aspect: "FAME",
+        label: "이름값",
+        reasons: [
+          ["PROUD_NAME", "이름이 알려짐"],
+          ["UNKNOWN_NAME", "처음 듣는 회사"],
+        ],
+      },
+      {
         aspect: "CULTURE",
         label: "개발 문화·근무 환경",
         reasons: [
           ["FLEXIBLE_WORK", "유연한 근무"],
           ["GOOD_ENGINEERING", "개발 문화가 좋음"],
           ["LONG_HOURS", "일이 많아 보임"],
+        ],
+      },
+      {
+        aspect: "WORK_STYLE",
+        label: "재택·근무 시간",
+        reasons: [
+          ["REMOTE_OK", "재택 가능"],
+          ["FLEXIBLE_HOURS", "근무 시간이 자유로움"],
+          ["OFFICE_ONLY", "출근해야 함"],
         ],
       },
     ],
@@ -86,6 +103,23 @@ export const ASPECT_GROUPS: { title: string; aspects: AspectOption[] }[] = [
           ["BIGGER_SERVICE", "더 큰 서비스"],
           ["STRONGER_RESUME", "경력에 도움이 됨"],
           ["NO_BETTER_THAN_NOW", "지금과 비슷함"],
+        ],
+      },
+      {
+        aspect: "SCALE",
+        label: "다루는 규모",
+        reasons: [
+          ["BIG_TRAFFIC", "큰 트래픽을 다룸"],
+          ["SMALL_SCALE", "다루는 규모가 작음"],
+        ],
+      },
+      {
+        aspect: "ROLE",
+        label: "역할·직급",
+        reasons: [
+          ["LEADS_WORK", "일을 이끄는 자리"],
+          ["HIGHER_POSITION", "직급이 올라감"],
+          ["NARROW_ROLE", "맡는 범위가 좁음"],
         ],
       },
       {
@@ -104,36 +138,6 @@ export const ASPECT_GROUPS: { title: string; aspects: AspectOption[] }[] = [
           ["FAST_GROWING", "빠르게 크는 회사"],
           ["GOOD_COLLEAGUES", "배울 동료가 있음"],
           ["LITTLE_GROWTH", "성장이 더딤"],
-        ],
-      },
-    ],
-  },
-  {
-    title: "붙을 수 있나",
-    aspects: [
-      {
-        aspect: "DOCUMENT",
-        label: "서류",
-        reasons: [
-          ["MEETS_REQUIREMENTS", "요건을 충족함"],
-          ["LACKS_YEARS", "연차가 부족함"],
-          ["LACKS_SKILLS", "기술이 부족함"],
-        ],
-      },
-      {
-        aspect: "ASSIGNMENT",
-        label: "과제·코딩 테스트",
-        reasons: [
-          ["STRONG_AT_ASSIGNMENT", "과제에 자신 있음"],
-          ["WEAK_AT_CODING_TEST", "코딩 테스트가 부담됨"],
-        ],
-      },
-      {
-        aspect: "INTERVIEW",
-        label: "면접",
-        reasons: [
-          ["HAS_STORY", "보여 줄 경험이 있음"],
-          ["LACKS_STORY", "보여 줄 경험이 부족함"],
         ],
       },
     ],

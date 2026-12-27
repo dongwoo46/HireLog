@@ -1,0 +1,20 @@
+commit 664a7ee (session/job-detail-rating) · 데스크탑 dtest · 2026-12-27
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+[dslot] 칸 2/3 확보 · 부하 1.20 · 여유 메모리 25811MB (대기 0초)
+== 수집
+Ran 418 tests in 129.262s
+OK
+== API
+BUILD SUCCESSFUL in 3m 15s
+tests 1013 failures 0 errors 0 skipped 0
+== 웹
+tsc ok
+# tests 61
+# pass 61
+# fail 0
+✓ built in 4.16s
+
+== 900aead 뒤 다시 실행(2026-12-27)
+== 수집: Ran 429 tests, OK
+== API: tests 1018 failures 0 errors 0 skipped 0
+== 웹: pass 61 fail 0, tsc ok, built

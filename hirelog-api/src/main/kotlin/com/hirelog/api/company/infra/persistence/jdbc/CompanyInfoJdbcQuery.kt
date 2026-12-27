@@ -30,8 +30,13 @@ class CompanyInfoJdbcQuery(
                AND profile.external_id = candidate.detail #>> '{payload,company,company_id}'
              WHERE candidate.url = ? AND $COLLECTED
         """
+
+        // 국민연금에서 고른 우리 회사(CHOSEN)는 원티드가 없음. 목록과 검색에는 넣지 않음
         private const val FIND_BY_ID_SQL = """
-            SELECT profile.id, profile.name FROM company_profile profile WHERE profile.id = ? AND $COLLECTED
+            SELECT profile.id, profile.name FROM company_profile profile
+             WHERE profile.id = ? AND EXISTS (SELECT 1 FROM company_source_data data
+                     WHERE data.company_profile_id = profile.id
+                       AND data.source IN ('WANTED', 'CHOSEN') AND data.status = 'FETCHED')
         """
 
         // 검색어의 % 와 _ 도 글자 그대로 비교하려고 LIKE 대신 position 사용

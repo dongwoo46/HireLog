@@ -7,9 +7,11 @@ from typing import Any, Dict, List, NamedTuple, Optional
 from crawl.company_repository import (
     EXCLUDED_COMPANY_IDS_SQL,
     MAX_ERROR_LENGTH,
+    SOURCE_WANTED,
     save_source_data,
 )
 from crawl.database import connect
+from crawl.nps_match import with_former_name
 
 SOURCE_NPS = "NPS"
 # 국민연금 값으로 계산한 추정값
@@ -17,26 +19,60 @@ SOURCE_ESTIMATE = "ESTIMATE"
 SOURCE_FSC = "FSC"
 SOURCE_DART = "DART"
 SOURCE_VENTURE = "VENTURE"
+# 회원이 국민연금에서 고른 사업장. 원티드 값이 없는 회사의 대조 기준
+SOURCE_CHOSEN = "CHOSEN"
+
+# 같은 사업장을 고른 회원이 여럿이어도 번호에 이름과 주소가 들어 있어 값이 같음
+_SEED_CHOSEN_SQL = """
+WITH chosen AS (
+    SELECT DISTINCT ON (current_company_external_id)
+           current_company_external_id AS external_id, current_company_workplace AS workplace
+      FROM member_job_preference
+     WHERE current_company_workplace IS NOT NULL
+), added AS (
+    INSERT INTO company_profile (platform, external_id, name)
+    SELECT 'NPS', external_id, workplace ->> 'name' FROM chosen
+    ON CONFLICT (platform, external_id) DO NOTHING
+    RETURNING id, external_id
+)
+INSERT INTO company_source_data (company_profile_id, source, status, payload, fetched_at)
+SELECT added.id, 'CHOSEN', 'FETCHED', chosen.workplace, timezone('Asia/Seoul', now())
+  FROM added JOIN chosen USING (external_id)
+"""
 
 # 대조할 값을 주는 출처를 모은 회사만 고름. 모은 회사와 확인 못 한 회사는 30일마다 다시 읽음
+# 회원의 지금 회사. 관리자가 제외했어도 읽고, 먼저 읽음
+# 등록보다 먼저 «확인 못 함» 으로 끝난 출처는 30일을 기다리지 않음. 옛 이름을 적은 효과가 바로 나야 함
 _SELECT_TARGETS_SQL = f"""
-SELECT profile.id, profile.name,
+WITH current_company AS (
+    SELECT COALESCE(preference.current_company_profile_id, registered.id) AS profile_id,
+           max(preference.current_company_registered_at) AS registered_at,
+           max(preference.current_company_former_name) AS former_name
+      FROM member_job_preference preference
+      LEFT JOIN company_profile registered
+        ON registered.platform = CASE WHEN preference.current_company_workplace IS NULL THEN 'WANTED' ELSE 'NPS' END
+       AND registered.external_id = preference.current_company_external_id
+     GROUP BY 1
+)
+SELECT profile.id, profile.name, mine.former_name,
        (SELECT jsonb_object_agg(collected.source, collected.payload)
           FROM company_source_data collected
          WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED')
   FROM company_profile profile
   JOIN company_source_data basis
     ON basis.company_profile_id = profile.id
-   AND basis.source = %s AND basis.status = 'FETCHED'
+   AND basis.source = ANY(%s) AND basis.status = 'FETCHED'
   LEFT JOIN company_source_data own
     ON own.company_profile_id = profile.id AND own.source = %s
+  LEFT JOIN current_company mine ON mine.profile_id = profile.id
  WHERE (own.id IS NULL
     OR ((own.status = 'PENDING'
-         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days')
+         OR own.fetched_at < timezone('Asia/Seoul', now()) - interval '30 days'
+         OR (own.status = 'NO_MATCH' AND own.fetched_at < mine.registered_at))
         AND (own.attempt_count < 3
              OR own.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
-   AND profile.id NOT IN ({EXCLUDED_COMPANY_IDS_SQL})
- ORDER BY COALESCE(own.attempt_count, 0), own.fetched_at NULLS FIRST, profile.id DESC
+   AND (mine.profile_id IS NOT NULL OR profile.id NOT IN ({EXCLUDED_COMPANY_IDS_SQL}))
+ ORDER BY mine.profile_id IS NULL, COALESCE(own.attempt_count, 0), own.fetched_at NULLS FIRST, profile.id DESC
  LIMIT %s
 """
 # 이미 모은 값은 그대로 둠
@@ -87,13 +123,24 @@ class Lookup(NamedTuple):
     withdrawn: bool = False
 
 
+def seed_chosen_companies(dsn: str) -> None:
+    """고른 사업장의 company_profile 과 대조 기준. 이미 있으면 그대로."""
+    with connect(dsn) as connection:
+        connection.execute(_SEED_CHOSEN_SQL)
+
+
 def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[GovTarget]:
     """아직 읽지 않은 회사 먼저, 실패한 회사는 뒤로."""
+    # 원티드 값을 대조하는 출처는 고른 사업장도 읽음. 한 회사는 둘 중 하나만 가짐
+    bases = [basis, SOURCE_CHOSEN] if basis == SOURCE_WANTED else [basis]
     with connect(dsn) as connection:
         rows = connection.execute(
-            _SELECT_TARGETS_SQL, (basis, source, limit)
+            _SELECT_TARGETS_SQL, (bases, source, limit)
         ).fetchall()
-        return [GovTarget(*row) for row in rows]
+        return [
+            GovTarget(profile_id, with_former_name(name, former_name), payloads)
+            for profile_id, name, former_name, payloads in rows
+        ]
 
 
 def save_gov_data(

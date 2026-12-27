@@ -2,7 +2,8 @@
 preset = "default"
 # Dockerfile 의 Python 판. 적지 않으면 기계마다 깔린 판으로 판정
 python-version = "3.12"
-search-path = ["src"]
+# 시험을 돌리는 PYTHONPATH 와 같음
+search-path = ["src", "tests"]
 project-includes = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
 
 # 의존성을 깔지 않은 맥북과 CI 에서 새 파일의 import 가 막히지 않게 외부 패키지만 제외
@@ -36,6 +37,7 @@ ignore-missing-imports = [
   "redis.*",
   "requests.*",
   "sentence_transformers.*",
+  "sklearn.*",
   "symspellpy.*",
   "tiktoken.*",
   "torch.*",

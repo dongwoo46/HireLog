@@ -3,7 +3,8 @@ package com.hirelog.api.job.application.summary
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.job.application.summary.query.JobJudgement
-import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.job.application.summary.query.JudgedPosting
+import com.hirelog.api.job.application.summary.query.JudgementBasis
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import kotlin.math.roundToInt
@@ -22,7 +23,7 @@ class JobJudge(
     private val baseSalary = preference.baseSalary ?: currentCompany?.valueOf(CompanyMetricType.AVERAGE_SALARY)
 
     fun judge(
-        item: JobSummarySearchItem,
+        item: JudgedPosting,
         company: CompanyBriefView?,
     ): JobJudgement {
         val other = company?.takeIf { it.id != currentCompany?.id }
@@ -37,7 +38,15 @@ class JobJudge(
         )
     }
 
-    private fun yearsGap(item: JobSummarySearchItem): Int? {
+    fun basisOf(
+        item: JudgedPosting,
+        company: CompanyBriefView?,
+    ) = JudgementBasis(
+        domain = domainOf(item, company),
+        baseSalary = baseSalary.takeUnless { currentCompany != null && company?.id == currentCompany.id },
+    )
+
+    private fun yearsGap(item: JudgedPosting): Int? {
         val min = item.minYears
         if (careerYears == null || min == null) return null
         val max = item.maxYears ?: Int.MAX_VALUE
@@ -46,7 +55,7 @@ class JobJudge(
 
     /** 카드에 보이는 도메인과 같음. 회사에서 읽지 못하면 공고에 적힌 값 */
     private fun domainOf(
-        item: JobSummarySearchItem,
+        item: JudgedPosting,
         company: CompanyBriefView?,
     ): CompanyDomain? = company?.domain ?: CompanyDomain.entries.find { it.name == item.companyDomain }
 

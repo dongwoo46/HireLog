@@ -9,8 +9,8 @@
 | 1 | 새 공고 판별, 상세 수집, 1차 필터, 본문 저장, 기술 추출, LLM 투입 중단 | done | design.md | develop 에 머지 |
 | 2 | 직무 분류, 전체 공고 화면, 주 1회 마감·변경 확인 | done | job-category.md | develop 에 머지 |
 | 3 | 커리어 프로필, 초기 점수, 나를 위한 공고 화면, 평점, 모델·예측 기록, 알림 | in progress | job-rating-card.md, company-info.md | 평점, 저장 4단계, 카드와 필터 개발 끝. 초기 점수, 모델, 알림 남음 |
-| 4 | 머신러닝: 내 규칙, 닮은 공고, 취향 학습, 매일 검증 | todo | design.md |  |
-| 5 | 딥러닝: 공고 문장과 직무 분류 학습, 평점 100건부터 취향 학습 비교 | todo | design.md |  |
+| 4 | 머신러닝: 카테고리 순위 12개, 연봉 모델, 취향 학습, 알림 | in progress | ml-recommendation.md | 묶음 1(벡터, 커리어 파일, 추천 재료) 개발 |
+| 5 | 딥러닝: 공고 문장과 직무 분류 학습, 평점 100건부터 취향 학습 비교 | todo | ml-recommendation.md |  |
 | 6 | 지원 결과 기반 합격 가능성 | todo | design.md |  |
 
 ## 지금

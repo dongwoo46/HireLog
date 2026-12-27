@@ -81,6 +81,34 @@ class RunRepositoryDbTest(unittest.TestCase):
             repo.fetch_history(DSN, later.run_id), [{"last_candidate_id": 8}, {"n": 1}]
         )
 
+    def test_끝나지_못한_실행을_닫고_장애를_올린다(self):
+        repo.start_run(DSN)
+        repo.start_run(DSN, "recommend-vector")
+
+        repo.close_open_runs(DSN, "recommend-vector", _BLOCKED)
+        repo.close_open_runs(DSN, "recommend-vector", None)
+
+        self.assertEqual(
+            self.query(
+                "SELECT job_name, status, finished_at IS NOT NULL FROM pipeline_run ORDER BY id"
+            ),
+            [
+                ("wanted-crawl", "RUNNING", False),
+                ("recommend-vector", "FAILED", True),
+            ],
+        )
+        self.assertEqual(
+            self.query("SELECT source, type, occurrence_count FROM system_incident"),
+            [("recommend-vector", "BLOCKED", 1)],
+        )
+
+        repo.resolve_incidents(DSN, "wanted-crawl", ["BLOCKED"])
+        self.assertEqual(self.query("SELECT status FROM system_incident"), [("OPEN",)])
+        repo.resolve_incidents(DSN, "recommend-vector", ["BLOCKED"])
+        self.assertEqual(
+            self.query("SELECT status FROM system_incident"), [("RESOLVED",)]
+        )
+
     def test_작업마다_실행과_장애를_따로_남긴다(self):
         self.finish([_BLOCKED])
         run_id = repo.start_run(DSN, "company-gov").run_id
