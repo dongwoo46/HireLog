@@ -6,7 +6,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, FrozenSet, List, Optional
 
 import psycopg
 
@@ -54,6 +54,10 @@ class GovSource:
     basis: str
     open_client: Callable[[str], Any]
     lookup: Callable[[Any, GovTarget, date], Lookup]
+    # 이 출처에 자료가 없는 것이 정상인 이유. 확인 실패로 세지 않음
+    absent_reasons: FrozenSet[str] = frozenset()
+    # 그중 끝까지 조회해야 나오는 이유. 조회가 된다는 근거
+    read_reasons: FrozenSet[str] = frozenset()
 
 
 @dataclass
@@ -80,12 +84,25 @@ class GovResult:
     def succeeded(self) -> bool:
         return not (self.stopped or self.schema_changed or self.error_type)
 
-    @property
-    def looks_changed(self) -> bool:
+    def count_unmatched(self, absent_reasons: FrozenSet[str]) -> int:
+        """자료가 없는 것이 정상인 회사를 뺀 확인 실패"""
+        return sum(
+            count
+            for reason, count in self.no_match.items()
+            if reason not in absent_reasons
+        )
+
+    def looks_changed(self, absent_reasons: FrozenSet[str]) -> bool:
         """끝까지 읽은 회사가 없고 항목이 빠진 회사가 더 많음. «이름 없음» 은 항목이 그대로라는 근거가 아님"""
         has_read = bool(self.saved or self.unchanged)
         other_failures = sum(self.failures.values()) - self.schema_failed
-        others = sum(self.no_match.values()) + other_failures
+        # 자료가 있는 회사 한두 곳의 문제를 구조 변경으로 알리지 않음
+        ignored = (
+            absent_reasons
+            if self.schema_failed >= _MIN_SCHEMA_FAILURES
+            else frozenset()
+        )
+        others = self.count_unmatched(ignored) + other_failures
         return not has_read and self.schema_failed > others
 
     def metrics(self) -> Dict[str, Any]:
@@ -138,10 +155,10 @@ class _Round:
                 self._read_target(target)
                 if (
                     result.schema_failed >= _MIN_SCHEMA_FAILURES
-                    and result.looks_changed
+                    and result.looks_changed(self._source.absent_reasons)
                 ):
                     break
-            if result.looks_changed:
+            if result.looks_changed(self._source.absent_reasons):
                 result.schema_changed = result.schema_error
                 logger.error(
                     "[GOV_SCHEMA_CHANGED]",
@@ -211,7 +228,7 @@ class _Round:
 
 
 def judge_gov(source: GovSource, result: GovResult) -> Judgement:
-    looked_up = sum(result.no_match.values())
+    looked_up = result.count_unmatched(source.absent_reasons)
     checks = (
         (
             bool(result.stopped or result.error_type)
@@ -228,11 +245,7 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
         ),
         (
             result.saved == 0 and looked_up >= _MIN_LOOKUPS_TO_JUDGE,
-            Incident(
-                f"{source.code}_MATCH_LOW",
-                f"{source.label}에서 회사 {looked_up}곳을 찾았지만 같은 회사로 확인한 곳이 없어요.",
-                {"reasons": result.no_match},
-            ),
+            _match_incident(source, result, looked_up),
         ),
         (
             result.interrupted,
@@ -243,16 +256,32 @@ def judge_gov(source: GovSource, result: GovResult) -> Judgement:
             ),
         ),
     )
-    # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 회사 확인과 구조는 새로 저장한 회사로만 판단
-    read_proves = (f"{source.code}_FAILED", "RUN_INTERRUPTED")
     return Judgement(
         found=[incident for broken, incident in checks if broken],
         healthy=[
             incident.type
             for broken, incident in checks
-            if not broken
-            and (result.saved or (result.unchanged and incident.type in read_proves))
+            if not broken and _is_healthy(source, result, incident.type)
         ],
+    )
+
+
+def _is_healthy(source: GovSource, result: GovResult, incident_type: str) -> bool:
+    if result.saved:
+        return True
+    # 새 값이 없어도 끝까지 읽었으면 조회는 되는 것. 회사 확인과 구조는 새로 저장한 회사로만 판단
+    absent = bool(source.read_reasons & result.no_match.keys())
+    if incident_type == f"{source.code}_FAILED":
+        # 되풀이해 실패하는 회사가 있으면 «보고서 없음» 만으로 풀지 않음
+        return bool(result.unchanged) or (absent and not result.failed_again)
+    return incident_type == "RUN_INTERRUPTED" and (bool(result.unchanged) or absent)
+
+
+def _match_incident(source: GovSource, result: GovResult, looked_up: int) -> Incident:
+    return Incident(
+        f"{source.code}_MATCH_LOW",
+        f"{source.label}에서 회사 {looked_up}곳을 찾았지만 같은 회사로 확인한 곳이 없어요.",
+        {"reasons": result.no_match},
     )
 
 

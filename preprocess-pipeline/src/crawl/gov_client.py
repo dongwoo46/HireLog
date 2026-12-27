@@ -1,6 +1,6 @@
 # src/crawl/gov_client.py
 #
-# 공공데이터포털(apis.data.go.kr) 조회. 국민연금과 금융위가 함께 씀
+# 공공데이터포털(apis.data.go.kr) 조회. 국민연금과 금융위가 함께 씀. 요청과 오류는 OpenDART 도 씀
 #
 # 주의: 요청 주소에 인증키가 들어감. 예외와 로그에 주소를 남기지 않음
 
@@ -74,7 +74,7 @@ class DataGoKrClient:
         """전체 건수와 이 쪽의 줄. operation 은 서비스 이름까지 든 경로."""
         self._sleep(INTERVAL_SECONDS)
         name = _name(operation)
-        response = _read_json(name, self._get(operation, params)).get("response")
+        response = read_json(name, self._get(operation, params)).get("response")
         header, body = (
             (response.get("header"), response.get("body"))
             if isinstance(response, dict)
@@ -93,7 +93,6 @@ class DataGoKrClient:
         return int(body["totalCount"]), items or []
 
     def _get(self, operation: str, params: Row) -> str:
-        name = _name(operation)
         query = {
             "serviceKey": self._key,
             self._format_param: "json",
@@ -101,18 +100,21 @@ class DataGoKrClient:
             "numOfRows": _PAGE_SIZE,
             **params,
         }
-        try:
-            response = self._session.get(
-                f"{_BASE_URL}/{operation}", params=query, timeout=_TIMEOUT_SECONDS
-            )
-        except requests.RequestException as exc:
-            # 원인 예외의 메시지에 키가 든 주소가 있어 이어 붙이지 않음
-            raise GovApiError(f"{name}: {type(exc).__name__}") from None
-        if response.status_code in _STOP_STATUSES:
-            raise GovApiStoppedError(f"{name}: HTTP {response.status_code}")
-        if response.status_code != 200:
-            raise GovApiError(f"{name}: HTTP {response.status_code}")
-        return response.text
+        url = f"{_BASE_URL}/{operation}"
+        return fetch_text(self._session, _name(operation), url, query)
+
+
+def fetch_text(session: requests.Session, name: str, url: str, query: Row) -> str:
+    try:
+        response = session.get(url, params=query, timeout=_TIMEOUT_SECONDS)
+    except requests.RequestException as exc:
+        # 원인 예외의 메시지에 키가 든 주소가 있어 이어 붙이지 않음
+        raise GovApiError(f"{name}: {type(exc).__name__}") from None
+    if response.status_code in _STOP_STATUSES:
+        raise GovApiStoppedError(f"{name}: HTTP {response.status_code}")
+    if response.status_code != 200:
+        raise GovApiError(f"{name}: HTTP {response.status_code}")
+    return response.text
 
 
 def require(item: Row, keys: Tuple[str, ...]) -> Row:
@@ -126,7 +128,7 @@ def _name(operation: str) -> str:
     return operation.rsplit("/", 1)[-1]
 
 
-def _read_json(name: str, text: str) -> Row:
+def read_json(name: str, text: str) -> Row:
     try:
         parsed = json.loads(text)
     except ValueError as exc:

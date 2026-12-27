@@ -29,6 +29,7 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
         WantedCompanyReader::class,
         CompanyPensionReader::class,
         CompanyCorporationReader::class,
+        CompanyDisclosureReader::class,
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
     )
