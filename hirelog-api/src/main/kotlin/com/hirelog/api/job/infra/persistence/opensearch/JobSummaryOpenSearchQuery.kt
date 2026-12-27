@@ -63,6 +63,32 @@ class JobSummaryOpenSearchQuery(
         private const val BULLETS = "•-*·ㆍ■●▪✓–"
         private val EMPTY_RESULT =
             JobSummarySearchResult(items = emptyList(), size = 0, hasNext = false, nextCursor = null)
+
+        // mapToSearchItem 이 읽는 필드. 문서 전체는 벡터와 긴 본문까지 와서 800건에 34MB (지어낸 문서 실측)
+        private val CARD_FIELDS =
+            listOf(
+                Fields.ID,
+                Fields.BRAND_NAME,
+                Fields.BRAND_POSITION_NAME,
+                Fields.POSITION_CATEGORY_NAME,
+                Fields.CAREER_TYPE,
+                Fields.COMPANY_DOMAIN,
+                Fields.COMPANY_SIZE,
+                Fields.SUMMARY_TEXT,
+                Fields.TECH_STACK_PARSED,
+                Fields.TECH_STACK,
+                Fields.POSITION_NAME,
+                Fields.CAREER_YEARS,
+                Fields.MIN_YEARS,
+                Fields.MAX_YEARS,
+                Fields.LOCATION,
+                Fields.IS_REMOTE,
+                Fields.RESPONSIBILITIES,
+                Fields.REQUIRED_QUALIFICATIONS,
+                Fields.CREATED_AT,
+                Fields.POSTING_STATUS,
+                Fields.CLOSED_DATE,
+            )
         private val SEARCH_FIELDS =
             listOf(
                 Fields.POSITION_NAME,
@@ -178,6 +204,7 @@ class JobSummaryOpenSearchQuery(
                 .index(INDEX_NAME)
                 .query(buildQuery(query))
                 .size(query.size + 1)
+                .source { source -> source.filter { it.includes(CARD_FIELDS) } }
                 .sort(buildSort(query))
 
         if (cursor != null) {
@@ -494,7 +521,8 @@ class JobSummaryOpenSearchQuery(
     ): List<String> {
         val normalized = keyword?.trim()?.takeIf { it.isNotEmpty() }
         val query = normalized?.let(::buildTechStackQuery) ?: Query.of { q -> q.matchAll { it } }
-        val hits = searchOrNull(newestFirst(query, TECH_STACK_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
+        val request = newestFirst(query, TECH_STACK_CANDIDATE_LIMIT, listOf(Fields.TECH_STACK_PARSED))
+        val hits = searchOrNull(request)?.hits()?.hits().orEmpty()
 
         return hits
             .flatMap { (it.source()?.get(Fields.TECH_STACK_PARSED) as? List<*>).orEmpty() }
@@ -520,8 +548,7 @@ class JobSummaryOpenSearchQuery(
     private fun newestFirst(
         query: Query,
         size: Int,
-        /** 비우면 문서 전체를 읽음 */
-        fields: List<String> = emptyList(),
+        fields: List<String>,
     ): SearchRequest =
         SearchRequest
             .Builder()
@@ -540,7 +567,8 @@ class JobSummaryOpenSearchQuery(
         query: JobSummarySearchQuery,
         cursor: SearchCursor.Popular?,
     ): JobSummarySearchResult {
-        val hits = searchOrNull(newestFirst(buildQuery(query), POPULAR_CANDIDATE_LIMIT))?.hits()?.hits().orEmpty()
+        val request = newestFirst(buildQuery(query), POPULAR_CANDIDATE_LIMIT, CARD_FIELDS)
+        val hits = searchOrNull(request)?.hits()?.hits().orEmpty()
         val candidates =
             hits.mapNotNull { hit ->
                 @Suppress("UNCHECKED_CAST")
