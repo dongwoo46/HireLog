@@ -102,12 +102,13 @@ def unread_after(history: List[Dict[str, Any]], source_list: str) -> Optional[in
 
 def close_open_runs(
     dsn: str, job_name: str, incident: Optional[Incident] = None
-) -> None:
-    """결과를 못 남기고 끝난 실행을 실패로 닫음. 멈춘 까닭이 있으면 장애로 올림."""
+) -> bool:
+    """결과를 못 남기고 끝난 실행을 실패로 닫음. 멈춘 까닭이 있으면 장애로 올림. 닫은 것이 있으면 True."""
     with connect(dsn) as connection:
-        connection.execute(_CLOSE_OPEN_SQL, (job_name,))
+        closed = connection.execute(_CLOSE_OPEN_SQL, (job_name,)).rowcount
         if incident is not None:
             connection.execute(_RAISE_SQL, (job_name, Jsonb([incident._asdict()])))
+        return closed > 0
 
 
 def resolve_incidents(dsn: str, job_name: str, types: List[str]) -> None:

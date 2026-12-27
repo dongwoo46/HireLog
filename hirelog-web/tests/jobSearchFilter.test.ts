@@ -7,7 +7,11 @@ import {
 import { inJobGroup } from "../src/components/jobs/filterOptions.ts";
 import {
   parseSearchParams,
+  toggled,
   toSearchParams,
+  usedSort,
+  withJobGroup,
+  withSort,
 } from "../src/utils/jobSearchFilter.ts";
 
 test("모집 상태를 주소에 담고 다시 읽는다", () => {
@@ -38,6 +42,7 @@ test("새 조건을 주소에 담고 그대로 다시 읽는다", () => {
     employees: ["FROM_50"],
     sales: ["FROM_10B"],
     minSalary: 50_000_000,
+    recommendLevels: ["STRONG"],
   } as const;
   const parsed = parseSearchParams(
     toSearchParams(req as unknown as Parameters<typeof toSearchParams>[0]),
@@ -102,4 +107,53 @@ test("옛 주소의 값 하나짜리 조건도 고른 조건에 보이고 지울
   const labels = appliedFilters(req).map(({ label }) => label);
   for (const label of ["Backend", "Data", "A", "신입", "내 연차에 맞음"])
     assert.ok(labels.includes(label), `${label} 없음`);
+});
+
+test("주소에 순서가 없으면 추천순으로 열고, 있으면 그 순서를 지킨다", () => {
+  const sortOf = (query: string) =>
+    parseSearchParams(new URLSearchParams(query)).sortBy;
+
+  assert.equal(sortOf(""), "RECOMMENDED");
+  assert.equal(sortOf("sortBy=CREATED_AT_DESC"), "CREATED_AT_DESC");
+});
+
+test("서버가 최신순으로 바꾸는 조건이면 화면도 최신순으로 보이고, 순서를 고르면 그 조건을 지운다", () => {
+  const closed = { sortBy: "RECOMMENDED", postingStatus: "CLOSED" } as const;
+  const openEnded = {
+    sortBy: "DEADLINE_ASC",
+    postingStatus: "OPEN",
+    deadline: "OPEN_ENDED",
+  } as const;
+  assert.equal(usedSort(closed), "CREATED_AT_DESC");
+  assert.equal(usedSort(openEnded), "CREATED_AT_DESC");
+  assert.equal(usedSort({ ...closed, postingStatus: "OPEN" }), "RECOMMENDED");
+
+  assert.equal(withSort(closed, "RECOMMENDED").postingStatus, undefined);
+  assert.equal(withSort(openEnded, "DEADLINE_ASC").deadline, undefined);
+  assert.equal(withSort(openEnded, "RECOMMENDED").deadline, "OPEN_ENDED");
+  assert.equal(
+    withSort({ recommendCategory: "PAY" }, "CREATED_AT_DESC").recommendCategory,
+    undefined,
+  );
+});
+
+test("추천 단계와 직군을 바꾸고 고른 조건에서 하나씩 지운다", () => {
+  assert.deepEqual(toggled(["STRONG"], "RECOMMENDED"), [
+    "STRONG",
+    "RECOMMENDED",
+  ]);
+  assert.equal(toggled(["STRONG"], "STRONG"), undefined);
+  assert.deepEqual(withJobGroup({ positionNames: ["PM"] }, "DEVELOPMENT"), {
+    positionNames: undefined,
+    jobGroup: "DEVELOPMENT",
+  });
+
+  const applied = appliedFilters({
+    recommendLevels: ["STRONG", "RECOMMENDED"],
+  });
+  assert.deepEqual(
+    applied.map(({ label }) => label),
+    ["추천 단계: 강추", "추천 단계: 추천"],
+  );
+  assert.deepEqual(applied[0].next.recommendLevels, ["RECOMMENDED"]);
 });

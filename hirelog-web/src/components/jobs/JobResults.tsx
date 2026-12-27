@@ -4,7 +4,10 @@ import type {
   JobSummarySearchReq,
   JobSummaryView,
 } from "../../types/jobSummary";
+import type { RecommendComputeState } from "../../hooks/useRecommendCompute";
 import type { RankingView } from "../../types/recommendation";
+import { unrankedReason } from "../../utils/recommendCompute";
+import { usedSort } from "../../utils/jobSearchFilter";
 import { appliedFilters } from "./filterLabels";
 import { JobCardList } from "./JobCardList";
 import { PreferenceHint } from "./PreferenceHint";
@@ -21,6 +24,7 @@ interface Props {
   onRetryMore: () => void;
   sentinelRef: RefObject<HTMLDivElement | null>;
   ranking: RankingView | null;
+  recommend: RecommendComputeState;
   onReload: () => void;
 }
 
@@ -33,6 +37,12 @@ const Message = ({ children }: { children: ReactNode }) => (
 const NoMatch = ({ req }: Pick<Props, "req">) => (
   <Message>
     조건에 맞는 공고가 없어요. 조건을 줄여 보세요.
+    {req.recommendLevels && (
+      <>
+        <br />
+        추천 단계는 추천을 계산한 모집 중 공고에만 있어요.
+      </>
+    )}
     {(req.matchesMySkills || req.matchesMyYears) && (
       <>
         <br />내 기술과 연차를 적지 않았으면 맞는 공고도 없어요.{" "}
@@ -43,6 +53,25 @@ const NoMatch = ({ req }: Pick<Props, "req">) => (
     )}
   </Message>
 );
+
+/** 보일 공고가 없는 까닭 */
+const EmptyList = ({
+  req,
+  isLoading,
+  hasFailed,
+  unranked,
+}: Pick<Props, "req" | "isLoading" | "hasFailed"> & {
+  /** 추천 순위가 없는 까닭. 있으면 null */
+  unranked: string | null;
+}) => {
+  if (isLoading) return <Message>공고를 불러오는 중이에요.</Message>;
+  if (hasFailed)
+    return (
+      <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
+    );
+  if (req.recommendLevels && unranked) return <Message>{unranked}</Message>;
+  return <NoMatch req={req} />;
+};
 
 const ListEnd = ({
   isFetchingMore,
@@ -83,22 +112,32 @@ export const JobResults = ({
   hasNext,
   sentinelRef,
   ranking,
+  recommend,
   onReload,
   ...more
 }: Props) => (
   <>
     <PreferenceHint />
-    <RankingNotice ranking={ranking} onReload={onReload} />
-    {isLoading && <Message>공고를 불러오는 중이에요.</Message>}
-    {hasFailed && (
-      <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
+    {ranking && (
+      <RankingNotice
+        ranking={ranking}
+        recommend={recommend}
+        onReload={onReload}
+      />
     )}
-    {!isLoading && !hasFailed && jds.length === 0 && <NoMatch req={req} />}
+    {jds.length === 0 && (
+      <EmptyList
+        req={req}
+        isLoading={isLoading}
+        hasFailed={hasFailed}
+        unranked={unrankedReason(recommend.compute)}
+      />
+    )}
     {jds.length > 0 && (
       <JobCardList
         jds={jds}
         screen="LIST"
-        sortBy={req.sortBy}
+        sortBy={usedSort(req)}
         filtered={Boolean(req.keyword) || appliedFilters(req).length > 0}
       />
     )}

@@ -11,6 +11,8 @@ data class PostingScore(
     val jobGroup: JobGroup?,
     val isOpen: Boolean,
     val scores: Map<RecommendCategory, Double>,
+    /** 요구 연차가 «준비가 필요함» 으로 알릴 만큼 많은지 */
+    val isShortOfYears: Boolean = false,
 )
 
 /** 화면에 보일 점수의 근거. 줄 세우는 데는 쓰지 않아 보이는 공고만 읽음 */
@@ -81,6 +83,8 @@ class RecommendationBoard(
 
     fun levelOf(jobSummaryId: Long): RecommendLevel? = levels[jobSummaryId]
 
+    fun idsAt(chosen: Set<RecommendLevel>): Set<Long> = levels.filterValues { it in chosen }.keys
+
     /** 카테고리마다 종합을 올리거나 내린 만큼. 모르는 카테고리는 없음 */
     fun effectsOf(posting: PostingScore): Map<RecommendCategory, Double> =
         posting.scores.mapValues { (category, score) -> weights.shareOf(category) * (score - MIDDLE) }
@@ -111,7 +115,7 @@ class RecommendationBoard(
 
     private fun isFitting(posting: PostingScore): Boolean {
         val known = REQUIRED.mapNotNull { posting.scores[it] }
-        return known.isNotEmpty() && known.none { it < MIDDLE }
+        return !posting.isShortOfYears && known.isNotEmpty() && known.none { it < MIDDLE }
     }
 
     private fun isLiked(posting: PostingScore): Boolean {

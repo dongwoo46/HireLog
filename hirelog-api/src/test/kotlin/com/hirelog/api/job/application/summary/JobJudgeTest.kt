@@ -67,6 +67,15 @@ class JobJudgeTest {
     }
 
     @Test
+    @DisplayName("분류하지 못한 도메인(기타)은 모르는 값으로 본다")
+    fun treatsOtherAsUnknown() {
+        val judge = JobJudge(JobPreference(), null, null)
+        val posting = item().copy(companyDomain = "OTHER")
+        assertThat(judge.basisOf(posting, null).domain).isNull()
+        assertThat(judge.basisOf(posting, company(2, CompanyDomain.GAME)).domain).isEqualTo(CompanyDomain.GAME)
+    }
+
+    @Test
     @DisplayName("기술은 대소문자를 가리지 않고 공고에 적힌 이름으로 보여준다")
     fun matchesSkills() {
         val judge = JobJudge(JobPreference(skills = listOf("kotlin", "Kafka")), null, null)

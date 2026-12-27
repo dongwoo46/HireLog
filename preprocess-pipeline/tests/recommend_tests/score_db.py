@@ -29,9 +29,10 @@ _USED_MIGRATIONS = (
     "add_taste_to_recommend_model",
     "add_uncertainty_to_recommend_prediction",
     "drop_career_vectors_from_member_career_profile",
+    "create_recommend_request",
 )
 _TABLES_SQL = """
-DROP TABLE IF EXISTS recommend_prediction, recommend_model, recommend_feature, member_career_profile,
+DROP TABLE IF EXISTS recommend_request, recommend_prediction, recommend_model, recommend_feature, member_career_profile,
        member_company_interest, member_recommend_weight, member_job_summary, member_job_event, job_text_vector, job_summary, member, pipeline_run, system_incident,
        crawl_candidate CASCADE;
 CREATE TABLE member (id BIGINT PRIMARY KEY, status TEXT NOT NULL);

@@ -14,5 +14,8 @@ enum class NotificationType {
     SYSTEM_INCIDENT,
 
     // 관리자용 수집 성공 알림
-    CRAWL_SUCCEEDED
+    CRAWL_SUCCEEDED,
+
+    // 회원이 누른 추천 계산이 끝남
+    RECOMMEND_COMPUTED,
 }

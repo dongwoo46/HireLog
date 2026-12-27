@@ -35,6 +35,7 @@ class RecommendedPostingReader(
         val keys =
             searchPort
                 .findIds(query.copy(postingStatus = PostingStatus.OPEN, cursor = null))
+                .filter { query.recommendLevels.isEmpty() || board.levelOf(it) in query.recommendLevels }
                 .map { board.keyOf(it, query.recommendCategory) }
                 .filter { cursor == null || it < cursor.key }
                 .sortedDescending()
@@ -48,6 +49,7 @@ class RecommendedPostingReader(
             ranking =
                 RankingView(
                     computedAt = reader.findCheckedTime(board.asOf),
+                    rankedUntil = board.asOf,
                     isOutdated = cursor != null && reader.isOutdated(memberId, board),
                     ratingCount = board.taste?.ratingCount ?: 0,
                 ),

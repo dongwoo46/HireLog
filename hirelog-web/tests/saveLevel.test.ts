@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -26,6 +27,9 @@ const { useCompanyInterestStore } = await vite.ssrLoadModule(
 const { useBookmark } = await vite.ssrLoadModule("/src/hooks/useBookmark.ts");
 const { JobSummaryCard } = await vite.ssrLoadModule(
   "/src/components/JobSummaryCard.tsx",
+);
+const { JobResults } = await vite.ssrLoadModule(
+  "/src/components/jobs/JobResults.tsx",
 );
 const { default: JobSummaryListPage } = await vite.ssrLoadModule(
   "/src/pages/JobSummaryListPage.tsx",
@@ -65,7 +69,11 @@ const posting = (extra: Partial<JobSummaryView> = {}): JobSummaryView => ({
 
 const render = (element: ReactElement) =>
   renderToString(
-    createElement(MemoryRouter, { initialEntries: ["/jd"] }, element),
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(MemoryRouter, { initialEntries: ["/jd"] }, element),
+    ),
   );
 
 type Bookmark = ReturnType<typeof useBookmark>;
@@ -208,6 +216,32 @@ test("목록 화면은 필터와 이어서 평가하기를 보인다", () => {
     "/jd/rate",
   ])
     assert.ok(html.includes(text), `${text} 없음`);
+});
+
+test("추천 단계로 0건이면 계산한 적이 없는 것과 맞는 공고가 없는 것을 다르게 알린다", () => {
+  const emptyList = (recommendLevels?: string[], rankedUntil?: string | null) =>
+    render(
+      createElement(JobResults, {
+        req: { sortBy: "CREATED_AT_DESC", recommendLevels },
+        jds: [],
+        ranking: null,
+        // undefined 는 상태를 읽지 못한 것
+        recommend: {
+          compute:
+            rankedUntil === undefined
+              ? undefined
+              : { hasProfile: true, rankedUntil },
+        },
+      }),
+    );
+  const notComputed = "아직 추천을 계산하지 않았어요";
+  const noMatch = "조건에 맞는 공고가 없어요";
+
+  assert.ok(emptyList(["STRONG"], null).includes(notComputed));
+  assert.ok(!emptyList(["STRONG"]).includes(notComputed));
+  const ranked = emptyList(["STRONG"], "2026-12-28T00:41:10");
+  assert.ok(ranked.includes(noMatch) && !ranked.includes(notComputed));
+  assert.ok(emptyList(undefined, null).includes(noMatch));
 });
 
 test("목록의 필터는 스크롤을 따라오고, 긴 필터는 안에서 스크롤한다", () => {

@@ -4,5 +4,6 @@ enum class NotificationReferenceType {
     JOB_SUMMARY,
     USER_REQUEST,
     SYSTEM_INCIDENT,
-    PIPELINE_RUN
+    PIPELINE_RUN,
+    RECOMMENDATION,
 }

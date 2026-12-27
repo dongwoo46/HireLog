@@ -17,6 +17,7 @@ import com.hirelog.api.recommend.domain.LearnedTaste
 import com.hirelog.api.recommend.domain.PostingReason
 import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendLevel
 import com.hirelog.api.recommend.domain.RecommendWeights
 import io.mockk.every
 import io.mockk.mockk
@@ -89,7 +90,10 @@ class RecommendedPostingReaderTest {
         (1L..950L).forEach { store.rows += Triple(first, it, it / 1000.0) }
     }
 
-    private fun readAll(betweenPages: (Int) -> Unit = {}): List<Long> {
+    private fun readAll(
+        query: JobSummarySearchQuery = this.query,
+        betweenPages: (Int) -> Unit = {},
+    ): List<Long> {
         val ids = mutableListOf<Long>()
         var cursor: String? = null
         var page = 0
@@ -123,6 +127,21 @@ class RecommendedPostingReaderTest {
 
         assertThat(during).isEqualTo(before)
         assertThat(readAll()).isNotEqualTo(before)
+    }
+
+    @Test
+    @DisplayName("강추만 골라 끝까지 내려도 도중에 다시 계산된 순위와 상관없이 한 번씩만 나온다")
+    fun filtersByLevel() {
+        val strong = query.copy(recommendLevels = setOf(RecommendLevel.STRONG))
+
+        val ids =
+            readAll(strong) { page ->
+                if (page == 1) (1L..1000L).forEach { store.rows += Triple(first.plusHours(1), it, 1 - it / 1000.0) }
+            }
+
+        // 점수가 있는 950건의 위 5퍼센트
+        assertThat(ids).isEqualTo((950L downTo 903L).toList())
+        assertThat(readAll(strong).first()).isEqualTo(1L)
     }
 
     @Test

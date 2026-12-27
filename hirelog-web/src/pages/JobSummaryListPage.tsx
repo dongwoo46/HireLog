@@ -5,39 +5,20 @@ import { Modal } from "../components/common/Modal";
 import { JobSummarySearch } from "../components/JobSummarySearch";
 import { AppliedFilters } from "../components/jobs/AppliedFilters";
 import { appliedFilters } from "../components/jobs/filterLabels";
-import { InlineSelect } from "../components/jobs/InlineSelect";
 import { JobFilterPanel } from "../components/jobs/JobFilterPanel";
 import { JobResults } from "../components/jobs/JobResults";
 import { MyJobsBoard } from "../components/jobs/MyJobsBoard";
+import { RecommendBar, SortBar } from "../components/jobs/SortBar";
 import { RagChatModal } from "../components/rag/RagChatModal";
 import { useJobSearch } from "../hooks/useJobSearch";
+import { useRecommendCompute } from "../hooks/useRecommendCompute";
 import type { JobSummarySearchReq } from "../types/jobSummary";
-import {
-  RECOMMEND_CATEGORIES,
-  type RecommendCategory,
-} from "../types/recommendation";
 import {
   parseSearchParams,
   RECOMMENDED_SORT,
   toSearchParams,
+  usedSort,
 } from "../utils/jobSearchFilter";
-import { CATEGORY_LABELS } from "../utils/recommendation";
-
-const SORTS = [
-  { value: RECOMMENDED_SORT, label: "추천순" },
-  { value: "DEADLINE_ASC", label: "마감 임박순" },
-  { value: "SAVE_COUNT_DESC", label: "북마크순" },
-  { value: "CREATED_AT_ASC", label: "오래된순" },
-] as const;
-
-type Sort = (typeof SORTS)[number]["value"];
-
-const CATEGORY_OPTIONS = RECOMMEND_CATEGORIES.map((value) => ({
-  value,
-  label: CATEGORY_LABELS[value],
-}));
-
-const DEFAULT_SORT = "CREATED_AT_DESC";
 
 interface ToolbarProps {
   req: JobSummarySearchReq;
@@ -47,46 +28,23 @@ interface ToolbarProps {
 
 const Toolbar = ({ req, onChange, onOpenFilter }: ToolbarProps) => {
   const count = appliedFilters(req).length;
-  const sort = SORTS.find(({ value }) => value === req.sortBy)?.value;
   return (
-    <div className="mb-3 flex items-start gap-3">
-      <button
-        type="button"
-        onClick={onOpenFilter}
-        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-700 lg:hidden"
-      >
-        <TbAdjustmentsHorizontal size={17} />
-        필터{count > 0 && ` ${count}`}
-      </button>
-      <div className="min-w-0 flex-1 pt-1">
-        <AppliedFilters req={req} onChange={onChange} />
+    <div className="mb-3 space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenFilter}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-700 lg:hidden"
+        >
+          <TbAdjustmentsHorizontal size={17} />
+          필터{count > 0 && ` ${count}`}
+        </button>
+        <SortBar req={req} onChange={onChange} />
       </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-x-3 pt-1.5">
-        {sort === RECOMMENDED_SORT && (
-          <InlineSelect<RecommendCategory>
-            label="추천 기준"
-            allLabel="종합"
-            options={CATEGORY_OPTIONS}
-            value={req.recommendCategory}
-            onChange={(recommendCategory) =>
-              onChange({ ...req, recommendCategory })
-            }
-          />
-        )}
-        <InlineSelect<Sort>
-          label="정렬"
-          allLabel="최신순"
-          options={SORTS}
-          value={sort}
-          onChange={(sortBy) =>
-            onChange({
-              ...req,
-              sortBy: sortBy ?? DEFAULT_SORT,
-              recommendCategory: undefined,
-            })
-          }
-        />
-      </div>
+      {usedSort(req) === RECOMMENDED_SORT && (
+        <RecommendBar req={req} onChange={onChange} />
+      )}
+      <AppliedFilters req={req} onChange={onChange} />
     </div>
   );
 };
@@ -103,6 +61,9 @@ const JobSummaryListPage = () => {
     [queryKey],
   );
   const { markUnsaved, ...search } = useJobSearch(req);
+  const recommend = useRecommendCompute(
+    usedSort(req) === RECOMMENDED_SORT || Boolean(req.recommendLevels),
+  );
   const change = (next: JobSummarySearchReq) =>
     setSearchParams(toSearchParams(next));
 
@@ -142,7 +103,7 @@ const JobSummaryListPage = () => {
               onChange={change}
               onOpenFilter={() => setIsFilterOpen(true)}
             />
-            <JobResults req={req} {...search} />
+            <JobResults req={req} recommend={recommend} {...search} />
           </section>
         </div>
       </div>

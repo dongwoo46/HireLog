@@ -1,5 +1,6 @@
 import type { Recommendation } from "../../types/recommendation";
 import {
+  lacksInfo,
   LEVEL_LABELS,
   mainReasons,
   readinessLabel,
@@ -30,6 +31,9 @@ export const RecommendationReasons = ({ recommendation }: Props) => {
     <div className="space-y-1.5 rounded-lg border border-[#3FB6B2]/30 px-3 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <RecommendLevelBadge recommendation={recommendation} />
+        {lacksInfo(recommendation) && (
+          <span className="text-gray-500">정보 부족</span>
+        )}
         {readiness && (
           <span className="font-semibold text-gray-700">{readiness}</span>
         )}

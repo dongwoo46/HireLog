@@ -4,6 +4,7 @@ import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendLevel
 import java.time.LocalDate
 
 data class JobSummarySearchQuery(
@@ -37,6 +38,8 @@ data class JobSummarySearchQuery(
     val conditions: JobCardConditions = JobCardConditions(),
     /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
     val recommendCategory: RecommendCategory? = null,
+    /** 고른 추천 단계의 공고만. 비우면 가리지 않음 */
+    val recommendLevels: Set<RecommendLevel> = emptySet(),
     /** conditions 를 DB 에서 푼 결과 */
     val postingIds: PostingIdFilter = PostingIdFilter(),
     /** 이 기술과 MIN_SKILL_MATCHES 개 이상 겹치는 공고 */
