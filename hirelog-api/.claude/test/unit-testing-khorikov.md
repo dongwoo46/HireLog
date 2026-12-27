@@ -143,7 +143,6 @@ fun createSummaryMock(id: Long): JobSummary = mockk(relaxed = true) {
 ```
 
 `mockk(relaxed = true)` 주의:
-- `enum` 타입 필드는 반드시 명시 (`careerType`, ...)
 - `LocalDateTime` 필드도 명시 (`.format()` 호출이 있으므로)
 - `insight`는 `JobSummaryInsight.empty()`로 실제 객체 제공
 

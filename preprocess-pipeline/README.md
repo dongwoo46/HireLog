@@ -50,7 +50,6 @@ pip uninstall paddlepaddle paddleocr -y
 
   UI / 메타 / boilerplate 문구 제거
 
-
 ### 7️. 라인 타입 분류
 
 - `header` / `bullet` / `body` / `noise`
@@ -69,8 +68,6 @@ pip uninstall paddlepaddle paddleocr -y
 ---
 
 ### 🎯 핵심 원칙
-- OCR 결과는 신뢰하지 않는다
-- 단계별 책임을 명확히 분리한다
 - 애매한 경우는 보수적으로 처리한다
 - LLM에는 정제된 JD만 전달한다
 
