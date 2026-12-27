@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from crawl import gov_repository as repo
 from crawl.company_repository import (
@@ -235,10 +236,6 @@ class GovRepositoryDbTest(unittest.TestCase):
         repo.save_no_match(DSN, first, "FSC", "NAME_NOT_FOUND")
         self.assertEqual(self.targets("FSC", "NPS"), [])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def work_at(self, profile_id=None, external_id=None, former_name=None):
         """지금 막 등록한 지금 회사"""
         self.query(
@@ -297,3 +294,65 @@ if __name__ == "__main__":
             repo.record_gov_failure(DSN, profile_id, "NPS", "timeout")
 
         self.assertEqual(self.ids(), [])
+
+    def choose(self, external_id="111111-0123456789abcdef", name="(주)가나"):
+        """국민연금에서 사업장을 골라 막 등록한 회원"""
+        workplace = {
+            "name": name,
+            "businessNo": "111111",
+            "address": "서울특별시 관악구 관악로",
+        }
+        self.query(
+            "WITH added AS (INSERT INTO member (role) VALUES ('USER') RETURNING id)"
+            " INSERT INTO member_job_preference (member_id, skills, wanted_domains,"
+            " avoided_domains, current_company_external_id, current_company_workplace,"
+            " current_company_registered_at, created_at, updated_at)"
+            " SELECT id, '[]', '[]', '[]', %s, %s, timezone('Asia/Seoul', now()), now(), now()"
+            " FROM added RETURNING member_id",
+            external_id,
+            Jsonb(workplace),
+        )
+        return workplace
+
+    def test_고른_사업장은_프로필과_대조_기준을_한_번만_만든다(self):
+        workplace = self.choose()
+        self.choose()
+
+        repo.seed_chosen_companies(DSN)
+        repo.seed_chosen_companies(DSN)
+
+        self.assertEqual(
+            self.query(
+                "SELECT platform, external_id, name, source, status, payload"
+                " FROM company_profile p JOIN company_source_data d ON d.company_profile_id = p.id"
+            ),
+            [
+                (
+                    "NPS",
+                    "111111-0123456789abcdef",
+                    "(주)가나",
+                    "CHOSEN",
+                    "FETCHED",
+                    workplace,
+                )
+            ],
+        )
+
+    def test_고른_사업장은_원티드_없이_국민연금과_벤처를_읽고_맨_앞이다(self):
+        collected = self.add("1")
+        workplace = self.choose()
+        repo.seed_chosen_companies(DSN)
+
+        for source in ("NPS", "VENTURE"):
+            found = self.targets(source)
+            self.assertEqual([t.name for t in found], ["(주)가나", "회사"], source)
+            self.assertEqual(found[0].payloads, {"CHOSEN": workplace})
+            self.assertEqual(found[1].profile_id, collected)
+        # 금융위는 국민연금을 확인한 뒤
+        self.assertEqual(self.targets("FSC", "NPS"), [])
+        repo.save_gov_data(DSN, self.targets()[0].profile_id, {"NPS": NPS})
+        self.assertEqual([t.name for t in self.targets("FSC", "NPS")], ["(주)가나"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -144,6 +144,18 @@ class CompanyRepositoryDbTest(unittest.TestCase):
         self.assertEqual(self.ids(), ["30", "10"])
         self.assertEqual(self.ids(limit=1), ["30"])
 
+    def test_국민연금에서_고른_사업장은_원티드에서_읽지_않는다(self):
+        self.execute(
+            "WITH added AS (INSERT INTO member (role) VALUES ('USER') RETURNING id)"
+            " INSERT INTO member_job_preference (member_id, skills, wanted_domains,"
+            " avoided_domains, current_company_external_id, current_company_workplace,"
+            " created_at, updated_at)"
+            " SELECT id, '[]', '[]', '[]', '111111-0123456789abcdef', '{}'::jsonb, now(), now()"
+            " FROM added"
+        )
+
+        self.assertEqual(repo.fetch_company_targets(DSN, 10), [])
+
     def test_등록한_회사에_공고가_있으면_한_번만_고르고_공고의_이름을_쓴다(self):
         self.add_posting(1, 10, name="공고회사")
         self.add_posting(2, 20)

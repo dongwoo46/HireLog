@@ -40,7 +40,7 @@ WITH posted AS (
 ), registered AS (
     SELECT DISTINCT current_company_external_id AS external_id
       FROM member_job_preference
-     WHERE current_company_external_id IS NOT NULL
+     WHERE current_company_external_id IS NOT NULL AND current_company_workplace IS NULL
 ), wanted AS (
     SELECT external_id, COALESCE(posted.name, '') AS name, posted.latest_id,
            registered.external_id IS NOT NULL AS is_registered

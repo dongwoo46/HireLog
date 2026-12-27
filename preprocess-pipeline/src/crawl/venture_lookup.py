@@ -9,6 +9,7 @@ from typing import Any, Dict, FrozenSet, List, Tuple
 from crawl.company_repository import SOURCE_WANTED
 from crawl.gov_client import Row
 from crawl.gov_repository import (
+    SOURCE_CHOSEN,
     SOURCE_FSC,
     SOURCE_NPS,
     SOURCE_VENTURE,
@@ -105,15 +106,20 @@ def _addresses_of(payloads: _Payloads) -> List[str]:
     """이미 같은 회사로 확인한 출처의 주소. 본사와 사무실이 다를 수 있어 모두 봄"""
     workplace = payloads.get(SOURCE_NPS, {}).get("workplace") or {}
     corporation = payloads.get(SOURCE_FSC, {}).get("corporation") or {}
-    others = (workplace.get("address"), corporation.get("enpBsadr"))
+    chosen = payloads.get(SOURCE_CHOSEN, {})
+    others = (
+        chosen.get("address"),
+        workplace.get("address"),
+        corporation.get("enpBsadr"),
+    )
     return [
-        *clues_of(payloads[SOURCE_WANTED]).addresses,
+        *clues_of(payloads.get(SOURCE_WANTED, {})).addresses,
         *(address for address in others if address),
     ]
 
 
 def _representatives_of(payloads: _Payloads) -> str:
-    detail = (payloads[SOURCE_WANTED].get("summary") or {}).get("detail") or {}
+    detail = (payloads.get(SOURCE_WANTED, {}).get("summary") or {}).get("detail") or {}
     corporation = payloads.get(SOURCE_FSC, {}).get("corporation") or {}
     names = (detail.get("ownerName"), corporation.get("enpRprFnm"))
     return ",".join(name for name in names if name)

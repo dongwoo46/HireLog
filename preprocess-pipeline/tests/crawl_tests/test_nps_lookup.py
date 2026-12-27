@@ -181,5 +181,66 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(found.payload, stored)
 
 
+CHOSEN = {
+    "name": "(주)가나",
+    "businessNo": "111111",
+    "address": "서울특별시 관악구 관악로",
+}
+
+
+class ChosenWorkplaceTest(unittest.TestCase):
+    """국민연금에서 회원이 고른 사업장. 원티드 값이 없음"""
+
+    def setUp(self):
+        self.client = mock.Mock()
+        self.client.read_month.side_effect = lambda place: (
+            NpsMonth(30, 9_500_000, 1, 2),
+            DETAIL,
+        )
+
+    def lookup(self, places, stored=None):
+        self.client.find_workplaces.return_value = WorkplaceSearch(
+            places, complete=True
+        )
+        payloads = {"CHOSEN": CHOSEN}
+        if stored is not None:
+            payloads["NPS"] = stored
+        return lookup_company(self.client, GovTarget(1, "(주)가나", payloads), TODAY)
+
+    def test_고른_번호와_주소의_사업장만_저장한다(self):
+        branch = workplace("202611", address="부산광역시 중구 중앙로")
+        other = workplace("202611", no="222222")
+
+        found = self.lookup([workplace("202611"), branch._replace(seq=1), other])
+
+        self.assertEqual(
+            _sure(found.payload)["match"],
+            {"business_no": "111111", "evidence": ["CHOSEN"]},
+        )
+        self.assertEqual(
+            _sure(found.payload)["workplace"]["address"], "서울특별시 관악구 관악로"
+        )
+        self.assertEqual(self.client.read_month.call_count, 1)
+
+    def test_고른_주소의_사업장이_없으면_저장하지_않는다(self):
+        found = self.lookup([workplace(address="부산광역시 중구 중앙로")])
+
+        self.assertEqual((found.payload, found.reason), (None, "NAME_NOT_FOUND"))
+
+    def test_다시_읽을_때_같은_번호의_지점과_섞이지_않는다(self):
+        stored = {
+            "match": {"business_no": "111111", "evidence": ["CHOSEN"]},
+            "workplace": {"name": "(주)가나"},
+            "months": {},
+        }
+        branch = workplace("202611", address="부산광역시 중구 중앙로")._replace(seq=1)
+
+        found = self.lookup([branch, workplace("202611")], stored=stored)
+
+        self.assertEqual(
+            _sure(found.payload)["workplace"]["address"], "서울특별시 관악구 관악로"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
