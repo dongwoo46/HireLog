@@ -51,16 +51,33 @@ def _init_process_logging():
     setup_logging이 먼저 실행되면 ppocr import가 JSON handler를 덮어쓴다.
     """
     import sys
-    try:
-        if hasattr(sys.stderr, "reconfigure"):
-            sys.stderr.reconfigure(line_buffering=True)
-    except Exception:
-        pass
+
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(line_buffering=True)
     setup_logging("DEBUG")
 
 
-def _create_worker(factory, worker_cls, topic, consumer_group, poll_timeout_sec,
-                   result_topic, fail_topic, worker_config, client_id, shutdown_event):
+def _close_producers(producers: list, log: logging.Logger) -> None:
+    """종료 정리. 하나가 실패해도 나머지를 닫음"""
+    for producer in producers:
+        try:
+            producer.close()
+        except Exception:
+            log.warning("Producer close failed", exc_info=True)
+
+
+def _create_worker(
+    factory,
+    worker_cls,
+    topic,
+    consumer_group,
+    poll_timeout_sec,
+    result_topic,
+    fail_topic,
+    worker_config,
+    client_id,
+    shutdown_event,
+):
     """Consumer/Producer/Worker 인스턴스 생성 (프로세스 내부 호출 전용)"""
     from infra.kafka.kafka_consumer import KafkaStreamConsumer
     from infra.kafka.kafka_producer import KafkaStreamProducer
@@ -111,14 +128,15 @@ def _run_ocr_process(
     # 수치 연산 라이브러리 스레드 제한 (PaddleOCR import 전에 설정 필수)
     # 미설정 시 코어 수만큼 스레드를 생성하여 다른 프로세스의 core를 침범
     import os
+
     os.environ["OMP_NUM_THREADS"] = "1"
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
     os.environ["MKL_NUM_THREADS"] = "1"
 
     # 1차: startup 로그를 보이게 하기 위해 import 전에 logging 먼저 설정
     _init_process_logging()
-    proc_logger = logging.getLogger(f"process.ocr.{client_id}")
-    proc_logger.info("Loading OCR engine (PaddleOCR model init)", extra={"proc":"ocr"})
+    log = logging.getLogger(f"process.ocr.{client_id}")
+    log.info("Loading OCR engine (PaddleOCR model init)", extra={"proc": "ocr"})
 
     from infra.kafka.kafka_client_factory import KafkaClientFactory
     from worker.ocr_kafka_worker import OcrKafkaWorker
@@ -131,45 +149,55 @@ def _run_ocr_process(
     # logging.disable() 등을 내부에서 호출한다.
     # worker.run() 전에 빈 이미지로 워밍업을 강제하여 모델 로드를 완료시키고,
     # 그 이후 logging을 재적용하면 worker 실행 중 로그가 보존된다.
-    proc_logger.info("Warming up PaddleOCR model", extra={"proc":"ocr"})
+    log.info("Warming up PaddleOCR model", extra={"proc": "ocr"})
     try:
         import numpy as np
         from ocr.engine import _ocr as _paddle_ocr
+
         _dummy = np.zeros((64, 64, 3), dtype=np.uint8)
         _paddle_ocr.ocr(_dummy)
     except Exception:
-        pass
+        # 첫 요청 때 모델을 다시 읽으므로 계속 진행
+        log.warning("PaddleOCR warmup failed", exc_info=True)
 
     # 3차: 모델 로드 완료 후 logging 최종 재적용
     setup_logging("DEBUG")
     logging.disable(logging.NOTSET)
-    proc_logger.info("OCR engine ready", extra={"proc":"ocr"})
+    log.info("OCR engine ready", extra={"proc": "ocr"})
 
     from ocr.grpc.ocr_server import OcrGrpcServer
 
     grpc_server = OcrGrpcServer(port=grpc_port)
     grpc_server.start()
 
+    producers = []
     try:
         factory = KafkaClientFactory(connection_config)
         worker, producer = _create_worker(
-            factory, OcrKafkaWorker, topic, consumer_group, poll_timeout_sec,
-            result_topic, fail_topic, worker_config, client_id, shutdown_event,
+            factory,
+            OcrKafkaWorker,
+            topic,
+            consumer_group,
+            poll_timeout_sec,
+            result_topic,
+            fail_topic,
+            worker_config,
+            client_id,
+            shutdown_event,
         )
+        producers.append(producer)
 
         worker.run()
 
     except KeyboardInterrupt:
-        proc_logger.info("Process interrupted", extra={"proc":"ocr"})
-    except Exception as e:
-        proc_logger.error("Process crashed", exc_info=True, extra={"proc":"ocr", "error": str(e)})
+        log.warning("Process interrupted", exc_info=True, extra={"proc": "ocr"})
+    except Exception:
+        log.exception("Process crashed", extra={"proc": "ocr"})
+        raise
     finally:
         grpc_server.stop()
-        try:
-            producer.close()
-        except Exception:
-            pass
-        proc_logger.info("Process exiting", extra={"proc":"ocr"})
+        _close_producers(producers, log)
+        log.info("Process exiting", extra={"proc": "ocr"})
 
 
 def _run_text_url_process(
@@ -195,20 +223,30 @@ def _run_text_url_process(
     (confluent-kafka Producer는 thread-safe)
     """
     _init_process_logging()
-    proc_logger = logging.getLogger(f"process.text_url")
+    log = logging.getLogger("process.text_url")
 
     from infra.kafka.kafka_client_factory import KafkaClientFactory
     from worker.text_kafka_worker import TextKafkaWorker
     from worker.url_kafka_worker import UrlKafkaWorker
 
+    producers = []
     try:
         factory = KafkaClientFactory(connection_config)
 
         # URL Worker (스레드로 실행, I/O-bound)
         url_worker, url_producer = _create_worker(
-            factory, UrlKafkaWorker, url_topic, consumer_group, poll_timeout_sec,
-            result_topic, fail_topic, worker_config, url_client_id, shutdown_event,
+            factory,
+            UrlKafkaWorker,
+            url_topic,
+            consumer_group,
+            poll_timeout_sec,
+            result_topic,
+            fail_topic,
+            worker_config,
+            url_client_id,
+            shutdown_event,
         )
+        producers.append(url_producer)
 
         url_thread = threading.Thread(
             target=url_worker.run,
@@ -216,13 +254,22 @@ def _run_text_url_process(
             daemon=True,
         )
         url_thread.start()
-        proc_logger.info("URL worker thread started")
+        log.info("URL worker thread started")
 
         # TEXT Worker (메인 스레드, CPU-bound)
         text_worker, text_producer = _create_worker(
-            factory, TextKafkaWorker, text_topic, consumer_group, poll_timeout_sec,
-            result_topic, fail_topic, worker_config, text_client_id, shutdown_event,
+            factory,
+            TextKafkaWorker,
+            text_topic,
+            consumer_group,
+            poll_timeout_sec,
+            result_topic,
+            fail_topic,
+            worker_config,
+            text_client_id,
+            shutdown_event,
         )
+        producers.append(text_producer)
 
         text_worker.run()
 
@@ -230,20 +277,13 @@ def _run_text_url_process(
         url_thread.join(timeout=worker_config.shutdown_timeout_sec)
 
     except KeyboardInterrupt:
-        proc_logger.info("Process interrupted", extra={"proc":"text_url"})
-    except Exception as e:
-        proc_logger.error(
-            "Process crashed",
-            exc_info=True,
-            extra={"proc":"text_url", "error": str(e)},
-        )
+        log.warning("Process interrupted", exc_info=True, extra={"proc": "text_url"})
+    except Exception:
+        log.exception("Process crashed", extra={"proc": "text_url"})
+        raise
     finally:
-        for p in [text_producer, url_producer]:
-            try:
-                p.close()
-            except Exception:
-                pass
-        proc_logger.info("Process exiting", extra={"proc":"text_url"})
+        _close_producers(producers, log)
+        log.info("Process exiting", extra={"proc": "text_url"})
 
 
 def _run_embedding_server() -> None:
@@ -254,8 +294,8 @@ def _run_embedding_server() -> None:
     Spring에서 HTTP로 호출 → 벡터 반환
     """
     _init_process_logging()
-    proc_logger = logging.getLogger("process.embedding")
-    proc_logger.info("Starting embedding server")
+    log = logging.getLogger("process.embedding")
+    log.info("Starting embedding server")
 
     import os
     import uvicorn
@@ -277,6 +317,7 @@ def _run_embedding_server() -> None:
 def _crawl_schedule_enabled() -> bool:
     """원티드 수집 스케줄러 사용 여부. 기본은 꺼짐 — 배포만으로 크롤링이 시작되지 않게 한다."""
     import os
+
     return os.environ.get("CRAWL_SCHEDULE_ENABLED", "").strip().lower() == "true"
 
 
@@ -284,6 +325,7 @@ def _run_crawl_scheduler_process(shutdown_event: multiprocessing.Event) -> None:
     """원티드 수집 스케줄러 프로세스 (매일 06:00, 18:00 KST)"""
     _init_process_logging()
     from crawl.scheduler import run_scheduler_process
+
     run_scheduler_process(shutdown_event)
 
 
@@ -320,6 +362,7 @@ def main():
     # OCR gRPC 포트 (URL Worker → OCR Worker IPC)
     # ==================================================
     import os
+
     ocr_grpc_port = int(os.environ.get("OCR_GRPC_PORT", "50051"))
 
     # ==================================================
@@ -408,11 +451,15 @@ def main():
             )
         )
     else:
-        logger.info("Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)")
+        logger.info(
+            "Crawl scheduler disabled (set CRAWL_SCHEDULE_ENABLED=true to enable)"
+        )
 
     for p in processes + auxiliary_processes:
         p.start()
-        logger.info("Worker process started", extra={"process_name": p.name, "child_pid": p.pid})
+        logger.info(
+            "Worker process started", extra={"process_name": p.name, "child_pid": p.pid}
+        )
 
     logger.info("All worker processes running")
 
