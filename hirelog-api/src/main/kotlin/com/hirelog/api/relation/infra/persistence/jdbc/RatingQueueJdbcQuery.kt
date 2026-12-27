@@ -5,6 +5,7 @@ import com.hirelog.api.relation.domain.type.RatingSource
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.time.LocalDate
+import java.util.UUID
 
 @Component
 class RatingQueueJdbcQuery(
@@ -48,7 +49,8 @@ class RatingQueueJdbcQuery(
         memberId: Long,
         limit: Int,
     ): List<Long> {
-        val today = LocalDate.now()
-        return jdbcTemplate.queryForList(FIND_SQL, Long::class.java, today.toString(), today, memberId, memberId, limit)
+        // 열 때마다 새 순서. 직무와 연차가 번갈아 나오는 것은 SQL 이 지킴
+        val seed = UUID.randomUUID().toString()
+        return jdbcTemplate.queryForList(FIND_SQL, Long::class.java, seed, LocalDate.now(), memberId, memberId, limit)
     }
 }

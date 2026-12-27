@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안: 공고 상세 비교와 평가</title>
+<style>
+:root{--mint:#3FB6B2;--mint-dark:#1f7f7b;--cta:#4CDFD5;--ink:#111827;--body:#374151;--sub:#6b7280;--line:#e5e7eb;--soft:#f3f4f6;--bar:56px}
+*{box-sizing:border-box}
+body{margin:0;background:#F6F8FA;color:var(--body);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+h1,h2,h3,p,ul,dl,dd{margin:0}ul{padding:0;list-style:none}
+.demo{position:sticky;top:0;z-index:30;height:var(--bar);background:#111827;color:#fff;display:flex;align-items:center;gap:8px;padding:0 16px;overflow-x:auto;white-space:nowrap}
+.demo span{font-size:13px;color:#d1d5db;margin-right:8px}
+.demo button{border:0;border-radius:8px;background:#374151;color:#fff;padding:8px 14px;font-size:14px;font-weight:700}
+.demo button[aria-pressed=true]{background:var(--cta);color:#083a37}
+.screen{display:none;scroll-margin-top:var(--bar)}.screen.on{display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 24px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h2{font-size:18px;color:var(--ink)}
+.sub{color:var(--sub);font-size:13px}
+.head{background:linear-gradient(90deg,#2b8f8c,#3f9d80);color:#fff;border-radius:20px;padding:26px 28px}
+.head h1{font-size:27px;line-height:1.3}.head p{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.head .chips{margin-top:12px}.head .chips span{border:1px solid #ffffff66;border-radius:99px;padding:2px 11px;font-size:12.5px;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:24px}
+.stack{display:grid;gap:20px;min-width:0}
+.panel{position:sticky;top:calc(var(--bar) + 20px);max-height:calc(100vh - var(--bar) - 40px);overflow:auto}
+.panel h3,.form h3{font-size:14px;color:var(--ink);margin:20px 0 8px}
+.stars{display:flex;gap:2px}
+.stars button{border:0;background:none;padding:2px;line-height:0}
+.stars svg{width:var(--s,40px);height:var(--s,40px);fill:#fff;stroke:#9ca3af;stroke-width:1.4}
+.stars .on svg{fill:#fbbf24;stroke:#d97706}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{border:1px solid #d1d5db;background:#fff;border-radius:10px;min-height:40px;padding:0 13px;font-size:14px;font-weight:600}
+.pick button[aria-pressed=true]{background:#e2f5f4;border-color:var(--mint-dark);color:var(--mint-dark)}
+.level{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cta{border:0;border-radius:12px;background:var(--cta);color:#083a37;font-weight:800;min-height:46px;padding:0 22px}
+.ghost{border:1px solid #d1d5db;border-radius:12px;background:#fff;font-weight:700;min-height:46px;padding:0 18px}
+details{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}summary{cursor:pointer;font-weight:700;color:var(--ink);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--soft);font-size:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14.5px}
+th{text-align:left;font-weight:600;color:var(--sub);font-size:13.5px;padding:9px 8px 9px 0;vertical-align:top}
+thead th{padding-left:8px;border-bottom:1px solid #9ca3af;color:var(--ink)}
+td{padding:9px 8px;vertical-align:top;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+tbody tr+tr th,tbody tr+tr td{border-top:1px solid var(--soft)}
+td small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+.tablebox{overflow-x:auto}
+.up{color:var(--mint-dark)}.down{color:#be123c}
+.gain{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.gain h3{font-size:16px;color:var(--ink);margin-bottom:12px}
+.gain li{padding:9px 0}.gain li b{color:var(--mint-dark)}
+.gain q{display:block;color:var(--body);font-size:14px;quotes:"«" "»"}
+.tag{border-radius:7px;padding:3px 10px;font-size:13px;font-weight:600;background:var(--soft)}
+.tag.new{background:#e2f5f4;color:var(--mint-dark)}
+.post h3{font-size:17px;color:var(--ink);margin:28px 0 10px}.post h3:first-child{margin-top:0}
+.post li{padding-left:14px;position:relative;margin:7px 0}.post li:before{content:"";position:absolute;left:0;top:10px;width:5px;height:5px;border-radius:9px;background:var(--mint)}
+.field{margin-top:26px}.field h3{font-size:15px;color:var(--ink)}
+.field input{height:44px;border:1px solid #d1d5db;border-radius:10px;padding:0 12px;width:100%;max-width:460px}
+.line{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.src{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:4px 16px}
+.src li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;font-size:14px}.src li+li{border-top:1px solid var(--soft)}
+.src b{color:var(--ink)}.src .ok{color:var(--mint-dark);font-weight:700}
+.rate{height:calc(100vh - var(--bar));display:grid;grid-template-rows:auto minmax(0,1fr);max-width:1280px;margin:0 auto;padding:18px 24px}
+.rate .cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;min-height:0;margin-top:14px}
+.scroll{overflow:auto;min-height:0}
+.side{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;padding:0;overflow:hidden}
+.form{overflow:auto;padding:22px}.foot{display:flex;justify-content:space-between;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
+.prog{height:6px;border-radius:9px;background:#e5e7eb;overflow:hidden}.prog i{display:block;height:100%;width:30%;background:var(--mint)}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.top h1{font-size:20px;color:var(--ink)}
+.compare{width:100%;margin-bottom:18px;border-color:var(--mint-dark);color:var(--mint-dark)}
+dialog{border:0;border-radius:16px;padding:24px;width:min(820px,calc(100% - 24px));max-height:88vh;color:var(--body)}dialog::backdrop{background:#0008}
+.mobile{display:none}
+@media(max-width:1023px){
+ .two{grid-template-columns:minmax(0,1fr)}.panel{display:none}
+ .mobile{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid #d1d5db;padding:10px 16px;justify-content:space-between;align-items:center;gap:8px}
+ .mobile .stars{--s:30px}.screen:not(.on) .mobile{display:none}
+ .rate{height:auto;padding:16px 16px 130px;display:block}.rate .cols{display:block}.side{display:none}.scroll{overflow:visible}
+ #rate .mobile{flex-wrap:wrap}
+}
+@media(max-width:640px){
+ .wrap{padding:16px 16px 120px}.card{padding:18px 16px}.head{padding:20px}.head h1{font-size:22px}
+ table,tbody{display:block}thead{display:none}
+ tbody tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-top:1px solid var(--soft)}
+ tbody tr th{grid-column:1/-1;padding:0;border:0!important}tbody tr td{padding:2px 8px 0 0;border:0!important}
+ tbody tr td:nth-of-type(1):before{content:"우리 회사";display:block;font-size:12px;font-weight:400;color:var(--sub)}
+ tbody tr td:nth-of-type(2):before{content:"이 회사";display:block;font-size:12px;font-weight:400;color:var(--sub)}
+ tbody tr td:nth-of-type(3){grid-column:1/-1}tbody tr td:nth-of-type(3):empty{display:none}
+}
+</style>
+</head>
+<body>
+<nav class="demo" aria-label="시안 화면"><span>시안, 예시 값</span>
+<button data-go="profile">1. 마이페이지</button><button data-go="detail">2. 공고 상세</button><button data-go="rate">3. 이어서 평가하기</button></nav>
+
+<main id="profile" class="screen"><div class="wrap" style="max-width:860px"><section class="card">
+ <h2>우리 회사</h2><p class="sub">공고 회사와 견줄 때 써요. 나만 볼 수 있어요.</p>
+ <div class="field"><h3>회사 찾기</h3><p class="sub">이미 모은 회사는 이름으로 바로 고를 수 있어요.</p>
+  <div class="line"><input aria-label="회사 이름 검색" placeholder="회사 이름 검색"></div></div>
+ <div class="field"><h3>목록에 없으면 원티드 주소로 등록</h3><p class="sub">원티드에서 회사 페이지를 열고 주소를 붙여 주세요.</p>
+  <div class="line"><input aria-label="원티드 회사 주소" value="https://www.wanted.co.kr/company/00000"></div>
+  <div class="line"><input aria-label="옛 이름" placeholder="옛 이름 (이름이 바뀐 회사만)"><button class="cta">등록</button></div>
+  <p class="sub">정부 자료에는 옛 이름이 남아 있어 함께 찾아요.</p>
+  <ul class="src"><li><b>원티드</b><span class="ok">모았어요</span></li><li><b>국민연금</b><span class="ok">모았어요</span></li><li><b>금융위</b><span>기다리는 중</span></li><li><b>전자공시</b><span>기다리는 중</span></li><li><b>벤처기업명단</b><span>기다리는 중</span></li></ul>
+  <p class="sub" style="margin-top:8px">매시 정각에 모아요. 보통 한 시간 안에 채워지고, 원티드가 막히면 더 걸려요.</p></div>
+ <div class="field"><h3>우리 회사에서 하고 있는 것</h3><p class="sub">고르지 않은 것이 공고에 있으면 «새로 해 볼 경험»으로 보여 드려요.</p>
+  <div class="line pick" data-multi>
+   <button>MSA</button><button>대용량 트래픽·동시성</button><button>메시지 큐·이벤트</button><button>쿠버네티스·컨테이너 운영</button><button>실시간 처리</button><button>캐시·분산 저장</button><button aria-pressed="true">배포 자동화</button><button aria-pressed="true">모니터링·장애 대응</button><button aria-pressed="true">시험·코드 리뷰</button><button>데이터 파이프라인</button></div></div>
+</section></div></main>
+
+<main id="detail" class="screen"><div class="wrap">
+ <header class="head"><h1>예시물류</h1><p>백엔드 개발자 (3년 이상)</p><div class="chips"><span>3~7년</span><span>물류</span><span>서버 개발</span><span>서울 성동구</span><span>D-12</span></div></header>
+ <div class="two"><div class="stack">
+  <article class="card post" data-post></article>
+ </div>
+ <aside class="card panel" data-panel></aside></div>
+ </div><div class="mobile"><div class="stars" data-stars="0" aria-label="총점"></div><button class="ghost" data-open>비교</button><button class="cta">평가</button></div>
+</main>
+
+<main id="rate" class="screen"><div class="rate">
+ <div><div class="top"><h1>이어서 평가하기</h1><b>12 / 40</b></div><div class="prog"><i></i></div></div>
+ <div class="cols"><div class="scroll stack" style="align-content:start">
+   <header class="head"><h1>예시물류</h1><p>백엔드 개발자 (3년 이상)</p><div class="chips"><span>3~7년</span><span>물류</span><span>270명</span><span>평균 6,000만원</span></div></header>
+   <article class="card post" data-post></article></div>
+  <section class="card side"><div class="form" data-form></div><div class="foot"><button class="ghost">건너뛰기</button><button class="cta">저장하고 다음</button></div></section></div>
+ </div><div class="mobile"><div class="stars" data-stars="0" aria-label="총점"></div><button class="ghost" data-open>비교</button><button class="ghost">항목별</button><button class="ghost">건너뛰기</button><button class="cta" style="flex:1">저장하고 다음</button></div>
+</main>
+
+<dialog id="compare" aria-labelledby="compare-title"><div class="top"><h2 id="compare-title">우리 회사와 비교</h2><button class="ghost" data-close>닫기</button></div>
+   <div class="tablebox"><table><thead><tr><th></th><th>우리 회사</th><th>예시물류</th><th>차이</th></tr></thead><tbody>
+    <tr><th>평균 연봉</th><td>5,200만원<small>내가 적은 연봉</small></td><td>6,000만원<small>원티드 2025년</small></td><td class="up">+800만원</td></tr>
+    <tr><th>추정 연봉</th><td>4,900만원<small>국민연금 2026년 11월</small></td><td>5,600만원<small>국민연금 2026년 11월</small></td><td></td></tr>
+    <tr><th>인원</th><td>45명</td><td>270명</td><td class="up">6배</td></tr>
+    <tr><th>매출</th><td>62억원<small>2025년</small></td><td>480억원<small>2025년</small></td><td class="up">7.7배</td></tr>
+    <tr><th>매출 1년 변화</th><td>+8%</td><td>+32%</td><td class="up">24%p 높음</td></tr>
+    <tr><th>영업이익</th><td class="down">-3억원<small>2025년</small></td><td>21억원<small>2025년</small></td><td></td></tr>
+    <tr><th>인원 1년 변화</th><td>+7%</td><td>+20%</td><td class="up">13%p 높음</td></tr>
+    <tr><th>최근 1년 입사, 퇴사</th><td>14명, 11명</td><td>96명, 51명</td><td></td></tr>
+    <tr><th>도메인</th><td>헬스케어</td><td>물류</td><td></td></tr>
+    <tr><th>설립, 벤처 확인</th><td>2019년, 확인</td><td>2014년, 명단에 없음</td><td></td></tr>
+    <tr><th>위치</th><td>서울 강남구</td><td>서울 성동구</td><td></td></tr>
+   </tbody></table></div>
+   <div class="gain"><h3>옮기면 새로 해 볼 수 있는 것</h3>
+    <ul><li><b>대용량 트래픽·동시성</b><q>하루 5천만 건의 배송 이벤트를 처리하는 서버를 개발해요</q></li>
+     <li><b>MSA</b><q>모놀리식 주문 시스템을 MSA로 나누는 작업에 참여해요</q></li>
+     <li><b>메시지 큐·이벤트</b><q>Kafka 기반 이벤트 처리 경험이 있으신 분</q></li></ul>
+    <p class="sub" style="margin:12px 0 6px">새로 쓰게 될 기술</p><div class="chips"><span class="tag new">Kotlin</span><span class="tag new">Kafka</span><span class="tag new">Kubernetes</span></div>
+    <p class="sub" style="margin:14px 0 6px">지금도 쓰거나 하는 것</p><div class="chips"><span class="tag">Spring Boot</span><span class="tag">PostgreSQL</span><span class="tag">배포 자동화</span><span class="tag">모니터링·장애 대응</span></div>
+    <p class="sub" style="margin-top:14px">공고에 적힌 말로만 찾았어요. 안 적힌 것은 알 수 없어요.</p></div>
+  </dialog>
+
+<script>
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
+const POST={"주요 업무":["하루 5천만 건의 배송 이벤트를 처리하는 서버를 개발해요","모놀리식 주문 시스템을 MSA로 나누는 작업에 참여해요","배송 상태를 고객과 기사 앱에 실시간으로 알려요","장애를 먼저 알아채도록 지표와 알림을 가꿔요"],"자격 요건":["Kotlin 또는 Java로 3년 이상 서버를 개발하신 분","Spring Boot와 PostgreSQL을 써 보신 분","동료의 코드를 읽고 의견을 나누는 데 익숙하신 분"],"우대 사항":["Kafka 기반 이벤트 처리 경험이 있으신 분","Kubernetes에서 서비스를 운영해 보신 분"],"채용 절차":["서류, 과제, 1차 면접, 2차 면접 순서로 진행해요"],"혜택·복지":["주 2회 재택근무","교육비와 도서비 지원"],"회사 소개":["전국의 소상공인이 하루 안에 물건을 보낼 수 있게 돕는 물류 회사예요"]};
+const GROUPS={"나와 맞나":["업무","기술","방향성","서비스·도메인"],"원하는 회사인가":["회사","이름값","개발 문화·근무 환경","재택·근무 시간"],"지금보다 나은가":["이직 가치","다루는 규모","역할·직급","연봉·보상","성장성"]};
+const stars=(n,size,label)=>`<div class="stars" data-stars="${n}" style="--s:${size}px" aria-label="${label}"></div>`;
+const aspects=()=>Object.entries(GROUPS).map(([g,items])=>`<h3>${g}</h3>`+items.map(i=>`<div class="row"><span>${i}</span>${stars(0,22,i)}</div>`).join("")).join("");
+const COMPARE='<button class="ghost compare" data-open>우리 회사와 비교</button>';
+const intent='<h3>지원 의향</h3><div class="pick"><button>지금 지원</button><button>고민 중</button><button>지원 안 함</button></div>';
+document.querySelectorAll("[data-post]").forEach(e=>e.innerHTML=Object.entries(POST).map(([t,l])=>`<h3>${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join("")}</ul>`).join(""));
+document.querySelector("[data-panel]").innerHTML=`${COMPARE}<h2>내 평가</h2><div style="margin-top:8px">${stars(4,44,"총점")}</div>${intent}<h3>이 회사에 대한 관심</h3><div class="pick level"><button>최고 관심</button><button aria-pressed="true">관심</button><button>지켜보기</button><button>제외</button></div>${aspects()}`;
+document.querySelector("[data-form]").innerHTML=`${COMPARE}<h2>내 평가</h2><div style="margin-top:8px">${stars(0,44,"총점")}</div>${intent}<p class="sub" style="margin-top:18px">특별히 좋거나 싫은 항목만 골라 주세요.</p>${aspects()}<h3>메모</h3><textarea rows="3" aria-label="메모" style="width:100%;border:1px solid #d1d5db;border-radius:10px;padding:10px"></textarea>`;
+const draw=e=>{const n=+e.dataset.stars;e.innerHTML=[1,2,3,4,5].map(i=>`<button class="${i<=n?"on":""}" aria-label="${i}점" data-n="${i}">${STAR}</button>`).join("")};
+document.querySelectorAll(".stars").forEach(draw);
+const go=id=>{document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));document.querySelectorAll("[data-go]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.go===id));scrollTo(0,0)};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if("open" in b.dataset)document.getElementById("compare").showModal();
+ else if("close" in b.dataset)document.getElementById("compare").close();
+ else if(b.dataset.go){history.replaceState(null,"","#"+b.dataset.go);go(b.dataset.go)}
+ else if(b.dataset.n){const s=b.parentElement;s.dataset.stars=b.dataset.n;draw(s)}
+ else if(b.closest(".pick")){const p=b.closest(".pick"),was=b.getAttribute("aria-pressed")==="true";if(!("multi" in p.dataset))p.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",false));b.setAttribute("aria-pressed",!was)}});
+go(["profile","detail","rate"].includes(location.hash.slice(1))?location.hash.slice(1):"detail");
+</script>
+</body>
+</html>

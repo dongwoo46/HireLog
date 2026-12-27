@@ -10,6 +10,7 @@ import { CompanySection } from "./CompanySection";
 const EVIDENCE_LABELS: Record<string, string> = {
   ADDRESS: "주소",
   EMPLOYEES: "사원 수",
+  CHOSEN: "직접 고른 사업장",
 };
 
 const CELL = "px-2 py-2.5 text-right tabular-nums";

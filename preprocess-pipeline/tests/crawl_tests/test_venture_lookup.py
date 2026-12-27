@@ -54,6 +54,19 @@ class LookupCertificateTest(unittest.TestCase):
         payloads = {"WANTED": wanted(), **payloads}
         return lookup_certificate(self.client, GovTarget(1, name, payloads), TODAY)
 
+    def test_원티드가_없으면_고른_사업장의_시군구로_가린다(self):
+        chosen = {
+            "name": "가나",
+            "businessNo": "111111",
+            "address": "서울특별시 강남구 선릉로",
+        }
+
+        found = lookup_certificate(
+            self.client, GovTarget(1, "가나", {"CHOSEN": chosen}), TODAY
+        )
+
+        self.assertEqual(_payload_of(found)["evidence"], ["DISTRICT"])
+
     def test_이름과_시군구가_같으면_확인서를_저장한다(self):
         found = self.lookup()
 

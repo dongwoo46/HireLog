@@ -1,0 +1,72 @@
+{
+  "rows": [
+    {
+      "vendor": "data-go-kr",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/external/nps/NpsWorkplaceClient.kt",
+      "approach": "인증키를 요청 파라미터 serviceKey 에 넣고, 비어 있으면 부르지 않고 503 으로 알린다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "요청에 API 인증키가 포함되지 않았습니다. 공공데이터포털에서 발급받은 인증키를 요청 파라미터에 포함해 주세요.",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/infra/external/nps/NpsWorkplaceClient.kt",
+      "approach": "등록되지 않은 키를 포함해 정상 코드가 아니면 검색 실패로 알린다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "등록되지 않은 API 인증키입니다. 인증키가 정확한지와 해당 서비스의 활용신청이 정상적으로 완료되었는지 확인해 주세요.",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/webclient/WebClientConfig.kt",
+      "approach": "API 서버도 같은 인증키로 공공데이터포털을 부른다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "요청에 API 인증키가 포함되지 않았습니다. 공공데이터포털에서 발급받은 인증키를 요청 파라미터에 포함해 주세요.",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/company/application/PensionSearchQuota.kt",
+      "approach": "하루 허용량을 수집기와 함께 쓰므로 검색 횟수를 회원별과 전체로 제한한다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "API 서비스의 일일 호출 허용량을 초과했습니다. 호출량이 초기화된 이후 다시 이용하거나 트래픽 증설을 신청해 주세요.",
+      "verdict": "match"
+    },
+    {
+      "vendor": "data-go-kr",
+      "file": "docker/api/docker-compose.prod.yml",
+      "approach": "API 컨테이너에 인증키를 환경변수로 넘긴다",
+      "kind": "doc",
+      "url": "https://www.data.go.kr/data/3046071/openapi.do",
+      "quote": "요청에 API 인증키가 포함되지 않았습니다. 공공데이터포털에서 발급받은 인증키를 요청 파라미터에 포함해 주세요.",
+      "verdict": "match"
+    }
+  ],
+  "accepted": [
+    {
+      "vendor": "gemini",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/webclient/WebClientConfig.kt",
+      "category": "no-contract-change",
+      "reason": "국민연금용 WebClient 를 더했을 뿐 Gemini, OpenAI 호출 코드는 바꾸지 않음(사용자 확인 2026-12-27)",
+      "asked": true
+    },
+    {
+      "vendor": "openai",
+      "file": "hirelog-api/src/main/kotlin/com/hirelog/api/common/config/webclient/WebClientConfig.kt",
+      "category": "no-contract-change",
+      "reason": "국민연금용 WebClient 를 더했을 뿐 Gemini, OpenAI 호출 코드는 바꾸지 않음(사용자 확인 2026-12-27)",
+      "asked": true
+    },
+    {
+      "vendor": "wanted",
+      "file": "hirelog-web/src/components/profile/CurrentCompanyField.tsx",
+      "category": "no-contract-change",
+      "reason": "안내 문구의 주소 예시만 있음. 원티드를 부르지 않고 붙여 넣은 주소를 우리 서버로 보냄(사용자 확인 2026-12-27)",
+      "asked": true
+    }
+  ]
+}

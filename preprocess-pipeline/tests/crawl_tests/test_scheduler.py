@@ -4,6 +4,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
+import psycopg
+
 from crawl import scheduler
 from crawl.relay_client import RelayUnavailableError
 from crawl.scheduler import next_run_after, run_forever
@@ -39,6 +41,7 @@ class RunScheduledTest(unittest.TestCase):
         self.companies = self._patch("fetch_company_targets", return_value=[])
         self.rechecks = self._patch("fetch_recheck_targets", return_value=[])
         self.crawl = self._patch("run", return_value=0)
+        self.seed = self._patch("seed_chosen_companies")
 
     def _patch(self, name, **kwargs):
         patcher = mock.patch.object(scheduler, name, **kwargs)
@@ -103,6 +106,27 @@ class RunScheduledTest(unittest.TestCase):
             [call.args[0].code for call in gov.call_args_list],
             ["NPS", "FSC", "DART", "VENTURE"] * 2,
         )
+
+    def test_고른_사업장을_만든_뒤에_정부_출처를_읽는다(self):
+        calls = []
+        self.seed.side_effect = calls.append
+        self._patch(
+            "run_gov_source", side_effect=lambda source: calls.append(source.code)
+        )
+
+        scheduler.run_hourly(False)
+
+        self.assertEqual(calls, ["dsn", "NPS", "FSC", "DART", "VENTURE"])
+
+    def test_고른_사업장을_못_만들어도_정부_출처를_읽고_종류만_남긴다(self):
+        gov = self._patch("run_gov_source")
+        self.seed.side_effect = psycopg.OperationalError("s3cret")
+
+        with self.assertLogs("crawl.scheduler", level="ERROR") as logs:
+            scheduler.run_hourly(False)
+
+        self.assertEqual(gov.call_count, 4)
+        self.assertNotIn("s3cret", "".join(logs.output))
 
     def test_정부_출처가_실패해도_원티드_결과를_돌려준다(self):
         gov = self._patch("run_gov_source", side_effect=ValueError("s3cret"))

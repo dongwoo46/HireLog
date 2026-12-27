@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useJobPreference } from "../../hooks/useJobPreference";
 import type { JobPreference } from "../../types/jobCard";
+import { TECH_PRACTICE_LABELS } from "../../utils/comparison";
+import type { TechPractice } from "../../types/comparison";
 import { ToggleChip } from "../common/ToggleChip";
 import { COMPANY_DOMAIN_OPTIONS } from "../jobs/filterOptions";
 import { CurrentCompanyField } from "./CurrentCompanyField";
@@ -73,6 +75,30 @@ const DomainFields = (props: EditProps) => (
   </>
 );
 
+const PracticeChips = ({ preference, onChange }: EditProps) => {
+  const chosen = preference.currentTechPractices;
+  const toggle = (value: TechPractice) =>
+    onChange({
+      ...preference,
+      currentTechPractices: chosen.includes(value)
+        ? chosen.filter((item) => item !== value)
+        : [...chosen, value],
+    });
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {(Object.keys(TECH_PRACTICE_LABELS) as TechPractice[]).map((value) => (
+        <ToggleChip
+          key={value}
+          selected={chosen.includes(value)}
+          onClick={() => toggle(value)}
+        >
+          {TECH_PRACTICE_LABELS[value]}
+        </ToggleChip>
+      ))}
+    </div>
+  );
+};
+
 const SalaryField = ({ preference, onChange }: EditProps) => (
   <label className="flex items-center gap-2 text-sm text-gray-700">
     <input
@@ -95,15 +121,8 @@ const SalaryField = ({ preference, onChange }: EditProps) => (
 
 /** 공고 카드에서 비교에 쓰는 내 기준. 나만 봄 */
 export const JobPreferenceSection = () => {
-  const {
-    preference,
-    setPreference,
-    company,
-    setCompany,
-    hasFailed,
-    isSaving,
-    save,
-  } = useJobPreference();
+  const { preference, setPreference, hasFailed, isSaving, save } =
+    useJobPreference();
 
   return (
     <div className="space-y-7 rounded-3xl border border-[#4CDFD5]/20 bg-white p-6 shadow-sm sm:p-10">
@@ -130,19 +149,16 @@ export const JobPreferenceSection = () => {
             />
           </Field>
           <Field
-            title="지금 회사"
-            hint="연봉, 인원, 매출을 견줘요. 정보를 모은 회사만 고를 수 있어요."
+            title="우리 회사"
+            hint="공고 회사와 견줄 때 써요. 고르면 바로 저장돼요."
           >
-            <CurrentCompanyField
-              company={company}
-              onChange={(next) => {
-                setCompany(next);
-                setPreference({
-                  ...preference,
-                  currentCompanyProfileId: next?.id ?? null,
-                });
-              }}
-            />
+            <CurrentCompanyField />
+          </Field>
+          <Field
+            title="우리 회사에서 하고 있는 것"
+            hint="고르지 않은 것이 공고에 있으면 «새로 해 볼 경험»으로 보여 드려요."
+          >
+            <PracticeChips preference={preference} onChange={setPreference} />
           </Field>
           <Field
             title="비교할 연봉"
