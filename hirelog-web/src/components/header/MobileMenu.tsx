@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { TbSettings } from "react-icons/tb";
 import { visibleNavLinks } from "./navLinks";
 
@@ -15,7 +15,6 @@ export function MobileMenu({
   onClose,
   onLogout,
 }: MobileMenuProps) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
 
   return (
@@ -38,16 +37,6 @@ export function MobileMenu({
             {label}
           </Link>
         ))}
-
-        <button
-          onClick={() => {
-            onClose();
-            navigate("/service-intro");
-          }}
-          className="text-left text-sm font-bold text-gray-600 transition-colors hover:text-[#4CDFD5]"
-        >
-          서비스 소개
-        </button>
 
         {isAdmin && (
           <div className="border-t border-gray-100/50 pt-2">

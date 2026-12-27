@@ -40,11 +40,25 @@ export interface ComparisonCell {
   note?: string;
 }
 
+export interface ComparisonDiff {
+  text: string;
+  /** 배수 아래에 적는 실제 차이 */
+  note?: string;
+  tone: Tone;
+}
+
+export type ComparisonGroup =
+  | "보상"
+  | "규모와 실적"
+  | "성장과 인원"
+  | "기본 정보";
+
 export interface ComparisonRow {
+  group: ComparisonGroup;
   label: string;
   mine?: ComparisonCell;
   theirs?: ComparisonCell;
-  diff?: { text: string; tone: Tone };
+  diff?: ComparisonDiff;
 }
 
 type Side = (company: ComparedCompanyView) => ComparisonCell | undefined;
@@ -65,6 +79,41 @@ const metric =
         : shortWon(found.value);
     return { text, note: originOf(found.source, found.baseDate) };
   };
+
+const valueOf = (
+  company: ComparedCompanyView | null | undefined,
+  type: CompanyMetricType,
+) => company?.metrics.find((item) => item.type === type)?.value;
+
+const salesPerHead = (company?: ComparedCompanyView | null) => {
+  const sales = valueOf(company, "SALES");
+  const heads = valueOf(company, "EMPLOYEES");
+  return sales == null || !heads ? undefined : Math.round(sales / heads);
+};
+
+/** 매출과 인원의 기준일이 다를 수 있어 계산값임을 적음 */
+const productivity: Side = (company) => {
+  const value = salesPerHead(company);
+  return value == null
+    ? undefined
+    : { text: shortWon(value), note: "매출 ÷ 인원" };
+};
+
+const leaveRate = (company?: ComparedCompanyView | null) => {
+  const heads = valueOf(company, "EMPLOYEES");
+  const moved = company?.turnover;
+  return moved && heads ? Math.round((moved.left / heads) * 100) : undefined;
+};
+
+const leaving: Side = (company) => {
+  const rate = leaveRate(company);
+  const moved = company.turnover;
+  if (rate == null || !moved) return undefined;
+  return {
+    text: `${rate}%`,
+    note: `최근 ${periodOf(moved.months)}, ${moved.left}명`,
+  };
+};
 
 const signed = (value: number, text: string) =>
   `${value > 0 ? "+" : ""}${text}`;
@@ -133,6 +182,52 @@ const salaryDiff = (diff?: number | null): ComparisonRow["diff"] =>
     : { text: signed(diff, shortWon(diff)), tone: toneOf(diff) };
 
 /** 기간이 다른 인원 변화는 견주지 않음 */
+const wonGap = (
+  mine?: number | null,
+  theirs?: number | null,
+): ComparisonDiff | undefined => {
+  if (mine == null || theirs == null) return undefined;
+  const gap = theirs - mine;
+  if (gap === 0) return { text: "같음", tone: "plain" };
+  return { text: signed(gap, shortWon(gap)), tone: toneOf(gap) };
+};
+
+const metricGap =
+  (type: CompanyMetricType) =>
+  ({ mine, theirs }: JobComparisonView) =>
+    wonGap(valueOf(mine, type), valueOf(theirs, type));
+
+/** 배수는 API 값, 실제 차이는 양쪽 값에서 뺌 */
+const withGap = (
+  diff: ComparisonDiff | undefined,
+  type: CompanyMetricType,
+  format: (gap: number) => string,
+  { mine, theirs }: JobComparisonView,
+): ComparisonDiff | undefined => {
+  const before = valueOf(mine, type);
+  const after = valueOf(theirs, type);
+  if (!diff || before == null || after == null || before === after) return diff;
+  return { ...diff, note: signed(after - before, format(after - before)) };
+};
+
+/** 낮을수록 좋음 */
+const leaveDiff = ({ mine, theirs }: JobComparisonView) => {
+  if (mine?.turnover?.months !== theirs?.turnover?.months) return undefined;
+  const diff = percentPointDiff(leaveRate(mine), leaveRate(theirs));
+  if (!diff || diff.tone === "plain") return diff;
+  return { ...diff, tone: diff.tone === "good" ? "bad" : ("good" as Tone) };
+};
+
+const ageDiff = ({ mine, theirs }: JobComparisonView) => {
+  const before = mine?.foundedYear;
+  const after = theirs?.foundedYear;
+  if (!before || !after) return undefined;
+  const gap = before - after;
+  if (gap === 0) return { text: "같은 해", tone: "plain" as Tone };
+  const text = `${Math.abs(gap)}년 ${gap > 0 ? "더 오래" : "짧음"}`;
+  return { text, tone: "plain" as Tone };
+};
+
 const growthDiff = ({ mine, theirs }: JobComparisonView) => {
   const before = mine?.employeeGrowth;
   const after = theirs?.employeeGrowth;
@@ -141,41 +236,96 @@ const growthDiff = ({ mine, theirs }: JobComparisonView) => {
 };
 
 interface RowSpec {
+  group: ComparisonGroup;
   label: string;
   side: Side;
   diff?: (view: JobComparisonView) => ComparisonRow["diff"];
 }
 
-const ROWS: RowSpec[] = [
+const PAY_ROWS: RowSpec[] = [
   {
+    group: "보상",
     label: "평균 연봉",
     side: metric("AVERAGE_SALARY"),
     diff: (view) => salaryDiff(view.salaryDiff),
   },
-  { label: "추정 연봉", side: metric("ESTIMATED_SALARY") },
   {
+    group: "보상",
+    label: "추정 연봉",
+    side: metric("ESTIMATED_SALARY"),
+    diff: metricGap("ESTIMATED_SALARY"),
+  },
+];
+
+const SCALE_ROWS: RowSpec[] = [
+  {
+    group: "규모와 실적",
     label: "인원",
     side: metric("EMPLOYEES"),
-    diff: (view) => ratioDiff(view.employeesRatio),
+    diff: (view) =>
+      withGap(
+        ratioDiff(view.employeesRatio),
+        "EMPLOYEES",
+        (gap) => `${gap.toLocaleString()}명`,
+        view,
+      ),
   },
   {
+    group: "규모와 실적",
     label: "매출",
     side: metric("SALES"),
-    diff: (view) => ratioDiff(view.salesRatio),
+    diff: (view) =>
+      withGap(ratioDiff(view.salesRatio), "SALES", shortWon, view),
   },
   {
+    group: "규모와 실적",
+    label: "영업이익",
+    side: metric("OPERATING_PROFIT"),
+    diff: metricGap("OPERATING_PROFIT"),
+  },
+  {
+    group: "규모와 실적",
+    label: "1인당 매출",
+    side: productivity,
+    diff: ({ mine, theirs }) =>
+      wonGap(salesPerHead(mine), salesPerHead(theirs)),
+  },
+];
+
+const GROWTH_ROWS: RowSpec[] = [
+  {
+    group: "성장과 인원",
     label: "매출 1년 변화",
     side: salesGrowth,
     diff: ({ mine, theirs }) =>
       percentPointDiff(mine?.salesGrowthPercent, theirs?.salesGrowthPercent),
   },
-  { label: "영업이익", side: metric("OPERATING_PROFIT") },
-  { label: "인원 변화", side: employeeGrowth, diff: growthDiff },
-  { label: "입사, 퇴사", side: turnover },
-  { label: "도메인", side: domain },
-  { label: "설립, 벤처 확인", side: history },
-  { label: "위치", side: ({ address }) => textCell(address) },
+  {
+    group: "성장과 인원",
+    label: "인원 변화",
+    side: employeeGrowth,
+    diff: growthDiff,
+  },
+  { group: "성장과 인원", label: "입사, 퇴사", side: turnover },
+  { group: "성장과 인원", label: "퇴사율", side: leaving, diff: leaveDiff },
 ];
+
+const BASIC_ROWS: RowSpec[] = [
+  { group: "기본 정보", label: "도메인", side: domain },
+  {
+    group: "기본 정보",
+    label: "설립, 벤처 확인",
+    side: history,
+    diff: ageDiff,
+  },
+  {
+    group: "기본 정보",
+    label: "위치",
+    side: ({ address }) => textCell(address),
+  },
+];
+
+const ROWS = [...PAY_ROWS, ...SCALE_ROWS, ...GROWTH_ROWS, ...BASIC_ROWS];
 
 /** 직접 적은 비교할 연봉이 지금 회사의 평균 연봉보다 먼저 */
 const mineCell = (
@@ -195,7 +345,8 @@ export const comparisonRows = (view: JobComparisonView): ComparisonRow[] =>
     const theirs = view.theirs ? spec.side(view.theirs) : undefined;
     if (!mine && !theirs) return [];
     const diff = mine && theirs ? spec.diff?.(view) : undefined;
-    return [{ label: spec.label, mine, theirs, diff }];
+    const { group, label } = spec;
+    return [{ group, label, mine, theirs, diff }];
   });
 
 /** 옮기면 새로 해 볼 것과 지금도 하는 것 */
