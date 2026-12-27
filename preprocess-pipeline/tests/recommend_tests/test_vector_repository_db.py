@@ -60,6 +60,8 @@ class VectorRepositoryDbTest(unittest.TestCase):
 
         self.assertEqual(self.ids(), [second, first])
         self.assertEqual(self.ids(limit=1), [second])
+        skipped = repo.fetch_vector_targets(DSN, MODEL, 10, {second})
+        self.assertEqual([target.job_summary_id for target in skipped], [first])
 
     def test_저장한_공고는_글이_바뀔_때만_다시_고른다(self):
         posting = self.add()

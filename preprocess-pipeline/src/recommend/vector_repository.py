@@ -2,7 +2,7 @@
 #
 # 공고의 줄별 벡터(job_text_vector) 저장
 
-from typing import List, NamedTuple
+from typing import Collection, List, NamedTuple
 
 from crawl.database import connect
 
@@ -18,7 +18,7 @@ _FETCH_SQL = f"""
 SELECT posting.id, posting.brand_position_name, posting.responsibilities,
        posting.required_qualifications, {_TEXT_HASH}
   FROM job_summary posting
- WHERE posting.is_active
+ WHERE posting.is_active AND posting.id <> ALL(%s::bigint[])
    AND NOT EXISTS (SELECT 1 FROM job_text_vector line
                     WHERE line.job_summary_id = posting.id AND line.model = %s
                       AND line.text_hash = {_TEXT_HASH})
@@ -46,10 +46,12 @@ class LineVector(NamedTuple):
     embedding: List[float]
 
 
-def fetch_vector_targets(dsn: str, model: str, limit: int) -> List[VectorTarget]:
-    """벡터가 없거나 글이 바뀐 공고. 새 공고부터."""
+def fetch_vector_targets(
+    dsn: str, model: str, limit: int, skip: Collection[int] = ()
+) -> List[VectorTarget]:
+    """벡터가 없거나 글이 바뀐 공고. 새 공고부터. skip 은 이번 회차에 이미 다룬 공고."""
     with connect(dsn) as connection:
-        rows = connection.execute(_FETCH_SQL, (model, limit)).fetchall()
+        rows = connection.execute(_FETCH_SQL, (list(skip), model, limit)).fetchall()
     return [VectorTarget(*row) for row in rows]
 
 

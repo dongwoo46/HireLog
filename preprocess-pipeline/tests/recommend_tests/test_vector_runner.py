@@ -58,6 +58,7 @@ class VectorRunnerTest(unittest.TestCase):
         )
         self.assertEqual(judgement.found, [])
         self.assertIn("VECTOR_FAILED", judgement.healthy)
+        self.assertIn("VECTOR_CRASHED", judgement.healthy)
 
     def test_새_공고가_없으면_모델을_읽지_않고_기록하지_않는다(self):
         self.fetch.side_effect = [[]]
@@ -81,6 +82,11 @@ class VectorRunnerTest(unittest.TestCase):
         self.assertEqual(
             metrics["available_before_mb"], vector_runner.MIN_AVAILABLE_MB - 1
         )
+        # 메시지는 로그인 없이 보이는 장애 기록에 나감
+        self.assertNotIn(
+            str(vector_runner.MIN_AVAILABLE_MB - 1), judgement.found[0].message
+        )
+        self.assertEqual(judgement.healthy, [])
 
     def test_메모리를_잴_수_없는_기계에서는_그대로_계산한다(self):
         self.memory.return_value = None
@@ -98,6 +104,37 @@ class VectorRunnerTest(unittest.TestCase):
         self.assertEqual((status, metrics["saved"]), (RunStatus.FAILED, 1))
         self.assertEqual(judgement.found[0].type, "VECTOR_FAILED")
         self.assertNotIn("secret", str(judgement.found) + str(metrics))
+
+    def test_공고_하나가_실패해도_나머지를_저장하고_번호를_알린다(self):
+        self.save.side_effect = [psycopg.DataError("password=secret"), None]
+
+        with self.assertLogs("recommend.vector_runner", level="ERROR"):
+            vector_runner.run_vectors("dsn")
+
+        status, metrics, judgement = self.finished()
+        self.assertEqual((status, metrics["saved"]), (RunStatus.SUCCEEDED, 1))
+        self.assertEqual(metrics["failed"], {2: "DataError"})
+        self.assertEqual(
+            [(found.type, found.detail["failed"]) for found in judgement.found],
+            [("VECTOR_FAILED", {2: "DataError"})],
+        )
+        self.assertNotIn("VECTOR_FAILED", judgement.healthy)
+
+    def test_이번_회차에_다룬_공고는_다시_고르지_않는다(self):
+        vector_runner.run_vectors("dsn")
+
+        self.assertEqual(self.fetch.call_args.args[3], {1, 2})
+
+    def test_실패가_계속되면_회차를_멈춘다(self):
+        numbers = iter(range(1000, 0, -1))
+        self.fetch.side_effect = lambda *_: [target(next(numbers)) for _ in range(10)]
+        self.save.side_effect = psycopg.DataError("broken")
+
+        with self.assertLogs("recommend.vector_runner", level="ERROR"):
+            vector_runner.run_vectors("dsn")
+
+        status, metrics, _ = self.finished()
+        self.assertEqual((status, len(metrics["failed"])), (RunStatus.FAILED, 20))
 
 
 if __name__ == "__main__":

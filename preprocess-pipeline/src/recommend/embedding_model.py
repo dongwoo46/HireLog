@@ -10,6 +10,8 @@ MODEL_NAME = "intfloat/multilingual-e5-small"
 # Dockerfile 의 RECOMMEND_MODEL_REVISION 과 같은 값
 MODEL_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 DIMENSION = 384
+# 저장한 벡터와 커리어 파일에 적는 값. 판이 다르면 비교할 수 없어 이름에 붙임. 서버의 CareerProfile.MODEL 과 같음
+MODEL_KEY = f"{MODEL_NAME}@{MODEL_REVISION[:8]}"
 
 # 짧은 글끼리 견줄 때 모델이 요구하는 앞말
 _PREFIX = "query: "

@@ -3,7 +3,7 @@
 # 맥북에서 만들어 프로필 화면에 올리는 파일의 형식
 #
 # 서버의 CareerProfileParser.kt 와 같은 칸, 같은 검사. 한쪽만 바꾸면 올릴 수 없음
-# 회사명, 제목, 문장이 섞이지 않게 정해 둔 칸과 숫자만 허용
+# 회사명, 제목, 문장이 실수로 섞이지 않게 정해 둔 칸과 범위 안의 숫자만 허용
 
 import base64
 import binascii
@@ -13,7 +13,7 @@ from typing import Any, Dict, List, NamedTuple, Set
 
 import numpy as np
 
-from recommend.embedding_model import DIMENSION, MODEL_NAME
+from recommend.embedding_model import DIMENSION, MODEL_KEY
 
 KIND = "hirelog-career-profile"
 VERSION = 1
@@ -54,10 +54,20 @@ _ROOT_KEYS = {
 }
 _VECTOR_KEYS = {"interestWork", "interestRequirement", "career"}
 _TOPIC_KEYS = {"topic", "demand", "gap"}
-_CLASSIFIER_ROWS = {
-    "mean": 1,
-    "scale": 1,
-    "coefficients": len(TOPIC_CODES),
+
+
+class _Range(NamedTuple):
+    count: int
+    low: float
+    high: float
+
+
+# 실제 값은 평균 0.1, 폭 0.03, 계수 0.3, 절편 4 안쪽(2026-12-27). 글자를 숫자로 읽으면 수천이라 걸림
+_CLASSIFIER_RANGES = {
+    "mean": _Range(DIMENSION, -1, 1),
+    "scale": _Range(DIMENSION, 1e-6, 1),
+    "coefficients": _Range(len(TOPIC_CODES) * DIMENSION, -10, 10),
+    "intercepts": _Range(len(TOPIC_CODES), -100, 100),
 }
 
 
@@ -98,7 +108,7 @@ def build_profile(
     profile = {
         "kind": KIND,
         "version": VERSION,
-        "model": MODEL_NAME,
+        "model": MODEL_KEY,
         "createdOn": created_on,
         "vectors": {
             "interestWork": _encode(vectors.interest_work),
@@ -119,7 +129,7 @@ def check_profile(profile: Dict[str, Any]) -> None:
     _check_keys(profile, _ROOT_KEYS, "파일")
     if (profile["kind"], profile["version"]) != (KIND, VERSION):
         raise ProfileFileError("이 도구가 만든 파일이 아님")
-    if profile["model"] != MODEL_NAME:
+    if profile["model"] != MODEL_KEY:
         raise ProfileFileError("다른 모델로 만든 벡터")
     _check_date(profile["createdOn"])
 
@@ -163,12 +173,13 @@ def _check_topics(topics: Any) -> None:
 
 
 def _check_classifier(classifier: Any) -> None:
-    _check_keys(classifier, {*_CLASSIFIER_ROWS, "intercepts"}, "classifier")
-    for name, rows in _CLASSIFIER_ROWS.items():
-        if _decode(name, classifier[name]).size != rows * DIMENSION:
+    _check_keys(classifier, set(_CLASSIFIER_RANGES), "classifier")
+    for name, expected in _CLASSIFIER_RANGES.items():
+        values = _decode(name, classifier[name])
+        if values.size != expected.count:
             raise ProfileFileError(f"{name} 의 길이가 맞지 않음")
-    if _decode("intercepts", classifier["intercepts"]).size != len(TOPIC_CODES):
-        raise ProfileFileError("intercepts 의 길이가 맞지 않음")
+        if values.min() < expected.low or values.max() > expected.high:
+            raise ProfileFileError(f"{name} 에 범위를 벗어난 값이 있음")
 
 
 def _is_ratio(value: Any) -> bool:

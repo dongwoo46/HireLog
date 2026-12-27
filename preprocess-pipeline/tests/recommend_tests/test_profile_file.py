@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from recommend.embedding_model import DIMENSION, MODEL_NAME
+from recommend.embedding_model import DIMENSION, MODEL_KEY, MODEL_NAME, MODEL_REVISION
 from recommend.profile_file import (
     TOPIC_CODES,
     LineVectors,
@@ -53,7 +53,8 @@ class ProfileFileTest(unittest.TestCase):
     def test_만든_파일은_검사를_통과한다(self):
         check_profile(self.profile)
 
-        self.assertEqual(self.profile["model"], MODEL_NAME)
+        self.assertEqual(self.profile["model"], MODEL_KEY)
+        self.assertEqual(MODEL_KEY, f"{MODEL_NAME}@{MODEL_REVISION[:8]}")
         raw = base64.b64decode(self.profile["vectors"]["career"])
         self.assertEqual(
             np.frombuffer(raw, dtype="<f2").reshape(-1, DIMENSION).shape, (5, DIMENSION)
@@ -89,6 +90,21 @@ class ProfileFileTest(unittest.TestCase):
         self.assert_rejected(lambda p: p["vectors"].update(career="예시회사"))
         self.assert_rejected(lambda p: p["vectors"].update(career=""))
 
+    def test_분류기_자리에_글자를_넣으면_거절한다(self):
+        for word in ("회사에서 한 일 ", "Built the payment system. "):
+            for name in ("mean", "scale", "coefficients", "intercepts"):
+                size = len(base64.b64decode(self.profile["classifier"][name]))
+                text = (word.encode() * size)[:size]
+                encoded = base64.b64encode(text).decode()
+                with self.subTest(word=word, name=name):
+                    self.assert_rejected(
+                        lambda p, n=name, e=encoded: p["classifier"].update({n: e})
+                    )
+
+    def test_폭이_0인_분류기를_거절한다(self):
+        zeros = base64.b64encode(bytes(DIMENSION * 2)).decode()
+        self.assert_rejected(lambda p: p["classifier"].update(scale=zeros))
+
     def test_모르는_주제와_모델과_날짜를_거절한다(self):
         self.assert_rejected(lambda p: p["topics"][0].update(topic="예시회사"))
         self.assert_rejected(
@@ -97,6 +113,7 @@ class ProfileFileTest(unittest.TestCase):
         self.assert_rejected(lambda p: p["topics"][0].update(gap=1.5))
         self.assert_rejected(lambda p: p["topics"][0].update(gap=float("nan")))
         self.assert_rejected(lambda p: p.update(model="다른 모델"))
+        self.assert_rejected(lambda p: p.update(model=MODEL_NAME))
         self.assert_rejected(lambda p: p.update(createdOn="어제"))
 
 

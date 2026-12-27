@@ -4,17 +4,18 @@
 
 import logging
 import time
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Set
 
 import psycopg
 
 from crawl.run_report import Incident, Judgement, RunStatus
 from crawl.run_repository import finish_run, start_run
-from recommend.embedding_model import MODEL_NAME, Encoder, load_encoder
+from recommend.embedding_model import MODEL_KEY, Encoder, load_encoder
 from recommend.jd_lines import split_lines
 from recommend.memory import available_memory_mb, peak_memory_mb
 from recommend.safe_log import log_error
+from recommend.vector_job import CRASHED, JOB_NAME
 from recommend.vector_repository import (
     SECTION_REQUIREMENT,
     SECTION_RESPONSIBILITY,
@@ -26,14 +27,14 @@ from recommend.vector_repository import (
 
 logger = logging.getLogger(__name__)
 
-# Spring 의 RECOMMEND_VECTOR 와 같은 값
-JOB_NAME = "recommend-vector"
 # 모델을 올린 프로세스가 최대 816MB(실측 26-12-27). 나머지는 API 와 수집기의 몫
 MIN_AVAILABLE_MB = 1500
 
 _BATCH_SIZE = 50
-# 저장해도 계속 대상으로 나오는 공고가 있을 때 끝없이 돌지 않게 함
-_MAX_BATCHES = 100
+# 이만큼 실패하면 공고가 아니라 모델이나 DB 의 문제로 봄
+_MAX_FAILED = 20
+# 공고 하나의 글이나 값 때문에 나는 오류. 연결이 끊긴 것은 여기에 넣지 않음
+_POSTING_ERRORS = (psycopg.DataError, psycopg.IntegrityError, RuntimeError, ValueError)
 
 
 @dataclass
@@ -47,6 +48,8 @@ class VectorResult:
     # DSN 비밀번호가 메시지에 실릴 수 있어 예외 종류만 저장
     error_type: Optional[str] = None
     interrupted: bool = False
+    # 실패한 공고 번호와 예외 종류
+    failed: Dict[int, str] = field(default_factory=dict)
 
     @property
     def is_memory_low(self) -> bool:
@@ -59,7 +62,7 @@ class VectorResult:
 
 def run_vectors(dsn: str) -> None:
     """벡터가 없는 공고를 모두 계산. 계산할 공고가 없으면 기록 없이 끝냄."""
-    targets = fetch_vector_targets(dsn, MODEL_NAME, _BATCH_SIZE)
+    targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE)
     if not targets:
         logger.info("[RECOMMEND_VECTOR_NOTHING_TO_DO]")
         return
@@ -92,16 +95,33 @@ def _compute_safely(
 
 def _compute(dsn: str, targets: List[VectorTarget], result: VectorResult) -> None:
     encode = load_encoder()
-    for _ in range(_MAX_BATCHES):
+    # 저장하지 못한 공고가 계속 앞에 나와 나머지를 막지 않게 뺌
+    seen: Set[int] = set()
+    while targets and len(result.failed) < _MAX_FAILED:
         for target in targets:
-            lines = _encode_posting(encode, target)
-            save_vectors(dsn, MODEL_NAME, target, lines)
-            result.saved += 1
-            result.lines += len(lines)
+            seen.add(target.job_summary_id)
+            _save_posting(dsn, encode, target, result)
+            if len(result.failed) >= _MAX_FAILED:
+                break
         _note_memory(result)
-        targets = fetch_vector_targets(dsn, MODEL_NAME, _BATCH_SIZE)
-        if not targets:
-            return
+        targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE, seen)
+    if targets:
+        result.error_type = "TooManyFailures"
+
+
+def _save_posting(
+    dsn: str, encode: Encoder, target: VectorTarget, result: VectorResult
+) -> None:
+    """공고 하나. 실패하면 번호와 종류를 남기고 다음 공고로 넘어감."""
+    try:
+        lines = _encode_posting(encode, target)
+        save_vectors(dsn, MODEL_KEY, target, lines)
+    except _POSTING_ERRORS as exc:
+        result.failed[target.job_summary_id] = type(exc).__name__
+        log_error(logger, "[RECOMMEND_VECTOR_POSTING_FAILED]", exc)
+    else:
+        result.saved += 1
+        result.lines += len(lines)
 
 
 def _encode_posting(encode: Encoder, target: VectorTarget) -> List[LineVector]:
@@ -134,7 +154,8 @@ def judge_vectors(result: VectorResult) -> Judgement:
             result.is_memory_low,
             Incident(
                 "MEMORY_LOW",
-                f"서버 메모리가 {result.available_before_mb}MB 만 남아 공고 벡터를 계산하지 않았어요.",
+                # 공개 장애 기록에 메시지가 나가 수치는 detail 에만 둠
+                "서버에 남은 메모리가 적어 공고 벡터를 계산하지 않았어요.",
                 {
                     "available_mb": result.available_before_mb,
                     "min_mb": MIN_AVAILABLE_MB,
@@ -142,11 +163,13 @@ def judge_vectors(result: VectorResult) -> Judgement:
             ),
         ),
         (
-            result.error_type is not None,
+            result.error_type is not None or bool(result.failed),
             Incident(
                 "VECTOR_FAILED",
-                f"공고 벡터 계산이 오류로 멈췄어요: {result.error_type}",
-                {"error_type": result.error_type, "saved": result.saved},
+                f"공고 벡터 계산이 오류로 멈췄어요: {result.error_type}"
+                if result.error_type
+                else f"벡터를 계산하지 못한 공고가 {len(result.failed)}건 있어요.",
+                {"error_type": result.error_type, "failed": result.failed},
             ),
         ),
         (
@@ -160,5 +183,10 @@ def judge_vectors(result: VectorResult) -> Judgement:
     )
     return Judgement(
         found=[incident for broken, incident in checks if broken],
-        healthy=[incident.type for broken, incident in checks if done and not broken],
+        healthy=[
+            CRASHED,
+            *(incident.type for broken, incident in checks if not broken),
+        ]
+        if done
+        else [],
     )
