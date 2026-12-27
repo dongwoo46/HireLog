@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 
 import psycopg
@@ -54,20 +54,35 @@ class RecommendSchedulerTest(unittest.TestCase):
             with self.subTest(now=now):
                 self.assertEqual(next_run_after(now), expected)
 
-    def test_한_번_실패해도_다음_시각에_다시_돈다(self):
-        stop = mock.Mock(wait=mock.Mock(return_value=False))
-        stop.is_set.side_effect = lambda: len(calls) == 2
-        times = iter(datetime(2026, 12, 27, hour, 40) for hour in range(1, 9))
-        calls = []
+    def run_for(self, seconds, job, answer):
+        """10초씩 흐르는 시계로 seconds 만큼 돌림. 7시 38분에 시작."""
+        started = datetime(2026, 12, 27, 7, 38)
+        clock = [started]
 
-        def fail(_target):
-            calls.append(1)
-            raise OSError("spawn failed")
+        def wait(timeout):
+            clock[0] += timedelta(seconds=timeout)
+            return clock[0] > started + timedelta(seconds=seconds)
+
+        run_forever(mock.Mock(wait=wait), job, answer, now_fn=lambda: clock[0])
+
+    def test_한_번_실패해도_다음_시각에_다시_돈다(self):
+        job = mock.Mock(side_effect=OSError("spawn failed"))
 
         with self.assertLogs("recommend.scheduler", level="ERROR"):
-            run_forever(stop, fail, now_fn=lambda: next(times))
+            self.run_for(13 * 60, job, mock.Mock())
 
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(
+            [call.args[0] for call in job.call_args_list],
+            [datetime(2026, 12, 27, 7, 40), datetime(2026, 12, 27, 7, 50)],
+        )
+
+    def test_그_사이에는_10초마다_요청을_보고_실패해도_계속_본다(self):
+        answer = mock.Mock(side_effect=[OSError("no memory"), *[None] * 20])
+
+        with self.assertLogs("recommend.scheduler", level="ERROR"):
+            self.run_for(60, mock.Mock(), answer)
+
+        self.assertEqual(answer.call_count, 6)
 
 
 class RunInChildTest(unittest.TestCase):
@@ -209,12 +224,82 @@ class TickTest(unittest.TestCase):
         self.assertNotIn("secret", str(logs.output))
 
 
+class AnswerRequestsTest(unittest.TestCase):
+    def setUp(self):
+        self.stop = mock.Mock(is_set=mock.Mock(return_value=False))
+        self.calls = mock.Mock()
+        self.calls.claim_requests.return_value = True
+        for name in ("claim_requests", "run_jobs", "finish_requests"):
+            self._patch(name, new=getattr(self.calls, name))
+        self._patch("read_dsn", return_value="dsn")
+
+    def _patch(self, name, **kwargs):
+        patcher = mock.patch.object(scheduler, name, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def answer(self):
+        scheduler.answer_requests(self.stop)
+        return [call[0] for call in self.calls.mock_calls]
+
+    def test_누른_회원이_있으면_모두_계산하고_끝냄을_남긴다(self):
+        self.assertEqual(
+            self.answer(), ["claim_requests", "run_jobs", "finish_requests"]
+        )
+
+    def test_누른_회원이_없으면_계산하지_않는다(self):
+        self.calls.claim_requests.return_value = False
+
+        self.assertEqual(self.answer(), ["claim_requests"])
+
+    def test_끄는_중이면_끝냄을_남기지_않는다(self):
+        self.stop.is_set.return_value = True
+
+        self.assertEqual(self.answer(), ["claim_requests", "run_jobs"])
+
+    def test_DB_가_끊겨도_스케줄러는_계속_돌고_비밀번호를_남기지_않는다(self):
+        self.calls.claim_requests.side_effect = psycopg.OperationalError(
+            "password=secret"
+        )
+
+        with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
+            self.answer()
+
+        self.assertNotIn("secret", str(logs.output))
+
+
 class ComputeTest(unittest.TestCase):
+    def test_글을_읽는_사이의_점수도_같은_DB_로_매긴다(self):
+        vectors, scores = mock.Mock(), mock.Mock()
+        vectors.run_vectors.side_effect = lambda _dsn, on_chunk: on_chunk()
+        with (
+            mock.patch.dict(
+                sys.modules,
+                {
+                    "recommend.vector_runner": vectors,
+                    "recommend.score_runner": scores,
+                },
+            ),
+            mock.patch("utils.logger.setup_logging"),
+            mock.patch.object(scheduler, "read_dsn", return_value="dsn"),
+            mock.patch.object(scheduler, "ensure_kst"),
+            mock.patch.object(scheduler.os, "nice"),
+        ):
+            scheduler.compute_vectors()
+
+        scores.run_scores.assert_called_once_with("dsn")
+
     def test_DB_오류로_못_끝내면_0이_아닌_종료코드를_준다(self):
         runner = mock.Mock()
         runner.run_vectors.side_effect = psycopg.OperationalError("password=secret")
         with (
-            mock.patch.dict(sys.modules, {"recommend.vector_runner": runner}),
+            mock.patch.dict(
+                sys.modules,
+                {
+                    "recommend.vector_runner": runner,
+                    "recommend.score_runner": mock.Mock(),
+                },
+            ),
             mock.patch("utils.logger.setup_logging"),
             mock.patch.object(scheduler, "read_dsn", return_value="dsn"),
             mock.patch.object(scheduler, "ensure_kst"),

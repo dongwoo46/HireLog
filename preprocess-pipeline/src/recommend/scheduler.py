@@ -1,6 +1,7 @@
 # src/recommend/scheduler.py
 #
 # 매시 40분(KST)에 추천 계산을 실행하는 상주 스케줄러. 그 사이 새 평점이 있으면 10분 안에 점수만 다시 계산
+# 회원이 «지금 계산» 을 누르면 10초 안에 모두 계산
 #
 # 정책:
 # - 계산은 따로 띄운 프로세스가 하고 끝나면 종료. 모델이 메모리를 계속 차지하지 않음
@@ -22,6 +23,7 @@ from crawl.run_report import Incident
 from crawl.run_repository import close_open_runs
 from crawl.scheduler import ensure_kst
 from recommend import score_job, vector_job
+from recommend.compute_request import claim_requests, finish_requests
 from recommend.embedding_model import MODEL_KEY
 from recommend.safe_log import log_error
 from recommend.taste_repository import has_new_signals
@@ -31,6 +33,8 @@ logger = logging.getLogger(__name__)
 RUN_MINUTE = 40
 # 새 평점이 있는지 보는 간격(분)
 _TICK_MINUTES = 10
+# «지금 계산» 요청이 있는지 보는 간격
+_REQUEST_SECONDS = 10
 # 매시 회차가 두 번 밀리지 않는 길이
 _MAX_RUN_SECONDS = 50 * 60
 _POLL_SECONDS = 1
@@ -59,21 +63,22 @@ def next_run_after(now: datetime) -> datetime:
 def run_forever(
     stop_event,
     job: Callable[[datetime], None],
+    answer_requests: Callable[[], None],
     now_fn: Callable[[], datetime] = datetime.now,
 ) -> None:
-    """stop_event 가 켜질 때까지 10분마다 job 을 실행. 실패해도 다음 시각에 다시 시도."""
-    while not stop_event.is_set():
-        now = now_fn()
-        target = next_run_after(now)
-        if stop_event.wait(timeout=(target - now).total_seconds()):
-            break
-        # 예정보다 일찍 깨면 같은 시각을 두 번 돌지 않게 다시 기다림
-        if now_fn() < target:
-            continue
+    """stop_event 가 켜질 때까지 10분마다 job, 그 사이 10초마다 answer_requests 를 실행. 실패해도 다음에 다시 시도."""
+    target = next_run_after(now_fn())
+    while not stop_event.wait(timeout=_REQUEST_SECONDS):
+        is_due = now_fn() >= target
         try:
-            job(target)
+            if is_due:
+                job(target)
+            else:
+                answer_requests()
         except (OSError, ValueError):
             logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
+        if is_due:
+            target = next_run_after(now_fn())
 
 
 class Ticker:
@@ -110,6 +115,18 @@ def run_jobs(stop_event) -> None:
     for job in JOBS:
         if not stop_event.is_set():
             run_in_child(stop_event, job)
+
+
+def answer_requests(stop_event) -> None:
+    """누른 회원이 있으면 모두 계산. 끄는 중에는 끝냄을 남기지 않아 다시 켤 때 이어서 함."""
+    try:
+        if not claim_requests(read_dsn()):
+            return
+        run_jobs(stop_event)
+        if not stop_event.is_set():
+            finish_requests(read_dsn())
+    except psycopg.Error as exc:
+        log_error(logger, "[RECOMMEND_REQUEST_FAILED]", exc)
 
 
 def run_in_child(stop_event, job: ComputeJob) -> None:
@@ -171,9 +188,10 @@ def _close_run(job: ComputeJob, incident: Optional[Incident]) -> None:
 
 
 def compute_vectors() -> None:
+    from recommend.score_runner import run_scores
     from recommend.vector_runner import run_vectors
 
-    _compute(run_vectors)
+    _compute(lambda dsn: run_vectors(dsn, on_chunk=lambda: run_scores(dsn)))
 
 
 def compute_scores() -> None:
@@ -211,5 +229,9 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
-    run_forever(stop_event, Ticker(stop_event, datetime.now()))
+    run_forever(
+        stop_event,
+        Ticker(stop_event, datetime.now()),
+        lambda: answer_requests(stop_event),
+    )
     logger.info("[RECOMMEND_SCHEDULE_STOPPED]")
