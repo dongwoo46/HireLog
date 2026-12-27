@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { JobSummaryCard } from "../components/JobSummaryCard";
 import { RatingForm } from "../components/jobs/rating/RatingForm";
-import { useShownEvents } from "../hooks/useJobEvents";
+import { openingLink, useShownEvents } from "../hooks/useJobEvents";
 import { useRatingQueue } from "../hooks/useRatingQueue";
 import type { JobRating } from "../types/jobCard";
 import type { JobSummaryView, RatingQueueView } from "../types/jobSummary";
@@ -35,7 +35,7 @@ const RatingStep = ({ posting, isSaving, onSkip, onRate }: StepProps) => {
           />
         </div>
         <Link
-          to={`/jd/${posting.id}?from=RATING`}
+          {...openingLink(posting.id, { screen: "RATING" })}
           target="_blank"
           className="mt-3 inline-block text-sm font-semibold text-[#1f7f7b] underline"
         >

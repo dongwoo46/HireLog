@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { OpenedFrom } from "../hooks/useJobEvents";
+import { openingLink, type OpenedFrom } from "../hooks/useJobEvents";
 import type { JobSummaryView } from "../types/jobSummary";
 import { deadlineOf } from "../utils/jobCard";
 import { InterestSelect } from "./jobs/InterestSelect";
@@ -15,8 +15,8 @@ import { JobRatingControl } from "./jobs/rating/JobRatingControl";
 
 interface Props {
   summary: JobSummaryView;
-  /** 상세 화면이 여는 기록에 함께 남김 */
-  openedFrom?: OpenedFrom;
+  /** 상세를 연 기록에 함께 남김 */
+  openedFrom: OpenedFrom;
   /** 평가 화면처럼 별점 입력이 따로 있으면 false */
   canRate?: boolean;
 }
@@ -68,8 +68,7 @@ export const JobSummaryCard = ({
     <h3 className="border-t border-gray-100 pt-2.5 text-base font-bold leading-snug text-gray-900">
       {/* 카드 전체가 눌리게 링크 영역을 넓힘. 위의 단추들은 z-10 */}
       <Link
-        to={`/jd/${summary.id}`}
-        state={{ openedFrom }}
+        {...openingLink(summary.id, openedFrom)}
         className="line-clamp-2 break-keep after:absolute after:inset-0 after:rounded-xl"
       >
         {summary.brandPositionName}

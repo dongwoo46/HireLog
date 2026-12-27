@@ -68,16 +68,13 @@ export interface JobPreference {
 }
 
 /** 공고를 보거나 연 화면. DIRECT 는 주소로 바로 엶 */
-export const JOB_SCREENS = [
-  "LIST",
-  "RATING",
-  "MAIN",
-  "MY_JOBS",
-  "DETAIL",
-  "DIRECT",
-] as const;
-
-export type JobScreen = (typeof JOB_SCREENS)[number];
+export type JobScreen =
+  | "LIST"
+  | "RATING"
+  | "MAIN"
+  | "MY_JOBS"
+  | "DETAIL"
+  | "DIRECT";
 
 export interface JobEvent {
   jobSummaryId: number;

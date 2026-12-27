@@ -24,6 +24,7 @@ const { useCompanyInterestStore } = await vite.ssrLoadModule(
   "/src/store/companyInterestStore.ts",
 );
 const { useBookmark } = await vite.ssrLoadModule("/src/hooks/useBookmark.ts");
+const { openingLink } = await vite.ssrLoadModule("/src/hooks/useJobEvents.ts");
 const { JobSummaryCard } = await vite.ssrLoadModule(
   "/src/components/JobSummaryCard.tsx",
 );
@@ -193,10 +194,26 @@ test("카드에 회사, 공고, 연차와 상세 주소가 나온다", () => {
   const html = render(
     createElement(JobSummaryCard, {
       summary: posting({ careerYears: "3~7년" }),
+      openedFrom: { screen: "LIST" },
     }),
   );
-  for (const text of ["예시회사", "백엔드", "3~7년", 'href="/jd/1"'])
+  for (const text of ["예시회사", "백엔드", "3~7년", 'href="/jd/1?from=LIST"'])
     assert.ok(html.includes(text), `${text} 없음`);
+});
+
+test("카드를 누르거나 가운데 단추로 열면 화면, 순서, 정렬을 기록한다", () => {
+  useAuthStore.setState({ isAuthenticated: true });
+  const from = { screen: "LIST", position: 4, sortBy: "DEADLINE_ASC" };
+  const { onClick, onAuxClick } = openingLink(9, from);
+  onClick();
+  onAuxClick({ button: 1 });
+  onAuxClick({ button: 2 });
+
+  const event = JSON.stringify([{ jobSummaryId: 9, kind: "OPENED", ...from }]);
+  assert.deepEqual(calls, [
+    `post /member-job-events ${event}`,
+    `post /member-job-events ${event}`,
+  ]);
 });
 
 test("목록 화면은 필터와 이어서 평가하기를 보인다", () => {

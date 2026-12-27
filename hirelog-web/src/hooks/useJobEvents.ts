@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { jobCardService } from "../services/jobCardService";
 import { useAuthStore } from "../store/authStore";
-import { JOB_SCREENS, type JobEvent } from "../types/jobCard";
+import type { JobEvent } from "../types/jobCard";
 
 const SHOWN_MS = 1_000;
 const SHOWN_RATIO = 0.5;
 const FLUSH_MS = 5_000;
 // API 가 한 번에 받는 수
 const MAX_BATCH = 100;
+const MIDDLE_BUTTON = 1;
 
 type ShownContext = Pick<JobEvent, "screen" | "sortBy" | "filtered">;
 
-/** 상세를 연 자리. 카드의 링크가 상세 화면에 넘김 */
+/** 상세를 연 자리 */
 export type OpenedFrom = Pick<
   JobEvent,
   "screen" | "position" | "sortBy" | "filtered"
@@ -32,26 +33,32 @@ export const recordJobEvent = (event: JobEvent) => {
   if (useAuthStore.getState().isAuthenticated) void send([event]);
 };
 
-/** 상세를 열면 한 번 기록. 새 창으로 열면 주소의 from 만 넘어옴 */
+/** 상세로 가는 링크의 속성. 새 탭으로 열어도 순서와 정렬이 남게 누를 때 기록 */
+export const openingLink = (jobSummaryId: number, from: OpenedFrom) => {
+  const record = () =>
+    recordJobEvent({ jobSummaryId, kind: "OPENED", ...from });
+  return {
+    to: `/jd/${jobSummaryId}?from=${from.screen}`,
+    onClick: record,
+    onAuxClick: ({ button }: { button: number }) => {
+      if (button === MIDDLE_BUTTON) record();
+    },
+  };
+};
+
+/** 주소로 바로 연 상세만 기록. from 이 있으면 링크를 누를 때 이미 남김 */
 export const useOpenedEvent = (jobSummaryId: number) => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const { state } = useLocation();
   const [params] = useSearchParams();
-  const screen =
-    JOB_SCREENS.find((item) => item === params.get("from")) ?? "DIRECT";
-  const from = useRef<OpenedFrom>(state?.openedFrom ?? { screen });
+  const isRecorded = params.has("from");
   const recorded = useRef<number | null>(null);
 
   useEffect(() => {
-    from.current = state?.openedFrom ?? { screen };
-  }, [state, screen]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !jobSummaryId) return;
+    if (!isAuthenticated || isRecorded || !jobSummaryId) return;
     if (recorded.current === jobSummaryId) return;
     recorded.current = jobSummaryId;
-    recordJobEvent({ jobSummaryId, kind: "OPENED", ...from.current });
-  }, [isAuthenticated, jobSummaryId]);
+    recordJobEvent({ jobSummaryId, kind: "OPENED", screen: "DIRECT" });
+  }, [isAuthenticated, isRecorded, jobSummaryId]);
 };
 
 /** 절반 넘게 1초 이상 보인 카드를 한 번씩 알려 주는 감시자 */

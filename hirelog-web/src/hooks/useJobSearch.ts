@@ -94,6 +94,8 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
   const isFetchingMore = fetchingFor === req;
   const hasMoreFailed = failedFor === req;
   const fetchMore = useCallback(async () => {
+    // 조건이 바뀐 직후에는 앞 목록의 커서를 쥐고 있음
+    if (page.req !== req) return;
     if (!hasNext || isFetchingMore || isLoading) return;
     setFetchingFor(req);
     setFailedFor(null);
@@ -111,7 +113,7 @@ export const useJobSearch = (req: JobSummarySearchReq) => {
     } finally {
       setFetchingFor((current) => (current === req ? null : current));
     }
-  }, [hasNext, isFetchingMore, isLoading, nextCursor, req]);
+  }, [page.req, hasNext, isFetchingMore, isLoading, nextCursor, req]);
 
   const markUnsaved = useCallback((id: number) => {
     setPage((prev) => ({
