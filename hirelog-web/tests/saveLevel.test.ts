@@ -240,3 +240,15 @@ test("추천 단계로 0건이면 계산한 적이 없는 것과 맞는 공고�
   assert.ok(ranked.includes(noMatch) && !ranked.includes(notComputed));
   assert.ok(emptyList(undefined, null).includes(noMatch));
 });
+
+test("목록의 필터는 스크롤을 따라오고, 긴 필터는 안에서 스크롤한다", () => {
+  const html = render(createElement(JobSummaryListPage));
+  const aside = html.match(/<aside aria-label="필터" class="([^"]*)"/)?.[1];
+  for (const name of [
+    "lg:sticky",
+    "lg:top-24",
+    "lg:max-h-[calc(100dvh-7rem)]",
+    "lg:overflow-y-auto",
+  ])
+    assert.ok(aside?.split(" ").includes(name), `${name} 없음`);
+});

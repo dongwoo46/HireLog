@@ -103,7 +103,7 @@ class GovRepositoryDbTest(unittest.TestCase):
         self.assertEqual(self.ids(), [third, second])
         self.assertEqual(fetch_excluded_companies(DSN), {"1"})
 
-    def test_저장하면_출처마다_따로_남고_30일_뒤에_다시_고른다(self):
+    def test_저장하면_출처마다_따로_남고_하루_뒤에_다시_고른다(self):
         profile_id = self.add("1")
         repo.save_gov_data(DSN, profile_id, {"NPS": NPS, "ESTIMATE": {"salary": 1}})
 
@@ -117,10 +117,20 @@ class GovRepositoryDbTest(unittest.TestCase):
                 ("WANTED", "FETCHED", WANTED),
             ],
         )
-        self.age("fetched_at", "29 days")
+        self.age("fetched_at", "23 hours")
         self.assertEqual(self.ids(), [])
-        self.age("fetched_at", "2 days")
+        self.age("fetched_at", "2 hours")
         self.assertEqual(self.targets()[0].payloads["NPS"], NPS)
+
+    def test_안_읽은_회사가_먼저이고_다시_읽기는_오래된_것부터(self):
+        older, newer, unread = self.add("1"), self.add("2"), self.add("3")
+        repo.save_gov_data(DSN, older, {"NPS": NPS})
+        self.age("fetched_at", "2 days")
+        repo.save_gov_data(DSN, newer, {"NPS": NPS})
+        self.age("fetched_at", "2 days")
+
+        self.assertEqual(self.ids(), [unread, older, newer])
+        self.assertFalse(self.targets()[1].was_unmatched)
 
     def test_넘겨받은_출처만_저장한다(self):
         repo.save_gov_data(DSN, self.add("1"), {"NPS": NPS})
@@ -130,7 +140,7 @@ class GovRepositoryDbTest(unittest.TestCase):
             [("NPS",), ("WANTED",)],
         )
 
-    def test_확인_못_한_회사는_이유를_남기고_30일_뒤에_다시_찾는다(self):
+    def test_확인_못_한_회사는_이유를_남기고_하루_뒤에_다시_찾는다(self):
         profile_id = self.add("1")
         repo.save_no_match(DSN, profile_id, "NPS", "NO_EVIDENCE")
 
@@ -141,8 +151,9 @@ class GovRepositoryDbTest(unittest.TestCase):
             [("NO_MATCH", "NO_EVIDENCE", None)],
         )
         self.assertEqual(self.ids(), [])
-        self.age("fetched_at", "31 days")
+        self.age("fetched_at", "25 hours")
         self.assertEqual(self.ids(), [profile_id])
+        self.assertTrue(self.targets()[0].was_unmatched)
 
         repo.save_gov_data(DSN, profile_id, {"NPS": NPS})
         self.assertEqual(
@@ -177,7 +188,7 @@ class GovRepositoryDbTest(unittest.TestCase):
             [("FETCHED", NPS)],
         )
 
-    def test_다른_회사로_드러난_값은_그_출처만_지우고_30일_뒤에_다시_찾는다(self):
+    def test_다른_회사로_드러난_값은_그_출처만_지우고_하루_뒤에_다시_찾는다(self):
         profile_id, other = self.add("1"), self.add("2")
         for each in (profile_id, other):
             repo.save_gov_data(DSN, each, {"NPS": NPS, "FSC": {"a": 1}})
@@ -276,7 +287,7 @@ class GovRepositoryDbTest(unittest.TestCase):
     def test_등록보다_먼저_확인_못_한_출처는_바로_다시_찾는다(self):
         profile_id = self.add("1")
         repo.save_no_match(DSN, profile_id, "NPS", "NAME_NOT_FOUND")
-        self.age("fetched_at", "1 day")
+        self.age("fetched_at", "1 hour")
         self.assertEqual(self.ids(), [])
 
         self.work_at(profile_id=profile_id)
