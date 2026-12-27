@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { JobRating, RatingAspect } from "../../../types/jobCard";
 import { ToggleChip } from "../../common/ToggleChip";
 import { ASPECT_GROUPS, INTENTS, type AspectOption } from "./ratingOptions";
@@ -75,15 +76,19 @@ const AspectRow = ({
   </div>
 );
 
-/** 총점, 지원 의향, 항목별 별점과 이유, 메모 */
-export const RatingForm = ({ rating, onChange }: Props) => (
+/** 총점, 지원 의향, 항목별 별점과 이유, 메모. children 은 지원 의향 아래에 놓음 */
+export const RatingForm = ({
+  rating,
+  onChange,
+  children,
+}: Props & { children?: ReactNode }) => (
   <div className="space-y-6">
     <div className="flex flex-col items-center gap-1">
       <StarInput
         label="총점"
         value={rating.total}
         onChange={(total) => onChange({ ...rating, total })}
-        size={36}
+        size={44}
       />
     </div>
 
@@ -106,6 +111,8 @@ export const RatingForm = ({ rating, onChange }: Props) => (
         ))}
       </div>
     </section>
+
+    {children}
 
     <p className="text-sm text-gray-500">
       특별히 좋거나 싫은 항목만 골라 주세요.

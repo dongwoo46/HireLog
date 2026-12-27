@@ -1,4 +1,9 @@
 import type {
+  CurrentCompanyChoice,
+  CurrentCompanyView,
+  JobComparisonView,
+} from "../types/comparison";
+import type {
   CompanyInterestLevel,
   JobEvent,
   JobPreference,
@@ -55,6 +60,29 @@ export const jobCardService = {
 
   savePreference: async (preference: JobPreference): Promise<void> => {
     await apiClient.put("/member-job-preference", preference);
+  },
+
+  /** 고르거나 등록하지 않았으면 204 라 null */
+  getCurrentCompany: async (): Promise<CurrentCompanyView | null> => {
+    const response = await apiClient.get<CurrentCompanyView>(
+      "/member-job-preference/current-company",
+    );
+    return response.status === 204 ? null : response.data;
+  },
+
+  changeCurrentCompany: async (choice: CurrentCompanyChoice): Promise<void> => {
+    await apiClient.put("/member-job-preference/current-company", choice);
+  },
+
+  clearCurrentCompany: async (): Promise<void> => {
+    await apiClient.delete("/member-job-preference/current-company");
+  },
+
+  getComparison: async (jobSummaryId: number): Promise<JobComparisonView> => {
+    const response = await apiClient.get<JobComparisonView>(
+      `/job-summary/${jobSummaryId}/comparison`,
+    );
+    return response.data;
   },
 
   sendEvents: async (events: JobEvent[]): Promise<void> => {

@@ -1,4 +1,4 @@
-import { TbStarFilled } from "react-icons/tb";
+import { TbStar, TbStarFilled } from "react-icons/tb";
 
 const SCORES = [1, 2, 3, 4, 5];
 
@@ -30,10 +30,11 @@ export const StarInput = ({
         onClick={() => onChange(score)}
         className="grid min-h-7 min-w-6 place-items-center rounded transition-transform hover:scale-110 disabled:cursor-wait"
       >
-        <TbStarFilled
-          size={size}
-          className={score <= value ? "text-amber-400" : "text-gray-200"}
-        />
+        {score <= value ? (
+          <TbStarFilled size={size} className="text-amber-400" />
+        ) : (
+          <TbStar size={size} className="text-gray-400" />
+        )}
       </button>
     ))}
   </div>
