@@ -2,10 +2,7 @@ package com.hirelog.api.company.application
 
 import com.hirelog.api.company.application.port.PensionWorkplaceClient
 import com.hirelog.api.company.application.port.PensionWorkplaceRow
-import io.github.resilience4j.ratelimiter.RateLimiter
-import io.github.resilience4j.ratelimiter.RateLimiterConfig
 import org.springframework.stereotype.Service
-import java.time.Duration
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
@@ -25,34 +22,25 @@ data class PensionWorkplaceSearchView(
 @Service
 class PensionWorkplaceSearchService(
     private val client: PensionWorkplaceClient,
+    private val quota: PensionSearchQuota,
 ) {
     companion object {
         private const val MIN_NAME_LENGTH = 2
         private const val MAX_NAME_LENGTH = 100
         private const val BUSINESS_NO_LENGTH = 6
         private const val MAX_SILENT_MONTHS = 3L
-        private const val CALLS_PER_MINUTE = 20
         private val MONTH_KEY = DateTimeFormatter.ofPattern("yyyyMM")
     }
 
-    // 하루 한도 10,000번을 수집기와 함께 씀. 인스턴스마다 따로 셈
-    private val limiter =
-        RateLimiter.of(
-            "pensionWorkplaceSearch",
-            RateLimiterConfig
-                .custom()
-                .limitForPeriod(CALLS_PER_MINUTE)
-                .limitRefreshPeriod(Duration.ofMinutes(1))
-                .timeoutDuration(Duration.ZERO)
-                .build(),
-        )
-
-    fun search(name: String): PensionWorkplaceSearchView {
+    fun search(
+        memberId: Long,
+        name: String,
+    ): PensionWorkplaceSearchView {
         val query = name.trim()
         require(query.length in MIN_NAME_LENGTH..MAX_NAME_LENGTH) {
             "회사 이름은 ${MIN_NAME_LENGTH}자부터 ${MAX_NAME_LENGTH}자까지 적어 주세요."
         }
-        RateLimiter.waitForPermission(limiter)
+        quota.take(memberId)
         val rows = client.find(query) ?: return PensionWorkplaceSearchView(emptyList(), tooMany = true)
         return PensionWorkplaceSearchView(workplacesOf(rows), tooMany = false)
     }

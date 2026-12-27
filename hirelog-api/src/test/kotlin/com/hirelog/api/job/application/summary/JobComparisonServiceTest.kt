@@ -161,12 +161,14 @@ class JobComparisonServiceTest {
     @DisplayName("지금 회사를 모으는 중이면 공고 회사만 주고 기다리는 중으로 알린다")
     fun waitsForRegistered() {
         every { preferences.get(7) } returns JobPreference()
-        every { currentCompanies.get(7) } returns CurrentCompanyView(null, "77", null, null, emptyList())
+        val pending = CurrentCompanySourceView(CompanyDataSource.WANTED, CompanySourceStatus.PENDING)
+        every { currentCompanies.get(7) } returns CurrentCompanyView(null, "77", null, null, listOf(pending))
 
         val result = service.compare(9, 7)
 
         assertThat(result.mine).isNull()
         assertThat(result.waiting).isTrue()
+        assertThat(result.notFound).isFalse()
         assertThat(result.theirs!!.name).isEqualTo("공고회사")
         assertThat(result.salaryDiff).isNull()
         assertThat(result.employeesRatio).isNull()
@@ -180,6 +182,19 @@ class JobComparisonServiceTest {
         every { currentCompanies.get(7) } returns CurrentCompanyView(1, null, "지금회사", null, listOf(pending))
 
         assertThat(service.compare(9, 7).waiting).isTrue()
+    }
+
+    @Test
+    @DisplayName("모든 출처를 확인 못 했으면 모으는 중이 아니라 못 찾음이다")
+    fun reportsNotFound() {
+        every { preferences.get(7) } returns JobPreference()
+        val missed = CurrentCompanySourceView(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
+        every { currentCompanies.get(7) } returns CurrentCompanyView(null, "77", null, null, listOf(missed))
+
+        val result = service.compare(9, 7)
+
+        assertThat(result.waiting).isFalse()
+        assertThat(result.notFound).isTrue()
     }
 
     @Test

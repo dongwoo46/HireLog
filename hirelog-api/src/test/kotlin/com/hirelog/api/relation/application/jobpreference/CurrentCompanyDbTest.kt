@@ -143,7 +143,7 @@ class CurrentCompanyDbTest : PostgresJpaTestBase() {
         assertThat(preferences.get(memberId).currentCompanyProfileId).isNull()
 
         jdbc.update("UPDATE company_source_data SET status = 'GONE'")
-        assertThat(statuses()).containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
+        assertThat(statuses().values).containsExactlyElementsOf(List(5) { CompanySourceStatus.NO_MATCH })
     }
 
     @Test
@@ -219,6 +219,16 @@ class CurrentCompanyDbTest : PostgresJpaTestBase() {
         choose()
         companies.clear(memberId)
         assertThat(companies.get(memberId)).isNull()
+    }
+
+    @Test
+    @DisplayName("국민연금에서 고른 회사는 번호를 알아도 다른 회원이 고르지 못한다")
+    fun hidesChosenCompanies() {
+        val chosenId = idOf("INSERT INTO company_profile (platform, external_id, name) VALUES ('NPS', 'x', 'y') RETURNING id")
+        addSource(chosenId, "CHOSEN", "FETCHED")
+
+        assertThatThrownBy { companies.change(memberId, CurrentCompanyChoice.of(chosenId, null, null)) }
+            .isInstanceOf(EntityNotFoundException::class.java)
     }
 
     @Test

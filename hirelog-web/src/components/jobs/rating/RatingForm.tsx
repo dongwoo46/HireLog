@@ -81,7 +81,12 @@ export const RatingForm = ({
   rating,
   onChange,
   children,
-}: Props & { children?: ReactNode }) => (
+  isSaving,
+}: Props & {
+  children?: ReactNode;
+  /** 별을 누르면 바로 저장하는 곳에서 저장 중 */
+  isSaving?: boolean;
+}) => (
   <div className="space-y-6">
     <div className="flex flex-col items-center gap-1">
       <StarInput
@@ -89,6 +94,7 @@ export const RatingForm = ({
         value={rating.total}
         onChange={(total) => onChange({ ...rating, total })}
         size={44}
+        disabled={isSaving}
       />
     </div>
 

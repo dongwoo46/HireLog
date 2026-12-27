@@ -3,6 +3,7 @@ import type {
   CurrentCompanySourceView,
   CurrentCompanyView,
 } from "../../types/comparison";
+import { sourceEmptyMessage, type GovSource } from "../../utils/companyInfo";
 
 const SOURCE_NAMES: Record<CompanyDataSource, string> = {
   WANTED: "원티드",
@@ -18,6 +19,27 @@ const STATUS_NAMES: Record<CurrentCompanySourceView["status"], string> = {
   NO_MATCH: "확인 못 함",
   FAILED: "다시 시도 예정",
 };
+
+/** 확인 못 한 정부 출처의 이유 */
+const Reason = ({
+  item: { source, status, reason },
+}: {
+  item: CurrentCompanySourceView;
+}) =>
+  status === "NO_MATCH" && source !== "WANTED" ? (
+    <p className="text-xs text-gray-500">
+      {sourceEmptyMessage(source as GovSource, {
+        status,
+        reason: reason ?? null,
+      })}
+    </p>
+  ) : null;
+
+/** 원티드에서 사라진 회사. 다른 출처도 찾지 않으므로 이유를 하나로 알림 */
+const isGone = ({ address, sources }: CurrentCompanyView) =>
+  !address &&
+  sources.some((s) => s.source === "WANTED" && s.status === "NO_MATCH") &&
+  !sources.some((s) => s.status === "FETCHED");
 
 export const CurrentCompanyStatus = ({
   company,
@@ -53,19 +75,27 @@ export const CurrentCompanyStatus = ({
         주소로 등록해 주세요.
       </p>
     )}
+    {isGone(company) && (
+      <p className="max-w-sm text-xs text-gray-500">
+        원티드에서 이 회사를 찾지 못했어요. 지우고 주소를 다시 확인해 주세요.
+      </p>
+    )}
     <ul className="max-w-sm divide-y divide-gray-100">
-      {company.sources.map(({ source, status }) => (
-        <li key={source} className="flex justify-between py-1.5">
-          <span className="text-gray-700">{SOURCE_NAMES[source]}</span>
-          <span
-            className={
-              status === "FETCHED"
-                ? "font-semibold text-[#1f7f7b]"
-                : "text-gray-500"
-            }
-          >
-            {STATUS_NAMES[status]}
-          </span>
+      {company.sources.map((item) => (
+        <li key={item.source} className="py-1.5">
+          <div className="flex justify-between">
+            <span className="text-gray-700">{SOURCE_NAMES[item.source]}</span>
+            <span
+              className={
+                item.status === "FETCHED"
+                  ? "font-semibold text-[#1f7f7b]"
+                  : "text-gray-500"
+              }
+            >
+              {STATUS_NAMES[item.status]}
+            </span>
+          </div>
+          {!isGone(company) && <Reason item={item} />}
         </li>
       ))}
     </ul>

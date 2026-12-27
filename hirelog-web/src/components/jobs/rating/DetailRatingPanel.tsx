@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBookmark } from "../../../hooks/useBookmark";
 import { useJobRating } from "../../../hooks/useJobRating";
 import type { JobRating } from "../../../types/jobCard";
 import type { JobSummaryDetailView } from "../../../types/jobSummary";
@@ -19,33 +20,32 @@ const EMPTY_RATING: JobRating = {
 const useDetailRating = (jd: JobSummaryDetailView) => {
   const { rating, isSaving, save } = useJobRating(jd.id, jd.rating);
   const [draft, setDraft] = useState(jd.rating ?? EMPTY_RATING);
-  const change = (next: JobRating) => {
+  const change = async (next: JobRating) => {
     setDraft(next);
-    if (next.total !== draft.total) void save(next);
+    if (next.total === draft.total || (await save(next))) return;
+    // 별을 되돌려야 같은 별을 다시 눌러 저장할 수 있음
+    setDraft((current) => ({ ...current, total: draft.total }));
   };
+  const bookmark = useBookmark({
+    ...jd,
+    isSaved: jd.memberSaveType != null && jd.memberSaveType !== "UNSAVED",
+  });
   const clear = async () => {
     if (await save(null)) setDraft(EMPTY_RATING);
   };
-  return { rating, draft, isSaving, change, clear, save };
+  return { rating, draft, isSaving, change, clear, save, bookmark };
 };
 
 type Editor = ReturnType<typeof useDetailRating>;
 
 const RatingBody = ({
-  jd,
-  editor: { rating, draft, isSaving, change, clear, save },
+  editor: { rating, draft, isSaving, change, clear, save, bookmark },
 }: {
-  jd: JobSummaryDetailView;
   editor: Editor;
 }) => (
   <>
-    <RatingForm rating={draft} onChange={change}>
-      <InterestLevels
-        summary={{
-          ...jd,
-          isSaved: jd.memberSaveType != null && jd.memberSaveType !== "UNSAVED",
-        }}
-      />
+    <RatingForm rating={draft} onChange={change} isSaving={isSaving}>
+      <InterestLevels bookmark={bookmark} />
     </RatingForm>
     <div className="sticky bottom-0 mt-5 flex items-center justify-between bg-white py-3">
       <button
@@ -75,11 +75,14 @@ export const DetailRatingPanel = ({ jd }: { jd: JobSummaryDetailView }) => {
   return (
     <>
       <aside className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-3xl border border-gray-100 bg-white p-5 lg:block">
-        <CompareButton jobSummaryId={jd.id} className="mb-5 w-full" />
+        {/* 항목을 매기며 칸을 스크롤해도 늘 누를 수 있게 */}
+        <div className="sticky -top-5 z-10 -mt-5 bg-white pb-3 pt-5">
+          <CompareButton jobSummaryId={jd.id} className="w-full" />
+        </div>
         <h3 className="mb-2 text-center text-base font-bold text-gray-900">
           내 평가
         </h3>
-        <RatingBody jd={jd} editor={editor} />
+        <RatingBody editor={editor} />
       </aside>
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-center gap-2 border-t border-gray-200 bg-white px-3 py-2 lg:hidden">
         <StarInput
@@ -104,7 +107,7 @@ export const DetailRatingPanel = ({ jd }: { jd: JobSummaryDetailView }) => {
         title="내 평가"
         fullOnMobile
       >
-        {isOpen && <RatingBody jd={jd} editor={editor} />}
+        {isOpen && <RatingBody editor={editor} />}
       </Modal>
     </>
   );

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useBookmark } from "../../../hooks/useBookmark";
 import { useShownEvents } from "../../../hooks/useJobEvents";
 import { jdSummaryService } from "../../../services/jdSummaryService";
 import type { JobRating } from "../../../types/jobCard";
@@ -99,6 +100,7 @@ const Actions = ({ isSaving, canSave, onSkip, onSave }: ActionProps) => (
 export const RatingStep = ({ posting, isSaving, onSkip, onRate }: Props) => {
   const [rating, setRating] = useState(EMPTY_RATING);
   const [isOpen, setIsOpen] = useState(false);
+  const bookmark = useBookmark(posting);
   // 다음 공고로 넘어오면 맨 위에서 시작
   useEffect(() => window.scrollTo(0, 0), []);
   const actions = {
@@ -109,7 +111,7 @@ export const RatingStep = ({ posting, isSaving, onSkip, onRate }: Props) => {
   };
   const form = (
     <RatingForm rating={rating} onChange={setRating}>
-      <InterestLevels summary={posting} />
+      <InterestLevels bookmark={bookmark} />
     </RatingForm>
   );
   return (

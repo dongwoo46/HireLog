@@ -1,8 +1,9 @@
 package com.hirelog.api.company.application
 
+import com.hirelog.api.common.exception.BusinessErrorCode
+import com.hirelog.api.common.exception.BusinessException
 import com.hirelog.api.company.application.port.PensionWorkplaceClient
 import com.hirelog.api.company.application.port.PensionWorkplaceRow
-import io.github.resilience4j.ratelimiter.RequestNotPermitted
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -15,7 +16,8 @@ import java.time.YearMonth
 @DisplayName("국민연금 사업장 검색 테스트")
 class PensionWorkplaceSearchServiceTest {
     private val client = mockk<PensionWorkplaceClient>()
-    private val service = PensionWorkplaceSearchService(client)
+    private val quota = mockk<PensionSearchQuota>(relaxed = true)
+    private val service = PensionWorkplaceSearchService(client, quota)
 
     private fun month(back: Long = 1) =
         YearMonth
@@ -34,7 +36,7 @@ class PensionWorkplaceSearchServiceTest {
 
     private fun found(vararg rows: PensionWorkplaceRow): List<String> {
         every { client.find("가나") } returns rows.toList()
-        return service.search("가나").workplaces.map { "${it.name}|${it.businessNo}|${it.address}" }
+        return service.search(7, "가나").workplaces.map { "${it.name}|${it.businessNo}|${it.address}" }
     }
 
     @Test
@@ -69,7 +71,7 @@ class PensionWorkplaceSearchServiceTest {
     fun reportsTooMany() {
         every { client.find("가나") } returns null
 
-        val result = service.search(" 가나 ")
+        val result = service.search(7, " 가나 ")
 
         assertThat(result.tooMany).isTrue()
         assertThat(result.workplaces).isEmpty()
@@ -79,18 +81,19 @@ class PensionWorkplaceSearchServiceTest {
     @DisplayName("두 글자보다 짧거나 너무 긴 이름은 부르지 않는다")
     fun rejectsShortName() {
         listOf(" 가 ", "가".repeat(101)).forEach {
-            assertThatThrownBy { service.search(it) }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { service.search(7, it) }.isInstanceOf(IllegalArgumentException::class.java)
         }
         verify(exactly = 0) { client.find(any()) }
     }
 
     @Test
-    @DisplayName("1분에 20번까지만 부른다")
-    fun limitsCalls() {
+    @DisplayName("검색할 때마다 회원의 하루 횟수를 쓰고, 다 쓰면 부르지 않는다")
+    fun usesQuota() {
         every { client.find("가나") } returns emptyList()
-        repeat(20) { service.search("가나") }
+        service.search(7, "가나")
+        every { quota.take(7) } throws BusinessException(BusinessErrorCode.PENSION_SEARCH_LIMIT_EXCEEDED)
 
-        assertThatThrownBy { service.search("가나") }.isInstanceOf(RequestNotPermitted::class.java)
-        verify(exactly = 20) { client.find("가나") }
+        assertThatThrownBy { service.search(7, "가나") }.isInstanceOf(BusinessException::class.java)
+        verify(exactly = 1) { client.find("가나") }
     }
 }

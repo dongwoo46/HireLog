@@ -29,12 +29,13 @@ _Group = Dict[str, List[Workplace]]
 def lookup_company(client: NpsClient, target: GovTarget, today: date) -> Lookup:
     """같은 회사로 확인한 사업장의 달마다 값. 확실하지 않으면 이유만 돌려준다."""
     reader = _MonthReader(client)
+    if SOURCE_CHOSEN in target.payloads:
+        return _lookup_chosen(client, reader, target, today)
     if SOURCE_NPS in target.payloads:
         return _refresh(client, reader, target)
-    match = _match_chosen if SOURCE_CHOSEN in target.payloads else _match_name
     reason = "NAME_NOT_FOUND"
     for name in search_names(target.name):
-        found = match(client, reader, target, name, today)
+        found = _match_name(client, reader, target, name, today)
         if found.payload is not None or found.reason == "SEVERAL_MATCHED":
             return found
         if reason == "NAME_NOT_FOUND" and found.reason:
@@ -49,43 +50,41 @@ def _refresh(client: NpsClient, reader: "_MonthReader", target: GovTarget) -> Lo
         groups = _find_groups(client, name) or {}
         group = groups.get(stored["match"]["business_no"])
         if group:
-            return _merge(reader, _narrow(group, target), stored)
+            return _merge(reader, group, stored)
     return _merge(reader, {}, stored)
 
 
-def _narrow(group: _Group, target: GovTarget) -> _Group:
-    """고른 사업장은 같은 번호의 지점이 함께 온 달에 고른 주소의 것만 남김"""
-    chosen = target.payloads.get(SOURCE_CHOSEN)
-    if chosen is None:
-        return group
-    return {
-        month: places if len(places) == 1 else _at(places, chosen["address"])
-        for month, places in group.items()
-    }
-
-
-def _at(places: List[Workplace], address: str) -> List[Workplace]:
-    return [place for place in places if place.address == address]
-
-
-def _match_chosen(
-    client: NpsClient, reader: "_MonthReader", target: GovTarget, name: str, today: date
+def _lookup_chosen(
+    client: NpsClient, reader: "_MonthReader", target: GovTarget, today: date
 ) -> Lookup:
-    """회원이 고른 사업자번호와 주소의 사업장. 근거를 따로 찾지 않음"""
-    groups = _find_groups(client, name)
-    if groups is None:
-        return _unknown("TOO_MANY_WORKPLACES")
+    """회원이 고른 사업장. 근거를 따로 찾지 않고, 다른 지점과 다른 이름은 읽지 않음"""
     chosen = target.payloads[SOURCE_CHOSEN]
-    number = chosen["businessNo"]
-    group = {
-        month: at
-        for month, places in groups.get(number, {}).items()
-        if (at := _at(places, chosen["address"]))
-    }
+    group = _chosen_group(client, chosen)
+    stored = target.payloads.get(SOURCE_NPS)
+    if stored is not None:
+        return _merge(reader, group or {}, stored)
+    if group is None:
+        return _unknown("TOO_MANY_WORKPLACES")
     if not group or not _is_active(group, today):
         return _unknown("NAME_NOT_FOUND")
-    match = {"business_no": number, "evidence": [SOURCE_CHOSEN]}
+    if any(len(places) > 1 for places in group.values()):
+        return _unknown("SEVERAL_MATCHED")
+    match = {"business_no": chosen["businessNo"], "evidence": [SOURCE_CHOSEN]}
     return _merge(reader, group, {"match": match, "months": {}})
+
+
+def _chosen_group(client: NpsClient, chosen: Dict[str, str]) -> Optional[_Group]:
+    """이름, 번호, 주소가 모두 같은 줄. 적힌 이름 그대로 한 번만 찾음. 이름이 흔해 다 읽지 못하면 None"""
+    found = client.find_workplaces(chosen["name"])
+    if not found.complete:
+        return None
+    wanted = (chosen["name"], chosen["businessNo"], chosen["address"])
+    places = {
+        place.seq: place
+        for place in found.workplaces
+        if (place.name, place.business_no, place.address) == wanted
+    }
+    return _group_joined(list(places.values())).get(chosen["businessNo"], {})
 
 
 def _match_name(

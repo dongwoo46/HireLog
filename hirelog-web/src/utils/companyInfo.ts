@@ -79,7 +79,7 @@ export function formatMonth(month: string): string {
   return `${year}년 ${Number(number)}월`;
 }
 
-type GovSource = "NPS" | "FSC" | "DART" | "VENTURE";
+export type GovSource = "NPS" | "FSC" | "DART" | "VENTURE";
 
 const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
   NPS: {

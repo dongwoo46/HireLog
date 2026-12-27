@@ -1,6 +1,7 @@
 package com.hirelog.api.company.application
 
 import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyProfileDetailView
@@ -34,7 +35,12 @@ class CompanyProfileReadService(
         return PagedResult.of(items, page, size, query.count(keyword))
     }
 
-    fun findDetail(id: Long): CompanyProfileDetailView? = query.findById(id)?.let(detailReader::read)
+    /** 국민연금에서 고른 회사는 누군가의 지금 회사라는 뜻이라 번호로 열지 못함 */
+    fun findDetail(id: Long): CompanyProfileDetailView? =
+        query
+            .findById(id)
+            ?.takeIf { it.source(CompanyDataSource.WANTED) != null }
+            ?.let(detailReader::read)
 
     private fun toListView(company: CompanyRecord) =
         CompanyProfileListView(

@@ -75,6 +75,16 @@ const Gains = ({ view }: { view: JobComparisonView }) => {
 
 /** 우리 회사가 없거나 아직 모으는 중일 때의 안내 */
 const MineNotice = ({ view }: { view: JobComparisonView }) => {
+  if (view.notFound) {
+    return (
+      <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
+        우리 회사의 값을 찾지 못했어요.{" "}
+        <Link to="/profile" className="font-semibold text-[#1f7f7b] underline">
+          이유 확인하기
+        </Link>
+      </p>
+    );
+  }
   if (view.mine && !view.waiting) return null;
   if (view.waiting) {
     return (

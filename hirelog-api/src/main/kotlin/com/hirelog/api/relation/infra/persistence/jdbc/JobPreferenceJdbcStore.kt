@@ -52,7 +52,7 @@ class JobPreferenceJdbcStore(
             INSERT INTO member_job_preference
                 (member_id, skills, wanted_domains, avoided_domains, current_company_profile_id, current_company_external_id,
                  current_company_former_name, current_company_registered_at, current_company_workplace, created_at, updated_at)
-            VALUES (?, '[]', '[]', '[]', ?, ?, ?, ?, ?::jsonb, ?, ?)
+            VALUES (?, '[]', '[]', '[]', ?, ?, ?, timezone('Asia/Seoul', now()), ?::jsonb, ?, ?)
             ON CONFLICT (member_id) DO UPDATE
                SET current_company_profile_id = EXCLUDED.current_company_profile_id,
                    current_company_external_id = EXCLUDED.current_company_external_id,
@@ -84,7 +84,7 @@ class JobPreferenceJdbcStore(
              WHERE mine.member_id = ? AND mine.save_type <> 'UNSAVED' AND btrim(tech) <> ''
              GROUP BY btrim(tech) ORDER BY count(*) DESC, btrim(tech) LIMIT ?
         """
-        private const val EXISTS_COMPANY_SQL = "SELECT EXISTS (SELECT 1 FROM company_profile WHERE id = ?)"
+        private const val EXISTS_COMPANY_SQL = "SELECT EXISTS (SELECT 1 FROM company_profile WHERE id = ? AND platform = 'WANTED')"
     }
 
     override fun find(memberId: Long): JobPreference? =
@@ -143,7 +143,6 @@ class JobPreferenceJdbcStore(
             choice.companyProfileId,
             choice.externalId,
             choice.formerName,
-            now,
             choice.workplace?.let(objectMapper::writeValueAsString),
             now,
             now,

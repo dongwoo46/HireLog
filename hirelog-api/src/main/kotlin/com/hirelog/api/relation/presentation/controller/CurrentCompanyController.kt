@@ -36,7 +36,8 @@ class CurrentCompanyController(
     @GetMapping("/workplaces")
     fun searchWorkplaces(
         @RequestParam name: String,
-    ): PensionWorkplaceSearchView = workplaceSearch.search(name)
+        @CurrentUser member: AuthenticatedMember,
+    ): PensionWorkplaceSearchView = workplaceSearch.search(member.memberId, name)
 
     /** 고르거나 등록하지 않았으면 204 */
     @GetMapping

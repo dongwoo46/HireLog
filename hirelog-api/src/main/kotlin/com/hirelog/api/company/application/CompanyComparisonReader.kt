@@ -40,7 +40,8 @@ class CompanyComparisonReader(
                 detail.wanted?.foundedYear ?: detail.corporation.data
                     ?.foundedOn
                     ?.year,
-            address = detail.wanted?.address,
+            // 국민연금에서 고른 회사는 원티드 주소가 없음
+            address = detail.wanted?.address ?: detail.pension.data?.address,
             venture = ventureOf(detail.venture),
         )
     }

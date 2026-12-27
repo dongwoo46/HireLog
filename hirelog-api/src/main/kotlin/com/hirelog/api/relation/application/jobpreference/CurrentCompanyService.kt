@@ -64,7 +64,10 @@ class CurrentCompanyService(
             formerName = current.formerName,
             sources =
                 listOf(CurrentCompanySourceView(CompanyDataSource.WANTED, wanted)) +
-                    (detail?.let(::govSourcesOf) ?: GOV_SOURCES.map { CurrentCompanySourceView(it, CompanySourceStatus.PENDING) }),
+                    (
+                        detail?.let(::govSourcesOf)
+                            ?: unreadGovSources(basisMissing = wanted == CompanySourceStatus.NO_MATCH && workplace == null)
+                    ),
             address = workplace?.address,
         )
     }
@@ -89,6 +92,16 @@ class CurrentCompanyService(
             null -> CompanySourceStatus.PENDING
             GONE -> CompanySourceStatus.NO_MATCH
             else -> CompanySourceStatus.FAILED
+        }
+
+    /** 원티드에서 사라진 회사는 대조할 값이 없어 다른 출처를 찾지 않음 */
+    private fun unreadGovSources(basisMissing: Boolean): List<CurrentCompanySourceView> =
+        GOV_SOURCES.map {
+            if (basisMissing) {
+                CurrentCompanySourceView(it, CompanySourceStatus.NO_MATCH, CompanyNoMatchReason.BASIS_NOT_MATCHED)
+            } else {
+                CurrentCompanySourceView(it, CompanySourceStatus.PENDING)
+            }
         }
 
     private fun govSourcesOf(detail: CompanyProfileDetailView): List<CurrentCompanySourceView> =

@@ -41,6 +41,8 @@ export interface JobComparisonView {
   theirs?: ComparedCompanyView | null;
   /** 등록한 지금 회사를 아직 모으지 못함 */
   waiting: boolean;
+  /** 다 찾아봤지만 우리 회사의 값이 없음 */
+  notFound: boolean;
   baseSalary?: number | null;
   salaryDiff?: number | null;
   employeesRatio?: number | null;
@@ -61,7 +63,7 @@ export interface CurrentCompanySourceView {
 
 /** 지금 회사와 출처마다 모은 상태 */
 export interface CurrentCompanyView {
-  /** 원티드 정보까지 모은 회사만 */
+  /** 수집기가 프로필을 만든 회사만 */
   companyProfileId?: number | null;
   /** 직접 등록한 원티드 회사 번호 */
   externalId?: string | null;

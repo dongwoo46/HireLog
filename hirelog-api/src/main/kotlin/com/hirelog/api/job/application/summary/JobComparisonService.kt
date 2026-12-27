@@ -27,8 +27,10 @@ data class ComparedPractice(
 data class JobComparisonView(
     val mine: ComparedCompanyView?,
     val theirs: ComparedCompanyView?,
-    /** 등록한 지금 회사를 아직 모으지 못함 */
+    /** 등록한 지금 회사를 아직 모으는 중 */
     val waiting: Boolean,
+    /** 다 찾아봤지만 지금 회사의 값이 없음 */
+    val notFound: Boolean,
     /** 직접 적은 비교할 연봉 */
     val baseSalary: Long?,
     val salaryDiff: Long?,
@@ -60,8 +62,10 @@ class JobComparisonService(
         val theirs = posting.sourceUrl?.let(companyQuery::findByPostingUrl)?.let(comparisonReader::read)
         val current = currentCompanyService.get(memberId)
         // 고른 사업장은 프로필이 먼저 생겨, 값이 하나도 없는 동안도 모으는 중
-        val waiting = current != null && current.sources.none { it.status == CompanySourceStatus.FETCHED }
-        return view(posting, preference, mine, theirs).copy(waiting = waiting)
+        val statuses = current?.sources.orEmpty().map { it.status }
+        val empty = current != null && CompanySourceStatus.FETCHED !in statuses
+        val waiting = empty && statuses.any { it == CompanySourceStatus.PENDING || it == CompanySourceStatus.FAILED }
+        return view(posting, preference, mine, theirs).copy(waiting = waiting, notFound = empty && !waiting)
     }
 
     /** 차이는 공고 카드와 같은 JobJudge 가 계산 */
@@ -82,6 +86,7 @@ class JobComparisonService(
             mine = mine,
             theirs = theirs,
             waiting = false,
+            notFound = false,
             baseSalary = preference.baseSalary,
             salaryDiff = judgement.salaryDiff,
             employeesRatio = judgement.employeesRatio,

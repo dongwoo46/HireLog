@@ -21,14 +21,14 @@ object PracticeFinder {
         mapOf(
             TechPractice.MSA to word("MSA|microservices?") + "|마이크로\\s?서비스",
             TechPractice.LARGE_TRAFFIC to
-                "대용량\\s?(트래픽|데이터|처리|서비스|요청)|대규모\\s?(트래픽|서비스|시스템|데이터)|(대용량|높은|고)\\s?트래픽" +
+                "대용량\\s?(트래픽|데이터|처리|서비스|요청)|대규모\\s?(트래픽|서비스|시스템|데이터)|(대용량|높은|(?<!광)고)\\s?트래픽" +
                 "|트래픽.{0,10}(처리|대응|분산)|동시성|동시\\s?접속",
             TechPractice.MESSAGE_QUEUE to
                 word("Kafka|RabbitMQ|SQS|Pub/?Sub|event-driven") + "|카프카|메시지\\s?(큐|브로커)|이벤트\\s?(기반|드리븐)",
             TechPractice.CONTAINER_ORCHESTRATION to word("Kubernetes|k8s|EKS|GKE") + "|쿠버네티스|컨테이너\\s?오케스트레이션",
             TechPractice.REALTIME to
                 word("WebSocket|Flink") + "|웹소켓|실시간(으로|\\s?(처리|데이터|스트리밍|통신|전송|알림|서비스))|스트리밍\\s?처리",
-            TechPractice.DISTRIBUTED_STORAGE to word("Redis") + "|레디스|캐시|캐싱|샤딩|분산\\s?(저장|DB|데이터베이스|시스템|처리|환경)",
+            TechPractice.DISTRIBUTED_STORAGE to word("Redis") + "|레디스|캐시(?!백)|캐싱|샤딩|분산\\s?(저장|DB|데이터베이스|시스템|처리|환경)",
             TechPractice.CI_CD to word("CI/?CD|GitHub Actions|Jenkins|Argo ?CD") + "|배포\\s?(자동화|파이프라인)",
             TechPractice.OBSERVABILITY to
                 word("Prometheus|Grafana|Datadog|APM|observability") +
