@@ -2,7 +2,7 @@
 #
 # 저장한 공고를 다시 읽은 결과의 저장. 공고(job_summary) 반영은 API 가 apply_requested_at 을 보고 함
 
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Tuple
 
 from psycopg.types.json import Jsonb
 
@@ -21,7 +21,7 @@ _NOW = "timezone('Asia/Seoul', now())"
 # 마감일이 지난 공고도 포함. 원티드가 마감일을 늘릴 수 있음(사용자 결정 2026-12-27)
 # 방금 시도한 공고는 맨 뒤. 앞자리를 늘 실패하는 공고가 차지하면 나머지를 못 읽음
 _SELECT_TARGETS_SQL = f"""
-SELECT p.id, p.source_url, p.raw_hash, c.detail
+SELECT p.id, p.source_url, c.detail
   FROM job_snapshot p
   JOIN job_summary s ON s.job_snapshot_id = p.id
   JOIN crawl_candidate c ON c.url = p.source_url
@@ -78,8 +78,6 @@ UPDATE job_snapshot
 class RecheckTarget(NamedTuple):
     snapshot_id: int
     url: str
-    # 처음 확인하는 공고는 None. 저장해 둔 원본과 비교
-    raw_hash: Optional[str]
     detail: Dict[str, Any]
 
 

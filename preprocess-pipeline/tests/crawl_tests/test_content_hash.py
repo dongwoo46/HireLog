@@ -16,6 +16,7 @@ PAYLOAD: Dict[str, Any] = {
     "due_time": "2027-01-31",
     "career": {"annual_from": 3, "annual_to": 100},
     "address": {"location": "서울", "full_location": "서울시 서초구"},
+    "is_remote_work": False,
     "status": "active",
     "view_count": 10,
 }
@@ -29,7 +30,7 @@ class ContentHashTest(unittest.TestCase):
 
         self.assertEqual(content_hash(reordered), content_hash(PAYLOAD))
 
-    def test_본문_마감일_경력_근무지가_바뀌면_해시가_바뀐다(self):
+    def test_본문_마감일_경력_근무지_원격이_바뀌면_해시가_바뀐다(self):
         changes = {
             "intro": "새 소개",
             "main_tasks": "새 업무",
@@ -40,6 +41,7 @@ class ContentHashTest(unittest.TestCase):
             "due_time": None,
             "career": {"annual_from": 5, "annual_to": 100},
             "address": {"location": "경기", "full_location": "경기도"},
+            "is_remote_work": True,
         }
         for key, value in changes.items():
             with self.subTest(key):
