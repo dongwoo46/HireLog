@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { careerProfileService } from "../services/careerProfileService";
-import { parseProfileFile, uploadFailureMessage } from "../utils/careerProfile";
+import { readProfileFile, uploadFailureMessage } from "../utils/careerProfile";
 
 const QUERY_KEY = ["career-profile"];
 
@@ -31,9 +31,9 @@ export const useCareerProfile = () => {
   });
 
   const uploadFile = async (file: File) => {
-    const profile = parseProfileFile(await file.text());
-    if (profile) upload.mutate(profile);
-    else toast.error("커리어 파일이 아니에요. 도구가 만든 파일을 골라 주세요.");
+    const result = await readProfileFile(file);
+    if ("profile" in result) upload.mutate(result.profile);
+    else toast.error(result.failure);
   };
 
   return {
