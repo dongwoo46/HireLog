@@ -92,6 +92,26 @@ class VentureClientTest(unittest.TestCase):
         with self.assertRaisesRegex(GovApiStoppedError, "2 of 3"):
             self.client.find_by_name("가나")
 
+    def test_업체명을_가린_명단으로_없음을_판정하지_않는다(self):
+        masked = [FIRST.replace("주식회사 디플리", "디**")] * 5
+        self.session.get.side_effect = [
+            answer(PAGE),
+            file_info(count="5"),
+            csv_file(HEADER, *masked),
+        ]
+
+        with self.assertRaisesRegex(GovSchemaChangedError, "업체명"):
+            self.client.find_by_name("디플리")
+
+    def test_구조가_바뀐_파일을_회사마다_다시_받지_않는다(self):
+        self.session.get.side_effect = [answer("<html></html>")]
+
+        for _ in range(2):
+            with self.assertRaises(GovSchemaChangedError):
+                self.client.find_by_name("가나")
+
+        self.assertEqual(self.session.get.call_count, 1)
+
     def test_줄이_하나도_없는_명단은_쓰지_않는다(self):
         self.session.get.side_effect = [
             answer(PAGE),
@@ -122,6 +142,11 @@ class VentureClientTest(unittest.TestCase):
                 csv_file(HEADER.replace("벤처확인유형", "유형"), FIRST, SECOND),
             ],
             "columns": [good[0], good[1], csv_file(HEADER, FIRST, SECOND + ",더")],
+            "not CSV": [
+                good[0],
+                good[1],
+                csv_file(HEADER, FIRST, '2,"' + "가" * 140_000),
+            ],
         }
         for missing, answers in broken.items():
             with self.subTest(missing):

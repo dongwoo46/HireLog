@@ -30,6 +30,8 @@ _DETAIL_ID = re.compile(r'name="publicDataDetailPk"\s+value="([^"]+)"')
 # 예: 중소벤처기업부_벤처기업명단_20260521
 _LISTED_ON = re.compile(r"_(\d{4})(\d{2})(\d{2})$")
 _BOM = "\ufeff"
+# 지금은 이름이 줄 수의 96%. 절반도 안 되면 이름을 가린 명단이라 모두 «명단에 없음» 이 됨
+_MIN_NAME_SHARE = 2
 _COLUMNS = (
     "업체명",
     "대표자명(익명)",
@@ -53,6 +55,8 @@ class VentureClient:
     def __init__(self, session: Optional[requests.Session] = None):
         self._session = session or requests.Session()
         self._list: Optional[_VentureList] = None
+        # 바뀐 구조. 같은 파일을 회사마다 다시 받지 않게 기억
+        self._changed: Optional[str] = None
 
     def listed_on(self) -> str:
         """명단의 기준일. 예: 2026-05-21"""
@@ -63,9 +67,14 @@ class VentureClient:
         return self._load().rows.get(normalize_name(name), [])
 
     def _load(self) -> _VentureList:
+        if self._changed:
+            raise GovSchemaChangedError(self._changed)
         if self._list is None:
             try:
                 self._list = self._download()
+            except GovSchemaChangedError as exc:
+                self._changed = str(exc)
+                raise
             except GovApiError as exc:
                 # 파일 하나라 다음 회사도 같은 까닭으로 실패. 회사마다 다시 받지 않게 회차를 멈춤
                 raise GovApiStoppedError(str(exc)) from exc
@@ -90,7 +99,10 @@ class VentureClient:
             _DOWNLOAD_URL,
             {"atchFileId": info["atchFileId"], "fileDetailSn": info["fileDetailSn"]},
         )
-        rows = _read_rows(text, int(registered["atchFileCo"]))
+        try:
+            rows = _read_rows(text, int(registered["atchFileCo"]))
+        except csv.Error as exc:
+            raise GovSchemaChangedError(f"fileDownload: not CSV ({exc})") from exc
         return _VentureList("-".join(listed_on.groups()), rows)
 
     def _get(self, name: str, url: str, query: Dict[str, Any]) -> str:
@@ -112,4 +124,6 @@ def _read_rows(text: str, expected: int) -> Dict[str, List[Row]]:
     if not count or count < expected:
         # 덜 받은 명단으로 «명단에 없음» 을 저장하지 않기 위함
         raise GovApiError(f"fileDownload: {count} of {expected} rows")
+    if len(rows) * _MIN_NAME_SHARE < count:
+        raise GovSchemaChangedError(f"fileDownload: only {len(rows)} 업체명 values")
     return rows

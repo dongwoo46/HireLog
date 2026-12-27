@@ -62,5 +62,6 @@ VENTURE = GovSource(
     # 벤처 확인을 받지 않은 회사가 많음
     absent_reasons=frozenset({NOT_LISTED}),
     read_reasons=frozenset({NOT_LISTED}),
+    is_single_file=True,
 )
 GOV_SOURCES = (NPS, FSC, DART, VENTURE)

@@ -31,7 +31,7 @@ class GovApiError(RuntimeError):
 
 
 class GovApiStoppedError(RuntimeError):
-    """키나 한도 문제라 계속 불러도 모두 실패"""
+    """키나 한도 문제, 또는 모든 회사가 쓰는 파일을 못 받아 계속 불러도 모두 실패"""
 
 
 class GovSchemaChangedError(RuntimeError):

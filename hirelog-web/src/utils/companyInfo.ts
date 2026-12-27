@@ -2,6 +2,7 @@ import type { CompanyMetricType, CompanyMetricView } from "../types/jobSummary";
 import type {
   CompanySourceView,
   CompanyVentureCertificateView,
+  CompanyVentureView,
 } from "../types/company";
 
 const JO = 1_000_000_000_000;
@@ -134,6 +135,22 @@ export function sourceEmptyMessage(
     NO_MATCH_MESSAGES[source][reason ?? ""] ??
     "같은 회사인지 확인하지 못했어요."
   );
+}
+
+/** 벤처 확인을 어느 명단에서 무엇으로 찾았는지 */
+export function ventureNote({
+  listedOn,
+  evidence,
+  collectedAt,
+}: CompanyVentureView): string {
+  const found = evidence.includes("REPRESENTATIVE")
+    ? "이름과 지역, 대표자의 성으로 찾았어요."
+    : "이름과 지역으로 찾았어요. 대표자는 대조하지 못했어요.";
+  return [
+    `중소벤처기업부의 ${listedOn ? `${listedOn} 기준 ` : ""}명단에서 ${found}`,
+    "명단은 1년에 한 번 갱신돼 그 뒤에 다시 받은 벤처 확인은 나오지 않아요.",
+    `${collectedAt}에 마지막으로 찾아봤어요.`,
+  ].join(" ");
 }
 
 /** 벤처 확인의 유효 기간. 예: 2023-06-07 ~ 2026-06-06 (끝남) */

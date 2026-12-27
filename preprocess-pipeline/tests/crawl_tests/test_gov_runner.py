@@ -49,6 +49,7 @@ class RunGovSourceTest(unittest.TestCase):
         self.finish = self._patch("finish_run")
         self.save = self._patch("save_gov_data")
         self.no_match = self._patch("save_no_match")
+        self.withdraw = self._patch("withdraw_gov_data")
         self.fail_target = self._patch("record_gov_failure", return_value=1)
         self.lookup = mock.Mock(return_value=Lookup({"months": {}}))
         self.source = source(self.lookup)
@@ -81,6 +82,15 @@ class RunGovSourceTest(unittest.TestCase):
         )
         self.assertEqual((status, found), (RunStatus.SUCCEEDED, []))
         self.start.assert_called_once_with("dsn", "company-gov")
+
+    def test_다른_회사로_드러난_값은_지우고_이유를_남긴다(self):
+        self.lookup.return_value = Lookup(reason="NO_EVIDENCE", withdrawn=True)
+
+        _, metrics, _ = self.run_source()
+
+        self.withdraw.assert_called_with("dsn", 1, "NPS", "NO_EVIDENCE")
+        self.no_match.assert_not_called()
+        self.assertEqual(metrics["no_match"], {"NO_EVIDENCE": 2})
 
     def test_앞_회차가_멈춰_있었으면_알린다(self):
         self.start.return_value = StartedRun(5, True, 0)
@@ -327,7 +337,13 @@ class JudgeTest(unittest.TestCase):
 
         judgement = judge_gov(venture, GovResult(no_match={"NOT_LISTED": 20}))
         self.assertEqual(judgement.found, [])
-        self.assertEqual(judgement.healthy, ["VENTURE_FAILED", "RUN_INTERRUPTED"])
+        # 파일 하나를 끝까지 읽었으므로 구조도 그대로라는 근거
+        healthy = ["VENTURE_FAILED", "VENTURE_SCHEMA_CHANGED", "RUN_INTERRUPTED"]
+        self.assertEqual(judgement.healthy, healthy)
+        judgement = judge_gov(venture, GovResult(unchanged=1))
+        self.assertEqual(judgement.healthy, healthy)
+        judgement = judge_gov(venture, GovResult(stopped="HTTP 500"))
+        self.assertEqual(judgement.healthy, [])
 
         judgement = judge_gov(venture, GovResult(no_match={"NO_EVIDENCE": 10}))
         self.assertEqual([item.type for item in judgement.found], ["VENTURE_MATCH_LOW"])

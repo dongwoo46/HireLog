@@ -19,6 +19,7 @@ from crawl.gov_repository import (
     record_gov_failure,
     save_gov_data,
     save_no_match,
+    withdraw_gov_data,
 )
 from crawl.run_report import Incident, Judgement, RunStatus
 from crawl.run_repository import finish_run, start_run
@@ -58,6 +59,8 @@ class GovSource:
     absent_reasons: FrozenSet[str] = frozenset()
     # 그중 끝까지 조회해야 나오는 이유. 조회가 된다는 근거
     read_reasons: FrozenSet[str] = frozenset()
+    # 파일 하나를 통째로 받는 출처. 한 회사라도 찾아봤으면 쓰는 항목이 모두 있다는 근거
+    is_single_file: bool = False
 
 
 @dataclass
@@ -69,7 +72,7 @@ class GovResult:
     failed: int = 0
     failed_again: int = 0
     failures: Dict[str, int] = field(default_factory=dict)
-    # 키나 한도 문제로 회차를 멈춘 이유
+    # 키나 한도 문제, 또는 파일을 받지 못해 회차를 멈춘 이유
     stopped: Optional[str] = None
     schema_changed: Optional[str] = None
     # 쓰는 항목이 빠진 회사 수와 마지막 이유
@@ -211,7 +214,8 @@ class _Round:
             else:
                 self._result.saved += 1
         elif found.reason:
-            save_no_match(self._dsn, target.profile_id, code, found.reason)
+            forget = withdraw_gov_data if found.withdrawn else save_no_match
+            forget(self._dsn, target.profile_id, code, found.reason)
             _count(self._result.no_match, found.reason)
 
     def _record_failure(
@@ -274,6 +278,8 @@ def _is_healthy(source: GovSource, result: GovResult, incident_type: str) -> boo
     if incident_type == f"{source.code}_FAILED":
         # 되풀이해 실패하는 회사가 있으면 «보고서 없음» 만으로 풀지 않음
         return bool(result.unchanged) or (absent and not result.failed_again)
+    if incident_type == f"{source.code}_SCHEMA_CHANGED":
+        return source.is_single_file and bool(result.unchanged or result.no_match)
     return incident_type == "RUN_INTERRUPTED" and (bool(result.unchanged) or absent)
 
 

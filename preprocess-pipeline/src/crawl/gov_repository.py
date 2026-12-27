@@ -46,6 +46,13 @@ ON CONFLICT (company_profile_id, source) DO UPDATE
        fetched_at = EXCLUDED.fetched_at, updated_at = timezone('Asia/Seoul', now())
  WHERE company_source_data.status <> 'FETCHED'
 """
+# 다른 회사의 값으로 드러남. 화면에 나가지 않게 값도 비움
+_WITHDRAW_SQL = """
+UPDATE company_source_data
+   SET status = 'NO_MATCH', payload = NULL, last_error = %s, attempt_count = 0,
+       fetched_at = timezone('Asia/Seoul', now()), updated_at = timezone('Asia/Seoul', now())
+ WHERE company_profile_id = %s AND source = %s
+"""
 # 확인 못 한 이유는 화면에 나가므로 오류 문구로 덮지 않음
 _FAILURE_SQL = """
 INSERT INTO company_source_data (company_profile_id, source, attempt_count, last_error)
@@ -74,6 +81,8 @@ class Lookup(NamedTuple):
     unchanged: bool = False
     # payload 로 계산해 다른 출처 이름으로 함께 저장할 값
     derived: Dict[str, Dict[str, Any]] = {}
+    # 앞서 저장한 값이 다른 회사의 것으로 드러나 지움. reason 과 함께 씀
+    withdrawn: bool = False
 
 
 def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[GovTarget]:
@@ -96,6 +105,11 @@ def save_gov_data(
 def save_no_match(dsn: str, profile_id: int, source: str, reason: str) -> None:
     with connect(dsn) as connection:
         connection.execute(_NO_MATCH_SQL, (profile_id, source, reason))
+
+
+def withdraw_gov_data(dsn: str, profile_id: int, source: str, reason: str) -> None:
+    with connect(dsn) as connection:
+        connection.execute(_WITHDRAW_SQL, (reason, profile_id, source))
 
 
 def record_gov_failure(dsn: str, profile_id: int, source: str, message: str) -> int:

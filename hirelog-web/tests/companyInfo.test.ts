@@ -9,6 +9,7 @@ import {
   metricOrigin,
   metricValue,
   sourceEmptyMessage,
+  ventureNote,
   venturePeriod,
 } from "../src/utils/companyInfo.ts";
 
@@ -82,6 +83,22 @@ test("정부 출처 값이 없는 이유를 출처마다 말로 바꾼다", () =
   assert.match(message("VENTURE", "NO_MATCH", "NOT_LISTED"), /명단에 없어요/);
   assert.match(message("VENTURE", "NO_MATCH", "NO_EVIDENCE"), /대표자/);
   assert.match(message("FSC", "NO_MATCH", "모르는 값"), /확인하지 못했어요/);
+});
+
+test("벤처 확인을 무엇으로 찾았는지와 대조하지 못한 것을 적는다", () => {
+  const venture = {
+    evidence: ["DISTRICT", "REPRESENTATIVE"],
+    certificates: [],
+    listedOn: "2026-05-21",
+    collectedAt: "2026-12-27",
+  };
+
+  assert.match(ventureNote(venture), /2026-05-21 기준 명단/);
+  assert.match(ventureNote(venture), /이름과 지역, 대표자의 성/);
+  assert.match(
+    ventureNote({ ...venture, evidence: ["DISTRICT"] }),
+    /이름과 지역으로 찾았어요. 대표자는 대조하지 못했어요/,
+  );
 });
 
 test("벤처 확인 기간이 끝났으면 끝났다고 적는다", () => {
