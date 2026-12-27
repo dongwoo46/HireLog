@@ -4,7 +4,11 @@ import type {
   RankingView,
   RecommendCompute,
 } from "../src/types/recommendation.ts";
-import { computeNotice, pollInterval } from "../src/utils/recommendCompute.ts";
+import {
+  computeNotice,
+  pollInterval,
+  unrankedReason,
+} from "../src/utils/recommendCompute.ts";
 
 const RANKED = "2026-12-28T00:41:10.5";
 const PRESSED = "2026-12-28T01:00:00";
@@ -134,4 +138,20 @@ test("상태를 읽지 못해도 순위의 시각은 보이고 누를 수 있다
 
   assert.match(notice.text, /12.28 00:41에 확인한 순위예요. 평점 12건/);
   assert.equal(notice.action, "COMPUTE");
+});
+
+test("추천 단계로 거를 순위가 없으면 그 까닭을 알린다", () => {
+  const unranked = { ...idle, rankedUntil: null };
+
+  assert.match(unrankedReason(unranked) ?? "", /아직 추천을 계산하지 않았어요/);
+  assert.match(
+    unrankedReason({ ...unranked, hasProfile: false }) ?? "",
+    /커리어 파일이 필요/,
+  );
+  assert.match(
+    unrankedReason({ ...unranked, status: "WAITING" }) ?? "",
+    /계산하고 있어요/,
+  );
+  assert.equal(unrankedReason(idle), null);
+  assert.equal(unrankedReason(undefined), null);
 });

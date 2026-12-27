@@ -26,8 +26,9 @@ class RecommendRequestJdbcStore(
 
         // 계산은 한 번에 하나라 앞 계산을 기다리는 것은 지연이 아님. 되풀이해 꺼지면 시작 시각이 새로 찍혀 누른 시각으로 셈
         private const val IS_DELAYED = """
-            (status = 'WAITING' AND requested_at < $NOW - interval '10 minutes' AND NOT $IS_COMPUTING
-             OR status = 'RUNNING' AND requested_at < $NOW - interval '3 hours')
+            (NOT $IS_COMPUTING
+             AND (status = 'WAITING' AND requested_at < $NOW - interval '10 minutes'
+                  OR status = 'RUNNING' AND requested_at < $NOW - interval '3 hours'))
         """
         private const val SELECT_SQL =
             "SELECT member_id, status, requested_at, finished_at, ranked_before, $IS_DELAYED AS is_delayed FROM recommend_request"

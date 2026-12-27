@@ -227,7 +227,10 @@ test("추천 단계로 0건이면 계산한 적이 없는 것과 맞는 공고�
         ranking: null,
         // undefined 는 상태를 읽지 못한 것
         recommend: {
-          compute: rankedUntil === undefined ? undefined : { rankedUntil },
+          compute:
+            rankedUntil === undefined
+              ? undefined
+              : { hasProfile: true, rankedUntil },
         },
       }),
     );

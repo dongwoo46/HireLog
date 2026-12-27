@@ -189,6 +189,9 @@ class RecommendRequestDbTest : PostgresJpaTestBase() {
                 " VALUES ('recommend-vector', 'RUNNING', timezone('Asia/Seoul', now()) - interval '15 minutes')",
         )
         assertThat(store.hasDelayed()).isFalse()
+        // 오래 꺼졌던 수집기가 다시 켜져 이 요청을 계산하는 중
+        change("UPDATE recommend_request SET status = 'RUNNING', requested_at = requested_at - interval '4 hours'")
+        assertThat(store.hasDelayed()).isFalse()
 
         // 꺼진 수집기가 남긴 기록
         change("UPDATE pipeline_run SET started_at = started_at - interval '1 hour'")

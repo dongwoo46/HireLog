@@ -39,8 +39,8 @@ const computingText = ({ status, progress }: RecommendCompute): string => {
   return `${text} 공고 ${progress.total.toLocaleString()}건 중 ${progress.done.toLocaleString()}건까지 읽었어요.`;
 };
 
-/** 순위가 없을 때의 안내 */
-export const NOT_COMPUTED =
+const NO_PROFILE = "추천을 보려면 커리어 파일이 필요해요.";
+const NOT_COMPUTED =
   "아직 추천을 계산하지 않았어요. 계산하면 맞는 공고부터 보여요.";
 
 const rankedText = ({ computedAt, ratingCount }: RankingView): string => {
@@ -85,7 +85,7 @@ const idleNotice = (ranking: RankingView): ComputeNotice =>
 const blockedNotice = (compute: RecommendCompute): ComputeNotice | null => {
   if (!compute.hasProfile)
     return {
-      text: "추천을 보려면 커리어 파일이 필요해요.",
+      text: NO_PROFILE,
       action: "PROFILE",
     };
   if (compute.isDelayed)
@@ -119,4 +119,12 @@ export const computeNotice = (
     finishedNotice(ranking, compute, pressedAt) ??
     idleNotice(ranking)
   );
+};
+
+/** 순위가 없어 추천 단계로 거를 수 없는 까닭. 순위가 있거나 상태를 읽지 못했으면 null */
+export const unrankedReason = (
+  compute?: RecommendCompute | null,
+): string | null => {
+  if (!compute || compute.rankedUntil) return null;
+  return blockedNotice(compute)?.text ?? NOT_COMPUTED;
 };

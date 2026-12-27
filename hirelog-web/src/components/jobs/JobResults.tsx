@@ -6,7 +6,7 @@ import type {
 } from "../../types/jobSummary";
 import type { RecommendComputeState } from "../../hooks/useRecommendCompute";
 import type { RankingView } from "../../types/recommendation";
-import { NOT_COMPUTED } from "../../utils/recommendCompute";
+import { unrankedReason } from "../../utils/recommendCompute";
 import { usedSort } from "../../utils/jobSearchFilter";
 import { appliedFilters } from "./filterLabels";
 import { JobCardList } from "./JobCardList";
@@ -59,18 +59,17 @@ const EmptyList = ({
   req,
   isLoading,
   hasFailed,
-  isNotComputed,
+  unranked,
 }: Pick<Props, "req" | "isLoading" | "hasFailed"> & {
-  /** 추천을 계산한 적이 없는지. 상태를 읽지 못했으면 false */
-  isNotComputed: boolean;
+  /** 추천 순위가 없는 까닭. 있으면 null */
+  unranked: string | null;
 }) => {
   if (isLoading) return <Message>공고를 불러오는 중이에요.</Message>;
   if (hasFailed)
     return (
       <Message>공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Message>
     );
-  if (req.recommendLevels && isNotComputed)
-    return <Message>{NOT_COMPUTED}</Message>;
+  if (req.recommendLevels && unranked) return <Message>{unranked}</Message>;
   return <NoMatch req={req} />;
 };
 
@@ -131,7 +130,7 @@ export const JobResults = ({
         req={req}
         isLoading={isLoading}
         hasFailed={hasFailed}
-        isNotComputed={recommend.compute?.rankedUntil === null}
+        unranked={unrankedReason(recommend.compute)}
       />
     )}
     {jds.length > 0 && (
