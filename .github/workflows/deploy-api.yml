@@ -131,6 +131,16 @@ jobs:
           target: '/home/hirelog/'
           strip_components: 2
 
+      # 없으면: 배포 끝의 이미지 정리가 스크립트를 못 찾아 실패
+      - name: Copy scripts to API server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: scripts/prune-old-images.sh
+          target: /home/hirelog/
+
       - name: Write .env.prod to API server
         uses: appleboy/ssh-action@v1.0.3
         env:
@@ -229,6 +239,7 @@ jobs:
 
             # ── 오래된 이미지 정리 ────────────────────────────────
             docker image prune -f --filter "until=72h"
+            bash $WORKDIR/scripts/prune-old-images.sh ${{ env.IMAGE }} || echo "⚠️ 옛 이미지 정리 실패"
 
             echo "🎉 Deploy complete: $CURRENT → $NEXT (${{ env.IMAGE }}:$IMAGE_TAG)"
 
