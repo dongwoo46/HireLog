@@ -1,24 +1,36 @@
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { TbSearch } from "react-icons/tb";
+import { CompanyFilterPanel } from "../components/company/CompanyFilterPanel";
 import { CompanyListResult } from "../components/company/CompanyListResult";
-import { useCompanies } from "../hooks/useCompanies";
+import { useCompanies, useCompanyIndustries } from "../hooks/useCompanies";
+import type { CompanyFilter } from "../types/company";
+import {
+  isFiltered,
+  parseCompanySearch,
+  toCompanyParams,
+} from "../utils/companyFilter";
 
-/** 주소에 검색어와 쪽을 두어 상세에서 뒤로 와도 그대로 보임 */
+/** 주소에 검색어, 조건, 쪽을 두어 상세에서 뒤로 와도 그대로 보임 */
 export default function CompanyListPage() {
   const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const page = Math.max(0, Math.trunc(Number(params.get("page"))) || 0);
-  const { data, isError, refetch } = useCompanies(query, page);
+  const { query, page, filter } = parseCompanySearch(params);
+  const { data, isError, refetch } = useCompanies(query, filter, page);
+  const industries = useCompanyIndustries().data ?? [];
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("q")).trim();
-    setParams(name ? { q: name } : {});
+    setParams(toCompanyParams({ query: name, filter, page: 0 }));
   };
 
+  const changeFilter = (next: CompanyFilter) =>
+    setParams(toCompanyParams({ query, filter: next, page: 0 }), {
+      replace: true,
+    });
+
   const changePage = (next: number) => {
-    setParams({ ...(query && { q: query }), page: String(next) });
+    setParams(toCompanyParams({ query, filter, page: next }));
     window.scrollTo({ top: 0 });
   };
 
@@ -29,7 +41,12 @@ export default function CompanyListPage() {
         <p className="mt-1 text-sm text-gray-500">
           공고를 낸 회사의 규모, 매출, 연봉을 모았어요.
         </p>
-        <form key={query} onSubmit={search} role="search" className="my-8 flex">
+        <form
+          key={query}
+          onSubmit={search}
+          role="search"
+          className="mb-4 mt-8 flex"
+        >
           <input
             name="q"
             type="search"
@@ -45,10 +62,16 @@ export default function CompanyListPage() {
             <TbSearch size={18} aria-hidden /> 찾기
           </button>
         </form>
+        <CompanyFilterPanel
+          filter={filter}
+          industries={industries}
+          onChange={changeFilter}
+        />
         <CompanyListResult
           result={data}
           hasFailed={isError}
           query={query}
+          isFiltered={isFiltered(filter)}
           onRetry={refetch}
           onPageChange={changePage}
         />
