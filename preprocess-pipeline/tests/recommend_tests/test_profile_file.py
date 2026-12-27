@@ -2,7 +2,9 @@
 
 import base64
 import copy
+import json
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -56,6 +58,13 @@ class ProfileFileTest(unittest.TestCase):
         self.assertEqual(
             np.frombuffer(raw, dtype="<f2").reshape(-1, DIMENSION).shape, (5, DIMENSION)
         )
+
+    def test_서버_시험과_같은_파일을_받는다(self):
+        path = (
+            Path(__file__).resolve().parents[3]
+            / "hirelog-api/src/test/resources/recommend/career-profile.json"
+        )
+        check_profile(json.loads(path.read_text(encoding="utf-8")))
 
     def test_정해지지_않은_칸이_있으면_거절한다(self):
         changes = (

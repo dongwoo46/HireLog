@@ -28,6 +28,17 @@ class CareerProfileParserTest {
         assertThat(profile.topics.map { it.topic }).containsExactlyElementsOf(CareerTopic.entries)
     }
 
+    @Test
+    @DisplayName("Python 도구가 실제로 쓴 파일을 그대로 읽는다")
+    fun readsFileFromTool() {
+        val file = mapper.readTree(javaClass.getResource("/recommend/career-profile.json"))
+
+        val profile = parser.parse(file)
+
+        assertThat(profile.vectors.interestWork).hasSize(2 * CareerProfile.DIMENSION * 2)
+        assertThat(profile.topics.map { it.demand }).allMatch { it in 0.0..1.0 }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("brokenProfiles")
     @DisplayName("정해 둔 칸과 숫자가 아니면 거절하고, 넣은 값을 메시지에 싣지 않는다")
