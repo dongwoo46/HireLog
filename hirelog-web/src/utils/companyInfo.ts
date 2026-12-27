@@ -1,5 +1,8 @@
 import type { CompanyMetricType, CompanyMetricView } from "../types/jobSummary";
-import type { CompanySourceView } from "../types/company";
+import type {
+  CompanySourceView,
+  CompanyVentureCertificateView,
+} from "../types/company";
 
 const JO = 1_000_000_000_000;
 const EOK = 100_000_000;
@@ -58,6 +61,7 @@ const SOURCE_LABELS: Record<string, string> = {
   KODATA: "한국평가데이터",
   FSC: "금융위",
   DART: "전자공시",
+  VENTURE: "벤처기업명단",
 };
 
 export const metricValue = ({ type, value }: CompanyMetricView) =>
@@ -74,7 +78,7 @@ export function formatMonth(month: string): string {
   return `${year}년 ${Number(number)}월`;
 }
 
-type GovSource = "NPS" | "FSC" | "DART";
+type GovSource = "NPS" | "FSC" | "DART" | "VENTURE";
 
 const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
   NPS: {
@@ -107,6 +111,14 @@ const NO_MATCH_MESSAGES: Record<GovSource, Record<string, string>> = {
     BASIS_NOT_MATCHED:
       "금융위에서 회사를 확인하지 못해 전자공시는 찾지 않았어요.",
   },
+  VENTURE: {
+    NOT_LISTED:
+      "이름이 같은 회사가 벤처기업명단에 없어요. 명단은 1년에 한 번 갱신돼 최근에 받은 벤처 확인은 빠져 있을 수 있어요.",
+    NO_EVIDENCE:
+      "이름이 같은 회사는 명단에 있지만 지역이나 대표자가 달라 같은 회사인지 확인하지 못했어요.",
+    SEVERAL_MATCHED:
+      "같은 지역에 이름이 같은 회사가 여러 곳이라 어느 회사인지 확인하지 못했어요.",
+  },
 };
 
 /** 정부 출처 칸이 비어 있는 이유 */
@@ -122,6 +134,20 @@ export function sourceEmptyMessage(
     NO_MATCH_MESSAGES[source][reason ?? ""] ??
     "같은 회사인지 확인하지 못했어요."
   );
+}
+
+/** 벤처 확인의 유효 기간. 예: 2023-06-07 ~ 2026-06-06 (끝남) */
+export function venturePeriod(
+  {
+    startsOn,
+    endsOn,
+  }: Pick<CompanyVentureCertificateView, "startsOn" | "endsOn">,
+  now: Date,
+): string {
+  if (!startsOn || !endsOn) return "기간 모름";
+  // 종료일 하루는 유효함
+  const hasEnded = now >= new Date(`${endsOn}T24:00:00`);
+  return `${startsOn} ~ ${endsOn}${hasEnded ? " (끝남)" : ""}`;
 }
 
 /** 재무제표의 구분 */

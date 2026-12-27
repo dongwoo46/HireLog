@@ -3,6 +3,7 @@ import { CompanyCorporationSection } from "../components/company/CompanyCorporat
 import { CompanyDisclosureSection } from "../components/company/CompanyDisclosureSection";
 import { CompanyPensionSection } from "../components/company/CompanyPensionSection";
 import { CompanySection } from "../components/company/CompanySection";
+import { CompanyVentureSection } from "../components/company/CompanyVentureSection";
 import { SalaryEstimateSection } from "../components/company/SalaryEstimateSection";
 import { WantedCompanySection } from "../components/company/WantedCompanySection";
 import { useCompany } from "../hooks/useCompanies";
@@ -20,6 +21,7 @@ function CompanyDetail({ company }: { company: CompanyProfileDetailView }) {
       {company.disclosure && (
         <CompanyDisclosureSection source={company.disclosure} />
       )}
+      {company.venture && <CompanyVentureSection source={company.venture} />}
       {company.estimate ? (
         <SalaryEstimateSection estimate={company.estimate} />
       ) : (
