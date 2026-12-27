@@ -16,7 +16,9 @@ class CompanyBriefReaderTest {
     private val wanted = WantedCompanyReader(mapper)
     private val pension = CompanyPensionReader(mapper)
     private val corporation = CompanyCorporationReader(mapper)
-    private val reader = CompanyBriefReader(wanted, pension, corporation, CompanySummaryReader(wanted, pension, corporation))
+    private val disclosure = CompanyDisclosureReader(mapper)
+    private val summary = CompanySummaryReader(wanted, pension, corporation, disclosure)
+    private val reader = CompanyBriefReader(wanted, pension, corporation, disclosure, summary)
 
     private fun read(vararg payloads: Pair<String, String>): CompanyBriefView =
         reader.read(
@@ -30,6 +32,15 @@ class CompanyBriefReaderTest {
     ) = """{"basDt": "${year}1231", "curCd": "KRW", "fnclDcd": "$kind", "enpSaleAmt": "$sales"}"""
 
     private fun corporationOf(vararg finances: String) = "FSC" to """{"corporation": {}, "finances": [${finances.joinToString()}]}"""
+
+    private fun disclosureOf(
+        year: Int,
+        sales: Long,
+        before: Long,
+    ) = "DART" to
+        """{"company": {}, "reports": {"$year": {"finances": [{"sj_div": "IS", "currency": "KRW", "fs_div": "OFS",
+            "account_nm": "매출액", "thstrm_dt": "$year.01.01 ~ $year.12.31", "thstrm_amount": "$sales",
+            "frmtrm_dt": "${year - 1}.01.01 ~ ${year - 1}.12.31", "frmtrm_amount": "$before"}]}}}"""
 
     private fun pensionOf(vararg months: Pair<String, Int>) =
         "NPS" to """{"months": {${months.joinToString { """"${it.first}": {"employees": ${it.second}, "hired": 0, "left": 0}""" }}}}"""
@@ -51,6 +62,16 @@ class CompanyBriefReaderTest {
         assertThat(read(corporationOf(finance(2025, 132), finance(2024, 100, "110"))).salesGrowthPercent).isNull()
         assertThat(read(corporationOf(finance(2025, 132), finance(2023, 100))).salesGrowthPercent).isNull()
         assertThat(read(corporationOf(finance(2025, 132), finance(2024, 0))).salesGrowthPercent).isNull()
+    }
+
+    @Test
+    @DisplayName("매출 증가율은 카드에 보이는 매출과 같은 출처로 계산한다")
+    fun readsSalesGrowthFromShownSource() {
+        val corporation = corporationOf(finance(2025, 200), finance(2024, 100))
+        val sameYear = read(corporation, disclosureOf(2025, 150, 100))
+        assertThat(sameYear.metrics.first().source).isEqualTo("DART")
+        assertThat(sameYear.salesGrowthPercent).isEqualTo(50)
+        assertThat(read(corporation, disclosureOf(2024, 100, 80)).salesGrowthPercent).isEqualTo(100)
     }
 
     @Test

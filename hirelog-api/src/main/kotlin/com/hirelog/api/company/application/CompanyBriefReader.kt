@@ -4,6 +4,7 @@ import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.EmployeeGrowthView
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -14,6 +15,7 @@ class CompanyBriefReader(
     private val wantedReader: WantedCompanyReader,
     private val pensionReader: CompanyPensionReader,
     private val corporationReader: CompanyCorporationReader,
+    private val disclosureReader: CompanyDisclosureReader,
     private val summaryReader: CompanySummaryReader,
 ) {
     companion object {
@@ -46,15 +48,14 @@ class CompanyBriefReader(
             .firstOrNull(String::isNotEmpty)
             ?.take(MAX_INTRO_LENGTH)
 
-    /** 연결과 별도를 섞어 비교하지 않음 */
+    /** 카드에 보이는 매출과 같은 출처로 계산. 연결과 별도를 섞어 비교하지 않음 */
     private fun salesGrowth(company: CompanyRecord): Int? {
         // 0 은 모르는 값일 수 있음
         val finances =
-            corporationReader
-                .read(company)
-                ?.finances
+            listOf(disclosureReader.read(company)?.finances, corporationReader.read(company)?.finances)
+                .map { source -> source.orEmpty().filter { (it.sales ?: 0) > 0 } }
+                .maxByOrNull { source -> source.maxOfOrNull { it.baseDate } ?: LocalDate.MIN }
                 .orEmpty()
-                .filter { (it.sales ?: 0) > 0 }
         val latest = finances.maxByOrNull { it.baseDate } ?: return null
         val before = finances.find { it.consolidated == latest.consolidated && it.baseDate == latest.baseDate.minusYears(1) }
         return before?.let { percentOf(it.sales, latest.sales) }
