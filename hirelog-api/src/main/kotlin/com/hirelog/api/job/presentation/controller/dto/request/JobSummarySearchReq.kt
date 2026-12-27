@@ -6,6 +6,7 @@ import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.JobGroup
 import com.hirelog.api.job.application.summary.query.JobRegion
 import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
+import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery.SortBy
 import com.hirelog.api.job.application.summary.query.RatingFilter
 import com.hirelog.api.job.application.summary.query.SalesRange
 import com.hirelog.api.job.domain.type.CareerType
@@ -59,7 +60,13 @@ data class JobSummarySearchReq(
     /** 원 단위 */
     val minSalary: Long? = null,
     val matchesMySkills: Boolean = false,
+    val matchesMyYears: Boolean = false,
 ) {
+    companion object {
+        /** 화면의 «6년 이상» */
+        private const val OPEN_YEARS = 6
+    }
+
     private fun <T> merge(
         single: T?,
         multiple: List<T>?,
@@ -108,19 +115,22 @@ data class JobSummarySearchReq(
             companySizes = normalizeStrings(companySizes),
             cursor = cursor,
             size = size.coerceIn(1, 100),
-            sortBy =
-                runCatching {
-                    JobSummarySearchQuery.SortBy.valueOf(sortBy)
-                }.getOrDefault(JobSummarySearchQuery.SortBy.CREATED_AT_DESC),
+            sortBy = resolveSort(),
             createdFrom = createdFrom,
             createdTo = createdTo,
             postingStatus = postingStatus,
-            years = years,
+            years = years?.let { if (it >= OPEN_YEARS) it..Int.MAX_VALUE else it..it },
             jobGroup = jobGroup,
             regions = regions?.takeIf { it.isNotEmpty() },
             deadline = deadline,
             conditions = toConditions(),
         )
+    }
+
+    private fun resolveSort(): SortBy {
+        val sort = runCatching { SortBy.valueOf(sortBy) }.getOrDefault(SortBy.CREATED_AT_DESC)
+        // 상시채용은 마감일이 없어 마감 임박순으로 줄 세울 수 없음
+        return if (sort == SortBy.DEADLINE_ASC && deadline == DeadlineFilter.OPEN_ENDED) SortBy.CREATED_AT_DESC else sort
     }
 
     private fun toConditions() =
@@ -132,5 +142,6 @@ data class JobSummarySearchReq(
             sales = sales.orEmpty().toSet(),
             minSalary = minSalary,
             matchesMySkills = matchesMySkills,
+            matchesMyYears = matchesMyYears,
         )
 }

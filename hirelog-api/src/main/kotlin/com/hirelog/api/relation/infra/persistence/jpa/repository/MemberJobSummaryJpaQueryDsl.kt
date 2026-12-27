@@ -1,8 +1,12 @@
 package com.hirelog.api.relation.infra.persistence.jpa.repository
 
 import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.job.domain.model.QJobSummary.jobSummary
 import com.hirelog.api.job.domain.type.HiringStage
-import com.hirelog.api.relation.application.memberjobsummary.view.*
+import com.hirelog.api.relation.application.memberjobsummary.view.CoverLetterView
+import com.hirelog.api.relation.application.memberjobsummary.view.HiringStageView
+import com.hirelog.api.relation.application.memberjobsummary.view.JobSummarySavedStateView
+import com.hirelog.api.relation.application.memberjobsummary.view.MemberJobSummaryListView
 import com.hirelog.api.relation.domain.model.QCoverLetter.coverLetter
 import com.hirelog.api.relation.domain.model.QHiringStageRecord.hiringStageRecord
 import com.hirelog.api.relation.domain.model.QMemberJobSummary.memberJobSummary
@@ -14,6 +18,7 @@ import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 
 @Repository
 @Transactional(readOnly = true)
@@ -71,7 +76,12 @@ class MemberJobSummaryJpaQueryDsl(
                     memberJobSummary.companyDomain,
                     memberJobSummary.companySize,
                     memberJobSummary.createdAt,
+                    jobSummary.createdAt,
+                    jobSummary.postingStatus,
+                    jobSummary.closedDate,
                 ).from(memberJobSummary)
+                .leftJoin(jobSummary)
+                .on(jobSummary.id.eq(memberJobSummary.jobSummaryId))
                 .where(
                     memberJobSummary.memberId.eq(memberId),
                     saveTypeCondition(saveType),
@@ -96,6 +106,9 @@ class MemberJobSummaryJpaQueryDsl(
                     companyDomain = tuple[memberJobSummary.companyDomain],
                     companySize = tuple[memberJobSummary.companySize],
                     createdAt = tuple[memberJobSummary.createdAt]!!,
+                    postedAt = tuple[jobSummary.createdAt],
+                    closed = tuple[jobSummary.postingStatus]?.isClosedOn(LocalDate.now(), tuple[jobSummary.closedDate]) == true,
+                    closedDate = tuple[jobSummary.closedDate],
                 )
             }
 

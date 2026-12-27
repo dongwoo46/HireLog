@@ -11,5 +11,11 @@ interface JobPreferenceStore {
         preference: JobPreference,
     )
 
+    /** 저장하거나 지원한 공고의 기술. 여러 공고에 나온 것부터 */
+    fun findSkillsOfSavedPostings(
+        memberId: Long,
+        limit: Int,
+    ): List<String>
+
     fun existsCompany(companyProfileId: Long): Boolean
 }

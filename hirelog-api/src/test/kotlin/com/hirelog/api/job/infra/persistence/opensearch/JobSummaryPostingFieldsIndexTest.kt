@@ -223,13 +223,51 @@ class JobSummaryPostingFieldsIndexTest {
 
         fun ids(query: JobSummarySearchQuery) = find(query).items.map { it.id }
 
-        assertThat(ids(JobSummarySearchQuery(years = 3))).containsExactlyInAnyOrder(1, 3, 4)
-        assertThat(ids(JobSummarySearchQuery(years = 8))).containsExactlyInAnyOrder(2, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(years = 3..3))).containsExactlyInAnyOrder(1, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(years = 8..8))).containsExactlyInAnyOrder(2, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(memberYears = 8..8))).containsExactlyInAnyOrder(2, 3, 4)
+        assertThat(ids(JobSummarySearchQuery(memberYears = IntRange.EMPTY))).isEmpty()
         assertThat(ids(JobSummarySearchQuery(regions = listOf(JobRegion.SEOUL)))).containsExactly(1)
         assertThat(ids(JobSummarySearchQuery(regions = listOf(JobRegion.SEOUL, JobRegion.REMOTE)))).containsExactlyInAnyOrder(1, 2)
         assertThat(ids(JobSummarySearchQuery(deadline = DeadlineFilter.WITHIN_7_DAYS))).containsExactly(1)
         assertThat(ids(JobSummarySearchQuery(deadline = DeadlineFilter.OPEN_ENDED))).containsExactly(4)
         assertThat(ids(JobSummarySearchQuery(postingIds = PostingIdFilter(setOf(1, 2, 3), setOf(2))))).containsExactlyInAnyOrder(1, 3)
+    }
+
+    @Test
+    @DisplayName("6년 이상은 7년 넘게 요구하는 공고도 찾고, 내 기술이 없으면 겹치는 공고도 없다")
+    fun searchesByOpenYearsAndSkills() {
+        initialize()
+        putDocument(1, mapOf("minYears" to 3, "maxYears" to 5, "techStackParsed" to listOf("Kotlin", "Kafka", "Redis")))
+        putDocument(2, mapOf("minYears" to 7))
+        putDocument(3, mapOf("minYears" to 10, "maxYears" to 15, "techStackParsed" to listOf("Kotlin", "Kafka")))
+
+        assertThat(find(JobSummarySearchQuery(years = 6..Int.MAX_VALUE)).items.map { it.id }).containsExactlyInAnyOrder(2, 3)
+        assertThat(find(JobSummarySearchQuery(skills = listOf("Kotlin", "Kafka", "Redis"))).items.map { it.id }).containsExactly(1)
+        assertThat(find(JobSummarySearchQuery(skills = emptyList())).items).isEmpty()
+    }
+
+    @Test
+    @DisplayName("공고 번호가 terms 한도보다 많아도 찾는다")
+    fun searchesByManyIds() {
+        initialize()
+        putDocument(1)
+        putDocument(70_000)
+        val many = (2L..70_000L).toSet()
+
+        assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(include = many))).items.map { it.id }).containsExactly(70_000)
+        assertThat(find(JobSummarySearchQuery(postingIds = PostingIdFilter(exclude = many))).items.map { it.id }).containsExactly(1)
+    }
+
+    @Test
+    @DisplayName("기술 후보는 여러 공고에 나온 것부터 준다")
+    fun ordersTechStacksByFrequency() {
+        initialize()
+        putDocument(1, mapOf("techStackParsed" to listOf("Kotlin", "Kafka")))
+        putDocument(2, mapOf("techStackParsed" to listOf("Kafka")))
+        putDocument(3, mapOf("techStackParsed" to listOf("COBOL"), "createdAt" to "2026-12-02T00:00:00"))
+
+        assertThat(JobSummaryOpenSearchQuery(client, mockk()).searchTechStacks(null, 10).first()).isEqualTo("Kafka")
     }
 
     @Test

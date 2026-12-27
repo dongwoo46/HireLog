@@ -54,6 +54,18 @@ class JobJudgeTest {
     }
 
     @Test
+    @DisplayName("회사에서 도메인을 읽지 못하면 공고에 적힌 도메인으로 본다")
+    fun usesPostingDomain() {
+        val preference = JobPreference(wantedDomains = setOf(CompanyDomain.FINTECH), avoidedDomains = setOf(CompanyDomain.GAME))
+        val judge = JobJudge(preference, null, null)
+        val posting = item().copy(companyDomain = "FINTECH")
+        assertThat(judge.judge(posting, null).wantedDomain).isTrue()
+        assertThat(judge.judge(posting, company(2)).wantedDomain).isTrue()
+        assertThat(judge.judge(posting, company(2, CompanyDomain.GAME)).wantedDomain).isFalse()
+        assertThat(judge.judge(item().copy(companyDomain = "UNKNOWN"), null).wantedDomain).isNull()
+    }
+
+    @Test
     @DisplayName("기술은 대소문자를 가리지 않고 공고에 적힌 이름으로 보여준다")
     fun matchesSkills() {
         val judge = JobJudge(JobPreference(skills = listOf("kotlin", "Kafka")), null, null)

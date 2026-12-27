@@ -91,7 +91,7 @@ class JobSummaryOpenSearchQueryTest {
 
     @Test
     fun `연차는 맞지 않는 공고만 빼서 모르는 공고를 남긴다`() {
-        val rendered = render(JobSummarySearchQuery(years = 3))
+        val rendered = render(JobSummarySearchQuery(years = 3..3))
 
         assertTrue(rendered.contains("\"must_not\""))
         assertTrue(rendered.contains("\"minYears\":{\"gt\":3}"))
@@ -113,7 +113,7 @@ class JobSummaryOpenSearchQueryTest {
         val rendered = render(JobSummarySearchQuery(postingIds = PostingIdFilter(include = setOf(1, 2), exclude = setOf(3))))
 
         assertTrue(rendered.contains("\"terms\":{\"id\":[1,2]}"))
-        assertTrue(rendered.contains("\"must_not\":[{\"terms\":{\"id\":[3]}}]"))
+        assertTrue(rendered.substringAfter("must_not").contains("\"terms\":{\"id\":[3]}"))
     }
 
     @Test

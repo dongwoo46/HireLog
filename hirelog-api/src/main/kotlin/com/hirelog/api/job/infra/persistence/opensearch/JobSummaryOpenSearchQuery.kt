@@ -489,7 +489,11 @@ class JobSummaryOpenSearchQuery(
             .filterIsInstance<String>()
             .map { it.trim() }
             .filter { it.isNotEmpty() && (normalized == null || it.contains(normalized, ignoreCase = true)) }
-            .distinct()
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .map { it.key }
             .take(size.coerceIn(1, 100))
     }
 

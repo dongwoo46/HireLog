@@ -6,6 +6,7 @@ import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.jobevent.JobEvent
+import com.hirelog.api.relation.application.jobevent.JobEventContext
 import com.hirelog.api.relation.application.jobevent.JobEventWriteService
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
@@ -16,6 +17,7 @@ import com.hirelog.api.relation.domain.model.JobRating
 import com.hirelog.api.relation.domain.type.ApplyIntent
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import com.hirelog.api.relation.domain.type.JobEventKind
+import com.hirelog.api.relation.domain.type.JobScreen
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import com.hirelog.api.relation.domain.type.RatingAspect
 import com.hirelog.api.relation.domain.type.RatingReason
@@ -31,6 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 @DataJpaTest
 @Import(
@@ -401,14 +405,50 @@ class JobRatingDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("기술 후보는 내가 저장하거나 지원한 공고에서, 여러 공고에 나온 것부터 준다")
+    fun findsSkillCandidates() {
+        jdbc.update("UPDATE job_summary SET tech_stack = 'Kotlin, Kafka'")
+        val applied = copyPosting("tech_stack = 'Kafka,Redis,'")
+        copyPosting("tech_stack = 'COBOL'")
+        val rated = copyPosting("tech_stack = 'Fortran'")
+        saves.save(CreateMemberJobSummaryCommand(memberId, jobId, "", "", "", ""))
+        saves.save(CreateMemberJobSummaryCommand(memberId, applied, "", "", "", ""))
+        saves.changeSaveType(memberId, applied, MemberJobSummarySaveType.APPLY)
+        ratings.rate(memberId, rated, JobRating(total = 1))
+        flush()
+
+        assertThat(preferences.findSkillCandidates(memberId)).containsExactly("Kafka", "Kotlin", "Redis")
+        assertThat(preferences.findSkillCandidates(insertMember("b"))).isEmpty()
+    }
+
+    @Test
+    @DisplayName("저장 목록에 공고의 마감과 등록 시각을 함께 준다")
+    fun listsDeadline() {
+        jdbc.update("UPDATE job_summary SET posting_status = 'OPEN', closed_date = current_date - 1, created_at = '2026-01-02 03:04:05'")
+        val open = copyPosting("closed_date = NULL")
+        saves.save(CreateMemberJobSummaryCommand(memberId, jobId, "", "", "", ""))
+        saves.save(CreateMemberJobSummaryCommand(memberId, open, "", "", "", ""))
+        flush()
+
+        val items = query.findMySummaries(memberId, null, null, null, null, 0, 20).items.associateBy { it.jobSummaryId }
+        assertThat(items.getValue(jobId).closed).isTrue()
+        assertThat(items.getValue(jobId).closedDate).isEqualTo(LocalDate.now().minusDays(1))
+        assertThat(items.getValue(jobId).postedAt).isEqualTo(LocalDateTime.of(2026, 1, 2, 3, 4, 5))
+        assertThat(items.getValue(open).closed).isFalse()
+        assertThat(items.getValue(open).closedDate).isNull()
+    }
+
+    @Test
     @DisplayName("보인 기록은 하루 한 번만 남고, 없는 공고는 건너뛴다")
     fun recordsEvents() {
         val shown = JobEvent(jobId, JobEventKind.SHOWN)
         val opened = JobEvent(jobId, JobEventKind.OPENED)
         events.appendAll(memberId, listOf(shown, shown, JobEvent(999_999, JobEventKind.SHOWN)))
-        events.appendAll(memberId, listOf(shown, opened, opened))
+        events.appendAll(memberId, listOf(shown, opened, opened.copy(context = JobEventContext(screen = JobScreen.RATING))))
 
         assertThat(kinds()).containsExactly("SHOWN", "OPENED", "OPENED")
+        assertThat(jdbc.queryForList("SELECT context ->> 'screen' FROM member_job_event ORDER BY id", String::class.java))
+            .containsExactly(null, null, "RATING")
         assertThatThrownBy { events.appendAll(memberId, listOf(JobEvent(jobId, JobEventKind.RATED))) }
             .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { events.appendAll(memberId, List(101) { shown }) }.isInstanceOf(IllegalArgumentException::class.java)

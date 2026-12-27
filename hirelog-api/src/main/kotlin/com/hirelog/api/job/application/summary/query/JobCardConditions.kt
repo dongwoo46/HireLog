@@ -21,9 +21,11 @@ data class JobCardConditions(
     val minSalary: Long? = null,
     /** 내 기술과 여러 개 겹치는 공고만 */
     val matchesMySkills: Boolean = false,
+    /** 내 연차로 지원할 수 있는 공고만 */
+    val matchesMyYears: Boolean = false,
 ) {
     val needsMember: Boolean
-        get() = interestLevels.isNotEmpty() || ratings.isNotEmpty() || matchesMySkills
+        get() = interestLevels.isNotEmpty() || ratings.isNotEmpty() || matchesMySkills || matchesMyYears
 
     val usesCompanyMetrics: Boolean
         get() = employees.isNotEmpty() || sales.isNotEmpty() || minSalary != null

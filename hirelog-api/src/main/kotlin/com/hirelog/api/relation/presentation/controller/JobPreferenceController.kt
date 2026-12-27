@@ -22,6 +22,12 @@ class JobPreferenceController(
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<JobPreference> = ResponseEntity.ok(service.get(member.memberId))
 
+    /** 저장하거나 지원한 공고에 나온 기술 */
+    @GetMapping("/skill-candidates")
+    fun getSkillCandidates(
+        @CurrentUser member: AuthenticatedMember,
+    ): ResponseEntity<List<String>> = ResponseEntity.ok(service.findSkillCandidates(member.memberId))
+
     @PutMapping
     fun save(
         @RequestBody request: JobPreference,

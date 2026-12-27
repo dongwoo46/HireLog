@@ -8,6 +8,7 @@ import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.query.JobCardConditions
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.application.summary.query.RatingFilter
+import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
@@ -64,8 +65,16 @@ class PostingIdResolver(
         val companies = companyQuery.findAll().map(briefReader::read).filter { matchesMetrics(it, conditions) }
         val matched = companies.filter { domains.isEmpty() || it.domain in domains }
         val postings = companyQuery.findPostingIds(matched.map { it.id }).toSet()
-        // 직접 등록한 공고는 회사 원본이 없고 공고에 적힌 도메인만 있음
-        return if (conditions.usesCompanyMetrics) postings else postings + jobSummaryQuery.findIdsByCompanyDomains(domains)
+        return if (conditions.usesCompanyMetrics) postings else postings + postingsByOwnDomain(domains, companies)
+    }
+
+    private fun postingsByOwnDomain(
+        domains: Set<CompanyDomain>,
+        companies: List<CompanyBriefView>,
+    ): Set<Long> {
+        // 회사에서 도메인을 읽지 못한 공고만 공고에 적힌 도메인으로 찾음. 카드에 보이는 값과 같음
+        val known = companyQuery.findPostingIds(companies.filter { it.domain != null }.map { it.id }).toSet()
+        return jobSummaryQuery.findIdsByCompanyDomains(domains) - known
     }
 
     private fun matchesMetrics(

@@ -6,6 +6,7 @@ import com.hirelog.api.relation.application.jobevent.JobEvent
 import com.hirelog.api.relation.application.jobevent.JobEventContext
 import com.hirelog.api.relation.application.jobevent.JobEventWriteService
 import com.hirelog.api.relation.domain.type.JobEventKind
+import com.hirelog.api.relation.domain.type.JobScreen
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -15,11 +16,12 @@ import org.springframework.web.bind.annotation.RestController
 data class JobEventReq(
     val jobSummaryId: Long,
     val kind: JobEventKind,
+    val screen: JobScreen? = null,
     val position: Int? = null,
     val sortBy: String? = null,
     val filtered: Boolean? = null,
 ) {
-    fun toEvent() = JobEvent(jobSummaryId, kind, JobEventContext(position, sortBy?.take(MAX_SORT_LENGTH), filtered))
+    fun toEvent() = JobEvent(jobSummaryId, kind, JobEventContext(screen, position, sortBy?.take(MAX_SORT_LENGTH), filtered))
 
     companion object {
         private const val MAX_SORT_LENGTH = 30

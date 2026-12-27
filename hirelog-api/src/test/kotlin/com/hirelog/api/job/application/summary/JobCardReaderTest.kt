@@ -103,6 +103,19 @@ class JobCardReaderTest {
     }
 
     @Test
+    @DisplayName("내 지금 회사를 읽지 못해도 목록과 나머지 판단은 보여준다")
+    fun survivesCurrentCompanyFailure() {
+        every { preferences.get(7) } returns JobPreference(skills = listOf("Kotlin"), currentCompanyProfileId = 5)
+        every { companyQuery.findById(5) } returns company
+        every { briefReader.read(company) } throws IllegalStateException("broken")
+
+        val item = reader.attach(listOf(item(1).copy(techStackParsed = listOf("Kotlin"))), 7).single()
+
+        assertThat(item.judgement!!.matchedSkills).containsExactly("Kotlin")
+        assertThat(item.judgement!!.salaryDiff).isNull()
+    }
+
+    @Test
     @DisplayName("공고가 없으면 아무것도 조회하지 않는다")
     fun skipsEmpty() {
         assertThat(reader.attach(emptyList(), 7)).isEmpty()

@@ -9,6 +9,7 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.application.summary.query.RatingFilter
+import com.hirelog.api.member.application.port.MemberQuery
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
 import io.mockk.every
@@ -31,6 +32,7 @@ class JobSummaryReadServiceTest {
     private lateinit var idResolver: PostingIdResolver
     private lateinit var cardReader: JobCardReader
     private lateinit var preferences: JobPreferenceService
+    private lateinit var members: MemberQuery
 
     @BeforeEach
     fun setUp() {
@@ -39,7 +41,8 @@ class JobSummaryReadServiceTest {
         idResolver = mockk()
         cardReader = mockk()
         preferences = mockk()
-        service = JobSummaryReadService(jobSummaryQuery, searchPort, idResolver, cardReader, preferences)
+        members = mockk()
+        service = JobSummaryReadService(jobSummaryQuery, searchPort, idResolver, cardReader, preferences, members)
     }
 
     private fun searchItem(id: Long) =
@@ -110,6 +113,35 @@ class JobSummaryReadServiceTest {
 
             assertThat(searched.captured.postingIds).isEqualTo(ids)
             assertThat(searched.captured.skills).containsExactly("Kotlin")
+        }
+    }
+
+    @Nested
+    @DisplayName("내 연차 조건은")
+    inner class MemberYearsTest {
+        private fun searchedYears(careerYears: Int?): IntRange? {
+            val searched = slot<JobSummarySearchQuery>()
+            every { idResolver.resolve(any(), 7L) } returns PostingIdFilter()
+            every { members.findDetailById(7L) } returns mockk { every { this@mockk.careerYears } returns careerYears }
+            every { searchPort.search(capture(searched)) } returns searchResultOf()
+            every { cardReader.attach(emptyList(), 7L) } returns emptyList()
+            service.search(JobSummarySearchQuery(conditions = JobCardConditions(matchesMyYears = true)), memberId = 7L)
+            return searched.captured.memberYears
+        }
+
+        @Test
+        @DisplayName("회원의 연차로 찾고, 연차를 모르면 아무 공고도 맞지 않는다")
+        fun usesMemberYears() {
+            assertThat(searchedYears(8)).isEqualTo(8..8)
+            assertThat(searchedYears(0)).isEqualTo(0..0)
+            assertThat(searchedYears(null)).isEqualTo(IntRange.EMPTY)
+        }
+
+        @Test
+        @DisplayName("로그인하지 않으면 거절한다")
+        fun rejectsGuest() {
+            val query = JobSummarySearchQuery(conditions = JobCardConditions(matchesMyYears = true))
+            assertThatThrownBy { service.search(query, memberId = null) }.isInstanceOf(BusinessException::class.java)
         }
     }
 

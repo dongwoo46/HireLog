@@ -72,6 +72,9 @@ class CompanyBriefReaderTest {
         assertThat(sameYear.metrics.first().source).isEqualTo("DART")
         assertThat(sameYear.salesGrowthPercent).isEqualTo(50)
         assertThat(read(corporation, disclosureOf(2024, 100, 80)).salesGrowthPercent).isEqualTo(100)
+        val wanted = "WANTED" to """{"summary": {"sales": {"total": 300, "source": "KODATA", "updatedAt": "2026-06-30"}}}"""
+        assertThat(read(corporation, wanted).metrics.first().source).isEqualTo("KODATA")
+        assertThat(read(corporation, wanted).salesGrowthPercent).isNull()
     }
 
     @Test

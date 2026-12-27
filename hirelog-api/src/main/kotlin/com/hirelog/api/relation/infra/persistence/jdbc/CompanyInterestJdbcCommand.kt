@@ -17,7 +17,17 @@ class CompanyInterestJdbcCommand(
             ON CONFLICT (member_id, company_profile_id)
             DO UPDATE SET level = EXCLUDED.level, updated_at = EXCLUDED.updated_at
         """
+
+        // 단계가 없을 때도 잠가야 해서 행 대신 회원과 회사로 만든 번호를 잠금
+        private const val LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtextextended('member_company_interest:' || ? || ':' || ?, 0))"
         private const val DELETE_SQL = "DELETE FROM member_company_interest WHERE member_id = ? AND company_profile_id = ?"
+    }
+
+    override fun lock(
+        memberId: Long,
+        companyProfileId: Long,
+    ) {
+        jdbcTemplate.query(LOCK_SQL, { _ -> }, memberId, companyProfileId)
     }
 
     override fun upsert(

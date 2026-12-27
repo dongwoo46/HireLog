@@ -13,9 +13,13 @@ import java.time.LocalDate
 internal object PostingConditionClauses {
     private const val CLOSING_SOON_DAYS = 7L
 
+    // OpenSearch 의 terms 는 기본 65,536개까지만 받음
+    private const val MAX_TERMS = 65_536
+
     fun of(query: JobSummarySearchQuery): List<Query> =
         listOfNotNull(
             query.years?.let(::years),
+            query.memberYears?.let(::years),
             query.regions?.let(::regions),
             query.deadline?.let(::deadline),
             query.postingIds.include?.let(::ids),
@@ -26,25 +30,27 @@ internal object PostingConditionClauses {
             upcoming().takeIf { query.sortBy == JobSummarySearchQuery.SortBy.DEADLINE_ASC },
         )
 
-    /** 값이 없는 공고가 남도록 맞지 않는 공고를 뺌 */
-    private fun years(years: Int): Query =
-        not(
-            Query.of { q -> q.range { it.field(Fields.MIN_YEARS).gt(JsonData.of(years)) } },
-            Query.of { q -> q.range { it.field(Fields.MAX_YEARS).lt(JsonData.of(years)) } },
-        )
+    /** 값이 없는 공고가 남도록 맞지 않는 공고를 뺌. 빈 범위는 내 연차를 모르는 회원 */
+    private fun years(years: IntRange): Query =
+        if (years.isEmpty()) {
+            nothing()
+        } else {
+            not(
+                Query.of { q -> q.range { it.field(Fields.MIN_YEARS).gt(JsonData.of(years.last)) } },
+                Query.of { q -> q.range { it.field(Fields.MAX_YEARS).lt(JsonData.of(years.first)) } },
+            )
+        }
 
     private fun regions(regions: List<JobRegion>): Query =
         anyOf(
             regions.map { region ->
                 when (region) {
-                    JobRegion.SEOUL -> locationStartsWith("서울")
-                    JobRegion.GYEONGGI -> locationStartsWith("경기")
+                    JobRegion.SEOUL -> Query.of { q -> q.prefix { it.field(Fields.LOCATION).value("서울") } }
+                    JobRegion.GYEONGGI -> Query.of { q -> q.prefix { it.field(Fields.LOCATION).value("경기") } }
                     JobRegion.REMOTE -> Query.of { q -> q.term { it.field(Fields.IS_REMOTE).value(FieldValue.of(true)) } }
                 }
             },
         )
-
-    private fun locationStartsWith(name: String): Query = Query.of { q -> q.prefix { it.field(Fields.LOCATION).value(name) } }
 
     private fun deadline(deadline: DeadlineFilter): Query =
         when (deadline) {
@@ -65,10 +71,16 @@ internal object PostingConditionClauses {
     private fun upcoming(): Query = Query.of { q -> q.range { it.field(Fields.CLOSED_DATE).gte(JsonData.of(LocalDate.now().toString())) } }
 
     private fun ids(ids: Set<Long>): Query =
-        Query.of { q -> q.terms { it.field(Fields.ID).terms { t -> t.value(ids.map(FieldValue::of)) } } }
+        anyOf(
+            ids.chunked(MAX_TERMS).map { part ->
+                Query.of { q -> q.terms { it.field(Fields.ID).terms { t -> t.value(part.map(FieldValue::of)) } } }
+            },
+        )
 
-    private fun skills(skills: List<String>): Query =
-        Query.of { q ->
+    private fun skills(skills: List<String>): Query {
+        // 조건이 없는 bool 은 전체와 맞음
+        if (skills.isEmpty()) return nothing()
+        return Query.of { q ->
             q.bool { bool ->
                 skills.forEach { skill ->
                     bool.should { it.term { t -> t.field(Fields.TECH_STACK_PARSED).value(FieldValue.of(skill)).caseInsensitive(true) } }
@@ -76,6 +88,9 @@ internal object PostingConditionClauses {
                 bool.minimumShouldMatch(JobSummarySearchQuery.MIN_SKILL_MATCHES.toString())
             }
         }
+    }
+
+    private fun nothing(): Query = Query.of { q -> q.matchNone { it } }
 
     private fun anyOf(queries: List<Query>): Query = Query.of { q -> q.bool { it.should(queries).minimumShouldMatch("1") } }
 

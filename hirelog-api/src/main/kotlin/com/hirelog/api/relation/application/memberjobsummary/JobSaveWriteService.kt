@@ -26,13 +26,12 @@ class JobSaveWriteService(
         jobSummaryId: Long,
         level: CompanyInterestLevel,
     ) {
+        val companyId = lockCompany(memberId, jobSummaryId)
         command.insertUnsavedIfAbsent(memberId, jobSummaryId)
         val summary =
             command.findEntityForUpdate(memberId, jobSummaryId)
                 ?: throw EntityNotFoundException("JobSummary", jobSummaryId)
-        val companyId =
-            companyIdOf(jobSummaryId)
-                ?: throw EntityNotFoundException("CompanyProfile", "jobSummaryId=$jobSummaryId")
+        companyId ?: throw EntityNotFoundException("CompanyProfile", "jobSummaryId=$jobSummaryId")
         val isExcluded = level == CompanyInterestLevel.EXCLUDED
         when (summary.saveType) {
             MemberJobSummarySaveType.UNSAVED -> if (!isExcluded) summary.restoreFromArchived()
@@ -48,7 +47,7 @@ class JobSaveWriteService(
         memberId: Long,
         jobSummaryId: Long,
     ) {
-        companyIdOf(jobSummaryId)?.let { interestCommand.delete(memberId, it) }
+        lockCompany(memberId, jobSummaryId)?.let { interestCommand.delete(memberId, it) }
     }
 
     /** @return 회사에 남은 단계. 제외한 회사이거나 같은 회사의 다른 공고를 저장해 두었으면 지우지 않음 */
@@ -56,18 +55,26 @@ class JobSaveWriteService(
         memberId: Long,
         jobSummaryId: Long,
     ): CompanyInterestLevel? {
+        val companyId = lockCompany(memberId, jobSummaryId)
         command.findEntityForUpdate(memberId, jobSummaryId)?.let { summary ->
             summary.changeStatus(MemberJobSummarySaveType.UNSAVED)
             command.save(summary)
         }
-        val companyId = companyIdOf(jobSummaryId) ?: return null
+        companyId ?: return null
         val level = interestQuery.findLevels(memberId)[companyId]
         val isKept = level == CompanyInterestLevel.EXCLUDED || hasSavedPosting(memberId, companyId)
         if (!isKept) interestCommand.delete(memberId, companyId)
         return level.takeIf { isKept }
     }
 
-    private fun companyIdOf(jobSummaryId: Long): Long? = companyQuery.findByPostingIds(setOf(jobSummaryId))[jobSummaryId]?.id
+    /** 같은 회사의 다른 공고를 함께 바꾸는 요청이 서로의 커밋 전 상태로 판단하지 않게, 공고 행보다 먼저 잠금 */
+    private fun lockCompany(
+        memberId: Long,
+        jobSummaryId: Long,
+    ): Long? =
+        companyQuery.findByPostingIds(setOf(jobSummaryId))[jobSummaryId]?.id?.also {
+            interestCommand.lock(memberId, it)
+        }
 
     private fun hasSavedPosting(
         memberId: Long,

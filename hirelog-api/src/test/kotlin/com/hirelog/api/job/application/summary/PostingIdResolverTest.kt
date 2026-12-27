@@ -57,6 +57,14 @@ class PostingIdResolverTest {
         vararg metrics: Pair<CompanyMetricType, Long>,
     ) = CompanyBriefView(id, "회사 $id", null, domain, metrics.map { CompanyMetricView(it.first, it.second, null, null) }, null, null)
 
+    @Test
+    @DisplayName("회사에서 읽은 도메인이 있으면 공고에 적힌 도메인으로는 찾지 않는다")
+    fun prefersCompanyDomain() {
+        every { jobQuery.findIdsByCompanyDomains(any()) } returns setOf(20L, 30L, 99L)
+
+        assertThat(resolve(JobCardConditions(domains = setOf(CompanyDomain.FINTECH))).include).containsExactlyInAnyOrder(10, 11, 30, 99)
+    }
+
     private fun resolve(conditions: JobCardConditions) = resolver.resolve(conditions, 7)
 
     @Test

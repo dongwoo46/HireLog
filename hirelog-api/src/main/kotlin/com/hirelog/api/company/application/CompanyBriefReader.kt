@@ -1,10 +1,12 @@
 package com.hirelog.api.company.application
 
+import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.port.CompanyRecord
 import com.hirelog.api.company.application.view.CompanyBriefView
+import com.hirelog.api.company.application.view.CompanyMetricType
+import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.company.application.view.EmployeeGrowthView
 import org.springframework.stereotype.Component
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -30,13 +32,14 @@ class CompanyBriefReader(
 
     fun read(company: CompanyRecord): CompanyBriefView {
         val wanted = wantedReader.read(company)
+        val metrics = summaryReader.read(company)
         return CompanyBriefView(
             id = company.id,
             name = company.name,
             intro = wanted?.description?.let(::firstSentence),
             domain = CompanyDomainClassifier.classify(wanted?.tags.orEmpty(), wanted?.description),
-            metrics = summaryReader.read(company),
-            salesGrowthPercent = salesGrowth(company),
+            metrics = metrics,
+            salesGrowthPercent = salesGrowth(company, metrics),
             employeeGrowth = employeeGrowth(company),
         )
     }
@@ -49,13 +52,19 @@ class CompanyBriefReader(
             ?.take(MAX_INTRO_LENGTH)
 
     /** 카드에 보이는 매출과 같은 출처로 계산. 연결과 별도를 섞어 비교하지 않음 */
-    private fun salesGrowth(company: CompanyRecord): Int? {
-        // 0 은 모르는 값일 수 있음
+    private fun salesGrowth(
+        company: CompanyRecord,
+        metrics: List<CompanyMetricView>,
+    ): Int? {
         val finances =
-            listOf(disclosureReader.read(company)?.finances, corporationReader.read(company)?.finances)
-                .map { source -> source.orEmpty().filter { (it.sales ?: 0) > 0 } }
-                .maxByOrNull { source -> source.maxOfOrNull { it.baseDate } ?: LocalDate.MIN }
-                .orEmpty()
+            when (metrics.find { it.type == CompanyMetricType.SALES }?.source) {
+                CompanyDataSource.DART.name -> disclosureReader.read(company)?.finances
+
+                CompanyDataSource.FSC.name -> corporationReader.read(company)?.finances
+
+                // 원티드는 한 해 값만 있음
+                else -> null
+            }.orEmpty().filter { (it.sales ?: 0) > 0 }
         val latest = finances.maxByOrNull { it.baseDate } ?: return null
         val before = finances.find { it.consolidated == latest.consolidated && it.baseDate == latest.baseDate.minusYears(1) }
         return before?.let { percentOf(it.sales, latest.sales) }

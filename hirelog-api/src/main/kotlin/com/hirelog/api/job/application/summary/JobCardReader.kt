@@ -47,18 +47,18 @@ class JobCardReader(
         }
     }
 
-    // 회사 원본 하나가 깨져도 공고 목록은 열려야 함
     private fun companiesOf(postingIds: Set<Long>): Map<Long, CompanyBriefView> =
-        runCatching { companyQuery.findByPostingIds(postingIds).mapValues { (_, company) -> briefReader.read(company) } }
-            .onFailure { log.error("[JOB_CARD_COMPANY_FAILED] postings={}", postingIds.size, it) }
-            .getOrDefault(emptyMap())
+        readCompany { companyQuery.findByPostingIds(postingIds).mapValues { (_, company) -> briefReader.read(company) } }.orEmpty()
+
+    // 회사 원본 하나가 깨져도 공고 목록은 열려야 함
+    private fun <T> readCompany(read: () -> T?): T? = runCatching(read).onFailure { log.error("[JOB_CARD_COMPANY_FAILED]", it) }.getOrNull()
 
     private fun judgeOf(memberId: Long): JobJudge {
         val preference = preferenceService.get(memberId)
         return JobJudge(
             preference = preference,
             careerYears = memberQuery.findDetailById(memberId)?.careerYears,
-            currentCompany = preference.currentCompanyProfileId?.let(companyQuery::findById)?.let(briefReader::read),
+            currentCompany = readCompany { preference.currentCompanyProfileId?.let(companyQuery::findById)?.let(briefReader::read) },
         )
     }
 }

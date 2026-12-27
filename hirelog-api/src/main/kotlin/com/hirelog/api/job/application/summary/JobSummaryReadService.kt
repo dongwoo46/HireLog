@@ -9,6 +9,7 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.view.JobSummaryAdminView
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
+import com.hirelog.api.member.application.port.MemberQuery
 import com.hirelog.api.relation.application.jobpreference.JobPreferenceService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -35,6 +36,7 @@ class JobSummaryReadService(
     private val idResolver: PostingIdResolver,
     private val cardReader: JobCardReader,
     private val preferenceService: JobPreferenceService,
+    private val memberQuery: MemberQuery,
 ) {
     fun search(
         query: JobSummarySearchQuery,
@@ -56,8 +58,11 @@ class JobSummaryReadService(
         return query.copy(
             postingIds = idResolver.resolve(conditions, memberId),
             skills = if (conditions.matchesMySkills) preferenceService.get(checkNotNull(memberId)).skills else null,
+            memberYears = if (conditions.matchesMyYears) yearsOf(checkNotNull(memberId)) else null,
         )
     }
+
+    private fun yearsOf(memberId: Long): IntRange = memberQuery.findDetailById(memberId)?.careerYears?.let { it..it } ?: IntRange.EMPTY
 
     fun searchTechStacks(
         keyword: String?,

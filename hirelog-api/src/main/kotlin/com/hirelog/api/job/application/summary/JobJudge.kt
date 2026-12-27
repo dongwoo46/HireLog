@@ -4,6 +4,7 @@ import com.hirelog.api.company.application.view.CompanyBriefView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.job.application.summary.query.JobJudgement
 import com.hirelog.api.job.application.summary.query.JobSummarySearchItem
+import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import kotlin.math.roundToInt
 
@@ -28,7 +29,7 @@ class JobJudge(
         return JobJudgement(
             matchedSkills = item.techStackParsed.orEmpty().filter { it.lowercase() in skills },
             yearsGap = yearsGap(item),
-            wantedDomain = wantedDomain(company),
+            wantedDomain = wantedDomain(domainOf(item, company)),
             // 추정 연봉은 상한 때문에 낮게 나와 견주지 않음
             salaryDiff = other?.valueOf(CompanyMetricType.AVERAGE_SALARY)?.let { salary -> baseSalary?.let { salary - it } },
             employeesRatio = ratio(other, CompanyMetricType.EMPLOYEES),
@@ -43,8 +44,14 @@ class JobJudge(
         return careerYears - careerYears.coerceIn(min, max.coerceAtLeast(min))
     }
 
-    private fun wantedDomain(company: CompanyBriefView?): Boolean? =
-        when (company?.domain) {
+    /** 카드에 보이는 도메인과 같음. 회사에서 읽지 못하면 공고에 적힌 값 */
+    private fun domainOf(
+        item: JobSummarySearchItem,
+        company: CompanyBriefView?,
+    ): CompanyDomain? = company?.domain ?: CompanyDomain.entries.find { it.name == item.companyDomain }
+
+    private fun wantedDomain(domain: CompanyDomain?): Boolean? =
+        when (domain) {
             null -> null
             in preference.wantedDomains -> true
             in preference.avoidedDomains -> false

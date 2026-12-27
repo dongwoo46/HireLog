@@ -29,6 +29,14 @@ class JobPreferenceJdbcStore(
                    avoided_domains = EXCLUDED.avoided_domains, base_salary = EXCLUDED.base_salary,
                    current_company_profile_id = EXCLUDED.current_company_profile_id, updated_at = EXCLUDED.updated_at
         """
+        private const val FIND_SAVED_SKILLS_SQL = """
+            SELECT btrim(tech) AS skill
+              FROM member_job_summary mine
+              JOIN job_summary summary ON summary.id = mine.job_summary_id
+             CROSS JOIN LATERAL unnest(string_to_array(summary.tech_stack, ',')) AS tech
+             WHERE mine.member_id = ? AND mine.save_type <> 'UNSAVED' AND btrim(tech) <> ''
+             GROUP BY btrim(tech) ORDER BY count(*) DESC, btrim(tech) LIMIT ?
+        """
         private const val EXISTS_COMPANY_SQL = "SELECT EXISTS (SELECT 1 FROM company_profile WHERE id = ?)"
     }
 
@@ -52,6 +60,11 @@ class JobPreferenceJdbcStore(
             now,
         )
     }
+
+    override fun findSkillsOfSavedPostings(
+        memberId: Long,
+        limit: Int,
+    ): List<String> = jdbcTemplate.queryForList(FIND_SAVED_SKILLS_SQL, String::class.java, memberId, limit)
 
     override fun existsCompany(companyProfileId: Long): Boolean =
         jdbcTemplate.queryForObject(EXISTS_COMPANY_SQL, Boolean::class.java, companyProfileId) == true
