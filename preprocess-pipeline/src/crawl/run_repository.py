@@ -36,10 +36,13 @@ _FINISH_SQL = """
 UPDATE pipeline_run
    SET status = %s, metrics = %s, finished_at = timezone('Asia/Seoul', now())
  WHERE id = %s
+RETURNING job_name
 """
 _RAISE_SQL = """
 INSERT INTO system_incident (source, type, message, detail, first_occurred_at, last_occurred_at)
-VALUES (%s, %s, %s, %s, timezone('Asia/Seoul', now()), timezone('Asia/Seoul', now()))
+SELECT %s, item ->> 'type', item ->> 'message', item -> 'detail',
+       timezone('Asia/Seoul', now()), timezone('Asia/Seoul', now())
+  FROM jsonb_array_elements(%s) item
 ON CONFLICT (source, type) WHERE status = 'OPEN' DO UPDATE
    SET message = EXCLUDED.message, detail = EXCLUDED.detail,
        last_occurred_at = EXCLUDED.last_occurred_at,
@@ -59,10 +62,10 @@ class StartedRun(NamedTuple):
     last_candidate_id: int
 
 
-def start_run(dsn: str) -> StartedRun:
+def start_run(dsn: str, job_name: str = JOB_NAME) -> StartedRun:
     with connect(dsn) as connection:
-        interrupted = connection.execute(_INTERRUPT_SQL, (JOB_NAME,)).rowcount > 0
-        run_id, last_id = connection.execute(_START_SQL, (JOB_NAME,)).fetchone()
+        interrupted = connection.execute(_INTERRUPT_SQL, (job_name,)).rowcount > 0
+        run_id, last_id = connection.execute(_START_SQL, (job_name,)).fetchone()
         return StartedRun(run_id, interrupted, last_id)
 
 
@@ -101,15 +104,12 @@ def finish_run(
 ) -> None:
     """실행 결과와 장애 판정을 한 트랜잭션으로 저장한다."""
     with connect(dsn) as connection:
-        connection.execute(_FINISH_SQL, (status.value, Jsonb(metrics), run_id))
-        for incident in judgement.found:
-            connection.execute(
-                _RAISE_SQL,
-                (
-                    JOB_NAME,
-                    incident.type,
-                    incident.message[:_MAX_MESSAGE_LENGTH],
-                    Jsonb(incident.detail),
-                ),
-            )
-        connection.execute(_RESOLVE_SQL, (JOB_NAME, judgement.healthy))
+        job_name = connection.execute(
+            _FINISH_SQL, (status.value, Jsonb(metrics), run_id)
+        ).fetchone()[0]
+        incidents = [
+            {**incident._asdict(), "message": incident.message[:_MAX_MESSAGE_LENGTH]}
+            for incident in judgement.found
+        ]
+        connection.execute(_RAISE_SQL, (job_name, Jsonb(incidents)))
+        connection.execute(_RESOLVE_SQL, (job_name, judgement.healthy))

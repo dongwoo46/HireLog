@@ -25,7 +25,15 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
 
     @Configuration
     @AutoConfigurationPackage(basePackages = ["com.hirelog.api"])
-    @Import(CompanyInfoReadService::class, CompanyInfoJdbcQuery::class)
+    @Import(
+        CompanyInfoReadService::class,
+        WantedCompanyReader::class,
+        CompanyPensionReader::class,
+        CompanyCorporationReader::class,
+        CompanyDisclosureReader::class,
+        CompanySummaryReader::class,
+        CompanyInfoJdbcQuery::class,
+    )
     class QueryConfig {
         @Bean
         fun objectMapper(): ObjectMapper = jacksonObjectMapper()
@@ -45,21 +53,29 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
             INSERT INTO crawl_candidate (url, platform, brand_name, position_name, detail)
             VALUES (?, 'WANTED', '예시회사', '백엔드', ?::jsonb)
             """,
-            postingUrl, """{"payload": {"company": {"company_id": $companyId}}}"""
+            postingUrl,
+            """{"payload": {"company": {"company_id": $companyId}}}""",
         )
     }
 
-    private fun insertCompany(payload: String?, status: String = "FETCHED") {
-        val profileId = jdbc.queryForObject(
-            "INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', '7', '예시회사') RETURNING id",
-            Long::class.java
-        )
+    private fun insertCompany(
+        payload: String?,
+        status: String = "FETCHED",
+    ) {
+        val profileId =
+            jdbc.queryForObject(
+                "INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', '7', '예시회사') RETURNING id",
+                Long::class.java,
+            )
         jdbc.update(
             """
             INSERT INTO company_source_data (company_profile_id, source, status, payload, fetched_at)
             VALUES (?, 'WANTED', ?, ?::jsonb, CASE WHEN ?::text IS NULL THEN NULL ELSE TIMESTAMP '2026-12-27 01:00' END)
             """,
-            profileId, status, payload, payload
+            profileId,
+            status,
+            payload,
+            payload,
         )
     }
 
@@ -72,6 +88,14 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
         val info = service.findByPostingUrl(postingUrl)!!
 
         assertThat(info.name).isEqualTo("예시회사")
+        assertThat(info.companyId).isEqualTo(
+            jdbc.queryForObject("SELECT id FROM company_profile", Long::class.java),
+        )
+        assertThat(info.summary.map { it.type }).containsExactly(
+            CompanyMetricType.SALES,
+            CompanyMetricType.EMPLOYEES,
+            CompanyMetricType.AVERAGE_SALARY,
+        )
         assertThat(info.description).isEqualTo("회사 소개")
         assertThat(info.industry).isEqualTo("IT, 컨텐츠")
         assertThat(info.foundedYear).isEqualTo(2020)
@@ -83,7 +107,7 @@ class CompanyInfoDbTest : PostgresJpaTestBase() {
         assertThat(info.metrics).containsExactly(
             CompanyMetricView(CompanyMetricType.SALES, 28794424000, "KODATA", LocalDate.of(2024, 12, 31)),
             CompanyMetricView(CompanyMetricType.AVERAGE_SALARY, 52154032, "NPS", LocalDate.of(2026, 12, 4)),
-            CompanyMetricView(CompanyMetricType.EMPLOYEES, 70, "NPS", LocalDate.of(2026, 12, 4))
+            CompanyMetricView(CompanyMetricType.EMPLOYEES, 70, "NPS", LocalDate.of(2026, 12, 4)),
         )
     }
 

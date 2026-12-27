@@ -21,7 +21,6 @@ _BLOCKED = Incident("BLOCKED", "차단", {"status": 403})
 
 
 class UnreadAfterTest(unittest.TestCase):
-
     def test_가장_최근에_읽은_기록까지만_본다(self):
         gap = {"lists": {"dev": {"unread_after": 5}}}
         done = {"lists": {"dev": {}}}
@@ -42,7 +41,6 @@ class UnreadAfterTest(unittest.TestCase):
 
 @unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
 class RunRepositoryDbTest(unittest.TestCase):
-
     def setUp(self):
         with psycopg.connect(DSN) as connection:
             connection.execute(
@@ -58,13 +56,17 @@ class RunRepositoryDbTest(unittest.TestCase):
 
     def finish(self, found=(), healthy=(), status=RunStatus.SUCCEEDED):
         run_id = repo.start_run(DSN).run_id
-        repo.finish_run(DSN, run_id, status, {"n": 1}, Judgement(list(found), list(healthy)))
+        repo.finish_run(
+            DSN, run_id, status, {"n": 1}, Judgement(list(found), list(healthy))
+        )
 
     def test_실행_결과를_남긴다(self):
         self.finish(status=RunStatus.BLOCKED)
 
         self.assertEqual(
-            self.query("SELECT job_name, status, metrics, finished_at IS NOT NULL FROM pipeline_run"),
+            self.query(
+                "SELECT job_name, status, metrics, finished_at IS NOT NULL FROM pipeline_run"
+            ),
             [("wanted-crawl", "BLOCKED", {"n": 1}, True)],
         )
 
@@ -79,12 +81,37 @@ class RunRepositoryDbTest(unittest.TestCase):
             repo.fetch_history(DSN, later.run_id), [{"last_candidate_id": 8}, {"n": 1}]
         )
 
+    def test_작업마다_실행과_장애를_따로_남긴다(self):
+        self.finish([_BLOCKED])
+        run_id = repo.start_run(DSN, "company-gov").run_id
+        repo.finish_run(
+            DSN,
+            run_id,
+            RunStatus.SUCCEEDED,
+            {},
+            Judgement([Incident("NPS_FAILED", "실패", {})], ["BLOCKED"]),
+        )
+
+        self.assertEqual(
+            self.query("SELECT job_name FROM pipeline_run ORDER BY id"),
+            [("wanted-crawl",), ("company-gov",)],
+        )
+        self.assertEqual(
+            self.query("SELECT source, type, status FROM system_incident ORDER BY id"),
+            [
+                ("wanted-crawl", "BLOCKED", "OPEN"),
+                ("company-gov", "NPS_FAILED", "OPEN"),
+            ],
+        )
+
     def test_같은_장애는_한_행에_횟수만_올린다(self):
         self.finish([_BLOCKED])
         self.finish([_BLOCKED])
 
         self.assertEqual(
-            self.query("SELECT source, type, status, occurrence_count FROM system_incident"),
+            self.query(
+                "SELECT source, type, status, occurrence_count FROM system_incident"
+            ),
             [("wanted-crawl", "BLOCKED", "OPEN", 2)],
         )
 
@@ -93,7 +120,9 @@ class RunRepositoryDbTest(unittest.TestCase):
         self.finish(healthy=["BLOCKED"])
 
         self.assertEqual(
-            self.query("SELECT type, status, resolution FROM system_incident ORDER BY type"),
+            self.query(
+                "SELECT type, status, resolution FROM system_incident ORDER BY type"
+            ),
             [("BLOCKED", "RESOLVED", "AUTO"), ("LIST_EMPTY", "OPEN", None)],
         )
 
@@ -103,7 +132,9 @@ class RunRepositoryDbTest(unittest.TestCase):
         self.finish([_BLOCKED])
 
         self.assertEqual(
-            self.query("SELECT status, occurrence_count FROM system_incident ORDER BY id"),
+            self.query(
+                "SELECT status, occurrence_count FROM system_incident ORDER BY id"
+            ),
             [("RESOLVED", 1), ("OPEN", 1)],
         )
 
@@ -112,11 +143,15 @@ class RunRepositoryDbTest(unittest.TestCase):
         # 수동 수집과 정기 수집은 겹쳐 돌 수 있음
         self.assertFalse(repo.start_run(DSN).interrupted)
         with psycopg.connect(DSN) as connection:
-            connection.execute("UPDATE pipeline_run SET started_at = started_at - interval '4 hours'")
+            connection.execute(
+                "UPDATE pipeline_run SET started_at = started_at - interval '4 hours'"
+            )
 
         self.assertTrue(repo.start_run(DSN).interrupted)
         self.assertEqual(
-            self.query("SELECT status, count(*) FROM pipeline_run GROUP BY status ORDER BY status"),
+            self.query(
+                "SELECT status, count(*) FROM pipeline_run GROUP BY status ORDER BY status"
+            ),
             [("FAILED", 2), ("RUNNING", 1)],
         )
 

@@ -88,6 +88,32 @@ class RunScheduledTest(unittest.TestCase):
 
         self.crawl.assert_called_once_with(True)
 
+    def test_원티드를_건너뛰거나_실패해도_정부_출처를_읽는다(self):
+        gov = self._patch("run_gov_source")
+        self.relay.side_effect = RelayUnavailableError("off")
+        with self.assertLogs("crawl.scheduler", level="WARNING"):
+            self.assertEqual(scheduler.run_hourly(True), 0)
+
+        self.relay.side_effect = None
+        self.crawl.side_effect = RuntimeError("boom")
+        with self.assertRaises(RuntimeError):
+            scheduler.run_hourly(True)
+
+        self.assertEqual(
+            [call.args[0].code for call in gov.call_args_list],
+            ["NPS", "FSC", "DART", "VENTURE"] * 2,
+        )
+
+    def test_정부_출처가_실패해도_원티드_결과를_돌려준다(self):
+        gov = self._patch("run_gov_source", side_effect=ValueError("s3cret"))
+
+        with self.assertLogs("crawl.scheduler", level="ERROR") as logs:
+            self.assertEqual(scheduler.run_hourly(False), 0)
+
+        # 앞 출처가 실패해도 다음 출처를 읽음
+        self.assertEqual(gov.call_count, 4)
+        self.assertNotIn("s3cret", "".join(logs.output))
+
     def test_예외_메시지는_로그에_남기지_않는다(self):
         with self.assertLogs("crawl.scheduler", level="ERROR") as logs:
             scheduler._run_job_safely(mock.Mock(side_effect=ValueError("s3cret")), True)
