@@ -7,7 +7,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * 맥북에서 만들어 올린 관심 공고와 커리어의 벡터
+ * 맥북에서 만들어 올린 관심 공고의 벡터와 주제별 부족
  *
  * 형식과 범위는 수집기 profile_file.py 와 같음. 회사명이나 문장이 실수로 섞이지 않게 모두 확인
  */
@@ -30,7 +30,7 @@ data class CareerProfile(
 
     companion object {
         const val KIND = "hirelog-career-profile"
-        const val VERSION = 2
+        const val VERSION = 3
 
         // 수집기 embedding_model.py 의 MODEL_KEY. 판이 다르면 비교할 수 없음
         const val MODEL = "intfloat/multilingual-e5-small@614241f6"
@@ -42,10 +42,9 @@ data class CareerProfile(
 class ProfileVectors(
     val interestWork: ByteArray,
     val interestRequirement: ByteArray,
-    val career: ByteArray,
 ) {
     init {
-        require(listOf(interestWork, interestRequirement, career).all(::isUnitRows)) { "벡터가 아닌 값이 들어 있어요." }
+        require(listOf(interestWork, interestRequirement).all(::isUnitRows)) { "벡터가 아닌 값이 들어 있어요." }
     }
 
     private fun isUnitRows(bytes: ByteArray): Boolean =

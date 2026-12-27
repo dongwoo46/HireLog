@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
+import com.hirelog.api.recommend.domain.LearnedTaste
 import com.hirelog.api.recommend.domain.PostingReason
 import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendWeights
@@ -18,8 +19,18 @@ class RecommendationJdbcStore(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
 ) : RecommendationStore {
+    private val tasteMapper = LearnedTasteRowMapper(objectMapper)
+
     companion object {
-        private const val FIND_LATEST_SQL = "SELECT max(computed_at) FROM recommend_prediction WHERE member_id = ?"
+        private const val FIND_LATEST_SQL = """
+            SELECT GREATEST((SELECT max(computed_at) FROM recommend_prediction WHERE member_id = ?),
+                            (SELECT max(created_at) FROM recommend_model WHERE member_id = ?))
+        """
+        private const val FIND_TASTE_SQL = """
+            SELECT status, parameters::text AS parameters, validation::text AS validation, sample_count
+              FROM recommend_model WHERE member_id = ? AND created_at <= ?
+             ORDER BY created_at DESC, id DESC LIMIT 1
+        """
         private const val FIND_SCORES_SQL = """
             SELECT DISTINCT ON (prediction.job_summary_id)
                    prediction.job_summary_id, prediction.scores::text AS scores, posting.position_category_name,
@@ -43,7 +54,7 @@ class RecommendationJdbcStore(
     }
 
     override fun findLatestTime(memberId: Long): LocalDateTime? =
-        jdbcTemplate.queryForObject(FIND_LATEST_SQL, LocalDateTime::class.java, memberId)
+        jdbcTemplate.queryForObject(FIND_LATEST_SQL, LocalDateTime::class.java, memberId, memberId)
 
     override fun findScores(
         memberId: Long,
@@ -63,6 +74,11 @@ class RecommendationJdbcStore(
                 asOf,
                 jobSummaryIds.toTypedArray(),
             ).toMap()
+
+    override fun findTaste(
+        memberId: Long,
+        asOf: LocalDateTime,
+    ): LearnedTaste? = jdbcTemplate.query(FIND_TASTE_SQL, tasteMapper, memberId, asOf).singleOrNull()
 
     override fun findWeights(memberId: Long): RecommendWeights? =
         jdbcTemplate

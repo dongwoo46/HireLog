@@ -6,22 +6,27 @@ import {
   type RecommendCategory,
   type RecommendWeights,
 } from "../../types/recommendation";
-import { CATEGORY_LABELS } from "../../utils/recommendation";
+import {
+  accuracyLabel,
+  CATEGORY_LABELS,
+  learnedPercent,
+  learningLabel,
+  totalOf,
+} from "../../utils/recommendation";
 
 const MAX_WEIGHT = 50;
 const PERCENT = 100;
-
-const totalOf = (weights: RecommendWeights) =>
-  RECOMMEND_CATEGORIES.reduce((sum, category) => sum + weights[category], 0);
 
 interface RowProps {
   category: RecommendCategory;
   value: number;
   total: number;
+  /** 별점에서 배워 실제로 쓰는 비중(%). 정한 것과 비슷하면 null */
+  learned: number | null;
   onChange: (value: number) => void;
 }
 
-const WeightRow = ({ category, value, total, onChange }: RowProps) => (
+const WeightRow = ({ category, value, total, learned, onChange }: RowProps) => (
   <label className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)_3rem]">
     <span className="font-semibold text-gray-900">
       {CATEGORY_LABELS[category]}
@@ -37,6 +42,11 @@ const WeightRow = ({ category, value, total, onChange }: RowProps) => (
     <span className="text-right tabular-nums text-gray-700">
       {total > 0 ? Math.round((value / total) * PERCENT) : 0}%
     </span>
+    {learned !== null && (
+      <span className="col-span-2 col-start-2 -mt-2 text-xs font-semibold text-[#1f7f7b]">
+        별점을 더해 {learned}%로 써요
+      </span>
+    )}
   </label>
 );
 
@@ -58,6 +68,7 @@ const WeightForm = ({ saved, isSaving, onSave }: FormProps) => {
             category={category}
             value={weights[category]}
             total={total}
+            learned={learnedPercent(category, saved.weights, saved.learning)}
             onChange={(value) => setWeights({ ...weights, [category]: value })}
           />
         ))}
@@ -91,6 +102,7 @@ const WeightForm = ({ saved, isSaving, onSave }: FormProps) => {
 /** 추천순의 종합 점수에서 카테고리마다 차지하는 몫 */
 export const RecommendWeightSection = () => {
   const { saved, hasFailed, isSaving, save } = useRecommendWeights();
+  const accuracy = accuracyLabel(saved?.learning);
   return (
     <div className="space-y-5 rounded-3xl border border-[#4CDFD5]/20 bg-white p-6 shadow-sm sm:p-10">
       <div>
@@ -100,6 +112,12 @@ export const RecommendWeightSection = () => {
           반영돼요.
         </p>
       </div>
+      {saved && (
+        <div className="space-y-1 rounded-xl bg-[#3FB6B2]/10 px-4 py-3 text-sm text-gray-700">
+          <p>{learningLabel(saved.learning)}</p>
+          {accuracy && <p className="text-xs text-gray-600">{accuracy}</p>}
+        </div>
+      )}
       {saved ? (
         <WeightForm saved={saved} isSaving={isSaving} onSave={save} />
       ) : (

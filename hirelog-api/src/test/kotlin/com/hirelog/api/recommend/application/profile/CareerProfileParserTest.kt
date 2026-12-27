@@ -26,7 +26,7 @@ class CareerProfileParserTest {
         val profile = parser.parse(profileBytes())
 
         assertThat(profile.createdOn).isEqualTo(LocalDate.of(2026, 12, 27))
-        assertThat(profile.vectors.career).hasSize(2 * CareerProfile.DIMENSION * 2)
+        assertThat(profile.vectors.interestRequirement).hasSize(1 * CareerProfile.DIMENSION * 2)
         assertThat(profile.topics.map { it.topic }).containsExactlyElementsOf(CareerTopic.entries)
         assertThat(profile.skills).containsExactly(InterestSkill("kotlin", 3), InterestSkill("kafka", 1))
     }
@@ -100,7 +100,7 @@ class CareerProfileParserTest {
                     "version" to CareerProfile.VERSION,
                     "model" to CareerProfile.MODEL,
                     "createdOn" to "2026-12-27",
-                    "vectors" to mapOf("interestWork" to unitRows(3), "interestRequirement" to unitRows(1), "career" to unitRows(2)),
+                    "vectors" to mapOf("interestWork" to unitRows(3), "interestRequirement" to unitRows(1)),
                     "topics" to CareerTopic.entries.map { mapOf("topic" to it.name, "demand" to 0.5, "gap" to 1) },
                     "classifier" to
                         mapOf(
@@ -129,12 +129,13 @@ class CareerProfileParserTest {
                 Broken("벡터 칸의 제목") { it.child("vectors").put("titles", SECRET) },
                 Broken("주제 칸의 문장") { it.topic(0).put("sentence", SECRET) },
                 Broken("분류기 칸의 메모") { it.child("classifier").put("note", SECRET) },
-                Broken("빠진 벡터") { it.child("vectors").remove("career") },
-                Broken("빈 벡터") { it.child("vectors").put("career", "") },
-                Broken("벡터 자리의 글자") { it.child("vectors").put("career", SECRET) },
+                Broken("뺀 커리어 벡터") { it.child("vectors").put("career", encode(unitRows(1))) },
+                Broken("빠진 벡터") { it.child("vectors").remove("interestWork") },
+                Broken("빈 벡터") { it.child("vectors").put("interestWork", "") },
+                Broken("벡터 자리의 글자") { it.child("vectors").put("interestWork", SECRET) },
                 Broken("길이만 맞춘 글자") {
                     val text = SECRET.toByteArray().let { word -> ByteArray(CareerProfile.DIMENSION * 2) { i -> word[i % word.size] } }
-                    it.child("vectors").put("career", encode(text))
+                    it.child("vectors").put("interestWork", encode(text))
                 },
                 Broken("길이가 틀린 분류기") { it.child("classifier").put("intercepts", encode(zeros(3))) },
                 Broken("평균 자리의 한글") { it.child("classifier").put("mean", words(SECRET, CareerProfile.DIMENSION)) },

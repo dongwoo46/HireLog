@@ -1,10 +1,16 @@
-import type { Recommendation, RecommendWeights } from "../types/recommendation";
+import type {
+  Recommendation,
+  RecommendLearning,
+  RecommendWeights,
+} from "../types/recommendation";
 import { apiClient } from "../utils/apiClient";
 
 export interface RecommendWeightsRes {
   weights: RecommendWeights;
   /** 바꾸기 전의 비중 */
   defaults: RecommendWeights;
+  /** 별점에서 배운 적이 없으면 null */
+  learning?: RecommendLearning | null;
 }
 
 const NO_CONTENT = 204;

@@ -1,5 +1,5 @@
 """
-맥북에서만 실행. 관심 공고와 커리어 기록을 프로필 화면에 올릴 파일로 바꿈
+맥북에서만 실행. 관심 공고와 주제별 부족을 프로필 화면에 올릴 파일로 바꿈
 
     uv run --no-project --python 3.12 --with sentence-transformers==3.4.1 --with 'transformers<5' \\
         --with scikit-learn --with numpy==1.26.4 --with pyyaml \\
@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from recommend.career_source import (
     KIND_REQUIREMENT,
     KIND_WORK,
-    read_career_lines,
     read_interest_lines,
     read_interest_skills,
     read_topic_needs,
@@ -30,10 +29,7 @@ from recommend.topic_training import score_topics, train_topics
 
 def main(base: Path, output: Path) -> None:
     lines = read_interest_lines(base)
-    career = read_career_lines(base)
-    print(
-        f"관심 공고 {len({line.posting for line in lines})}건, 줄 {len(lines)}개, 커리어 {len(career)}건"
-    )
+    print(f"관심 공고 {len({line.posting for line in lines})}건, 줄 {len(lines)}개")
 
     encode = load_encoder()
     vectors = encode([line.text for line in lines])
@@ -47,7 +43,6 @@ def main(base: Path, output: Path) -> None:
         vectors=LineVectors(
             interest_work=vectors[[kind == KIND_WORK for kind in kinds]],
             interest_requirement=vectors[[kind == KIND_REQUIREMENT for kind in kinds]],
-            career=encode(career),
         ),
         needs=read_topic_needs(base),
         classifier=train_topics(vectors, lines),

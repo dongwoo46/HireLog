@@ -4,7 +4,7 @@
 
 import base64
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import groupby
 from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Tuple
 
@@ -17,7 +17,8 @@ from recommend.embedding_model import DIMENSION
 from recommend.profile_file import TopicClassifier
 from recommend.salary_model import SalaryModel, Trained
 from recommend.score_input import Member, Posting, clean_company, make_posting
-from recommend.start_score import SCORER
+from recommend.start_score import SCORER, PostingScore
+from recommend.taste_repository import NewTaste, save_taste
 from recommend.vector_repository import SECTION_RESPONSIBILITY
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,10 @@ _MIN_CHANGE = 0.05
 _MIN_SALARY_CHANGE = 0.05
 _SALARY_RANGE = ("low", "high")
 _SALARY = "SALARY"
+# 모르는 정도가 이만큼(별 개수) 달라져야 바뀐 것으로 봄
+_MIN_UNCERTAINTY_CHANGE = 0.2
+# 사용자 결정(26-12-27)
+_KEEP_DAYS = 30
 _FLOAT = "<f2"
 
 _MEMBERS_SQL = """
@@ -66,7 +71,7 @@ SELECT DISTINCT ON (features #>> '{company,companyId}') features -> 'company'
  ORDER BY features #>> '{company,companyId}', computed_at DESC
 """
 _LATEST_SQL = """
-SELECT DISTINCT ON (job_summary_id) job_summary_id, scorer, scores, evidence, readiness
+SELECT DISTINCT ON (job_summary_id) job_summary_id, scorer, scores, evidence, readiness, uncertainty
   FROM recommend_prediction WHERE member_id = %s
  ORDER BY job_summary_id, computed_at DESC
 """
@@ -80,17 +85,24 @@ _MODEL_LOCK_SQL = (
 )
 _INSERT_SQL = """
 INSERT INTO recommend_prediction
-       (member_id, job_summary_id, scorer, scores, evidence, readiness, computed_at)
+       (member_id, job_summary_id, scorer, scores, evidence, readiness, uncertainty, computed_at)
 SELECT %s, (item ->> 'id')::bigint, %s, item -> 'scores', item -> 'evidence',
-       item -> 'readiness', %s::timestamp
+       item -> 'readiness', (item ->> 'uncertainty')::real, %s::timestamp
   FROM jsonb_array_elements(%s) item
+"""
+
+# 30일 전의 순위도 다시 만들 수 있게, 그때 이미 새 점수로 바뀌어 있던 행만 지움
+_DELETE_OLD_SQL = """
+DELETE FROM recommend_prediction old
+ WHERE old.member_id = %(member)s AND old.computed_at < %(until)s
+   AND EXISTS (SELECT 1 FROM recommend_prediction newer
+                WHERE newer.member_id = old.member_id AND newer.job_summary_id = old.job_summary_id
+                  AND newer.computed_at > old.computed_at AND newer.computed_at <= %(until)s)
 """
 
 
 class Prediction(NamedTuple):
-    job_summary_id: int
-    scores: Dict[str, float]
-    evidence: Dict[str, Dict[str, Any]]
+    score: PostingScore
     readiness: Dict[str, Any]
 
 
@@ -181,7 +193,10 @@ def fetch_postings(
 
 
 def save_predictions(
-    dsn: str, member_id: int, predictions: Iterable[Prediction]
+    dsn: str,
+    member_id: int,
+    predictions: Iterable[Prediction],
+    taste: Optional[NewTaste] = None,
 ) -> int:
     """크게 바뀐 공고만 새 행으로 남김. 한 트랜잭션이라 목록이 반쯤 바뀐 순위를 읽지 않음."""
     with connect(dsn) as connection:
@@ -191,16 +206,23 @@ def save_predictions(
         saved = {row["job_summary_id"]: row for row in rows}
         changed = [
             {
-                "id": item.job_summary_id,
-                "scores": item.scores,
-                "evidence": item.evidence,
+                "id": item.score.job_summary_id,
+                "scores": item.score.scores,
+                "evidence": item.score.evidence,
+                "uncertainty": item.score.uncertainty,
                 "readiness": item.readiness,
             }
             for item in predictions
-            if _has_changed(saved.get(item.job_summary_id), item)
+            if _has_changed(saved.get(item.score.job_summary_id), item)
         ]
         if changed:
             connection.execute(_INSERT_SQL, (member_id, SCORER, now, Jsonb(changed)))
+        if taste:
+            save_taste(connection, member_id, taste, now)
+        connection.execute(
+            _DELETE_OLD_SQL,
+            {"member": member_id, "until": now - timedelta(days=_KEEP_DAYS)},
+        )
     return len(changed)
 
 
@@ -209,12 +231,21 @@ def _has_changed(saved: Optional[Mapping[str, Any]], new: Prediction) -> bool:
         return True
     if saved["readiness"] != new.readiness:
         return True
-    if not _is_same_evidence(saved["evidence"], new.evidence):
+    score = new.score
+    if not _is_same_evidence(saved["evidence"], score.evidence):
+        return True
+    if not _is_same_uncertainty(saved["uncertainty"], score.uncertainty):
         return True
     before = saved["scores"]
-    return before.keys() != new.scores.keys() or any(
-        abs(before[name] - score) >= _MIN_CHANGE for name, score in new.scores.items()
+    return before.keys() != score.scores.keys() or any(
+        abs(before[name] - value) >= _MIN_CHANGE for name, value in score.scores.items()
     )
+
+
+def _is_same_uncertainty(before: Optional[float], after: Optional[float]) -> bool:
+    if before is None or after is None:
+        return before is after
+    return abs(before - after) < _MIN_UNCERTAINTY_CHANGE
 
 
 def _is_same_evidence(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:

@@ -6,7 +6,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional
 
 import psycopg
 
@@ -25,6 +25,7 @@ from recommend.score_job import (
     JOB_NAME,
     MEMORY_LOW,
     SALARY_FAILED,
+    TASTE_REVERTED,
 )
 from recommend.score_repository import (
     PostingVectors,
@@ -40,6 +41,8 @@ from recommend.score_repository import (
     save_salary_model,
 )
 from recommend.start_score import score_postings
+from recommend.taste_apply import apply_taste
+from recommend.taste_repository import fetch_taste_source
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,8 @@ class ScoreResult:
     # 예외 메시지에는 DSN 이나 저장하려던 값이 실릴 수 있어 종류만 저장
     error_type: Optional[str] = None
     interrupted: bool = False
+    # 배운 취향을 쓰지 않은 회원 번호
+    reverted: List[int] = field(default_factory=list)
     # 실패한 회원 번호와 예외 종류
     failed: Dict[int, str] = field(default_factory=dict)
 
@@ -128,7 +133,10 @@ def _score_members(dsn: str, members: List[int], result: ScoreResult) -> None:
     result.postings = len(vectors)
     for member_id in members:
         try:
-            result.changed += _score_member(dsn, member_id, vectors, salary, now.year)
+            saved = _score_member(dsn, member_id, vectors, salary, now)
+            result.changed += saved.changed
+            if saved.is_reverted:
+                result.reverted.append(member_id)
         except _ERRORS as exc:
             result.failed[member_id] = type(exc).__name__
             log_error(
@@ -136,25 +144,33 @@ def _score_members(dsn: str, members: List[int], result: ScoreResult) -> None:
             )
 
 
+class _Saved(NamedTuple):
+    changed: int
+    is_reverted: bool
+
+
 def _score_member(
     dsn: str,
     member_id: int,
     vectors: Mapping[int, PostingVectors],
     salary: Optional[SalaryModel],
-    year: int,
-) -> int:
+    now: datetime,
+) -> _Saved:
     member = fetch_member(dsn, member_id)
     postings = fetch_postings(dsn, member_id, vectors)
-    scores = score_postings(postings, member, salary, year)
+    scores = score_postings(postings, member, salary, now.year)
     readiness = read_readiness(postings, member)
-    return save_predictions(
+    learned = apply_taste(postings, scores, fetch_taste_source(dsn, member_id), now)
+    changed = save_predictions(
         dsn,
         member_id,
         [
-            Prediction(score.job_summary_id, score.scores, score.evidence, ready)
-            for score, ready in zip(scores, readiness, strict=True)
+            Prediction(score, ready)
+            for score, ready in zip(learned.scores, readiness, strict=True)
         ],
+        learned.new,
     )
+    return _Saved(changed, learned.is_reverted)
 
 
 def _train_salary_daily(dsn: str, now: datetime, result: ScoreResult) -> None:
@@ -200,6 +216,15 @@ def judge_scores(result: ScoreResult) -> Judgement:
                 SALARY_FAILED,
                 "연봉 모델을 학습하지 못했어요. 추천 점수는 앞서 학습한 모델로 계산했어요.",
                 {"error_type": result.salary_error_type},
+            ),
+        ),
+        (
+            bool(result.reverted),
+            Incident(
+                TASTE_REVERTED,
+                # 공개 장애 기록에 메시지가 나가 회원 번호는 detail 에만 둠
+                "별점으로 배운 추천이 배우기 전보다 별점을 잘 맞히지 못해 처음 점수로 되돌렸어요.",
+                {"members": result.reverted},
             ),
         ),
         (

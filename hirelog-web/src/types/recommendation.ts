@@ -51,6 +51,10 @@ export interface CategoryEvidence {
   practices?: string[];
   remote?: boolean;
   flexible?: boolean;
+  /** 내 별점으로 올리거나 내린 점수(0~1). 조금 움직였으면 없음 */
+  learned?: number;
+  /** 공고와 회사에는 근거가 없고 내가 매긴 별점만 있음 */
+  rated?: boolean;
 }
 
 export interface CategoryScore {
@@ -81,6 +85,30 @@ export interface RankingView {
   /** 순위를 마지막으로 확인한 시각. 계산한 적이 없으면 null */
   computedAt?: string | null;
   isOutdated: boolean;
+  /** 배우는 데 쓴 내 평점 수 */
+  ratingCount: number;
 }
 
 export type RecommendWeights = Record<RecommendCategory, number>;
+
+interface Accuracy {
+  /** 예상 별점과 매긴 별점의 차이(별 개수) */
+  error: number;
+}
+
+/** 앞의 별점으로 배워 뒤의 별점을 맞혀 본 결과. start 는 배우기 전 */
+interface AccuracyPair {
+  learned: Accuracy;
+  start: Accuracy;
+}
+
+/** 별점에서 배운 취향 */
+export interface RecommendLearning {
+  ratingCount: number;
+  /** 배우기 전보다 못 맞혀 처음 점수로 되돌렸는지 */
+  isReverted: boolean;
+  /** 배운 것까지 더해 실제로 쓰는 비중 */
+  weights: RecommendWeights;
+  /** 평점이 모자라면 null */
+  check?: (AccuracyPair & { even?: AccuracyPair | null }) | null;
+}

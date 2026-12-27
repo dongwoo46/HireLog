@@ -31,7 +31,7 @@ def make_profile():
     count = len(TOPIC_CODES)
     return build_profile(
         created_on="2026-12-27",
-        vectors=LineVectors(unit_rows(4), unit_rows(3), unit_rows(5)),
+        vectors=LineVectors(unit_rows(4), unit_rows(3)),
         needs=[TopicNeed(code, 0.5, 0.25) for code in TOPIC_CODES.values()],
         classifier=TopicClassifier(
             mean=np.zeros(DIMENSION),
@@ -58,9 +58,9 @@ class ProfileFileTest(unittest.TestCase):
 
         self.assertEqual(self.profile["model"], MODEL_KEY)
         self.assertEqual(MODEL_KEY, f"{MODEL_NAME}@{MODEL_REVISION[:8]}")
-        raw = base64.b64decode(self.profile["vectors"]["career"])
+        raw = base64.b64decode(self.profile["vectors"]["interestRequirement"])
         self.assertEqual(
-            np.frombuffer(raw, dtype="<f2").reshape(-1, DIMENSION).shape, (5, DIMENSION)
+            np.frombuffer(raw, dtype="<f2").reshape(-1, DIMENSION).shape, (3, DIMENSION)
         )
 
     def test_서버_시험과_같은_파일을_받는다(self):
@@ -92,6 +92,7 @@ class ProfileFileTest(unittest.TestCase):
         changes = (
             lambda p: p.update(company="예시회사"),
             lambda p: p["vectors"].update(titles="AAAA"),
+            lambda p: p["vectors"].update(career=p["vectors"]["interestWork"]),
             lambda p: p["topics"][0].update(sentence="대용량 처리"),
             lambda p: p["classifier"].update(note="메모"),
         )
@@ -99,17 +100,19 @@ class ProfileFileTest(unittest.TestCase):
             self.assert_rejected(change)
 
     def test_빠진_칸이_있으면_거절한다(self):
-        self.assert_rejected(lambda p: p["vectors"].pop("career"))
+        self.assert_rejected(lambda p: p["vectors"].pop("interestWork"))
         self.assert_rejected(lambda p: p["topics"].pop())
 
     def test_벡터_자리에_글자를_넣으면_거절한다(self):
         text = "회사에서 한 일 ".encode() * 200
         padded = text + b" " * (-len(text) % (DIMENSION * 2))
         self.assert_rejected(
-            lambda p: p["vectors"].update(career=base64.b64encode(padded).decode())
+            lambda p: p["vectors"].update(
+                interestWork=base64.b64encode(padded).decode()
+            )
         )
-        self.assert_rejected(lambda p: p["vectors"].update(career="예시회사"))
-        self.assert_rejected(lambda p: p["vectors"].update(career=""))
+        self.assert_rejected(lambda p: p["vectors"].update(interestWork="예시회사"))
+        self.assert_rejected(lambda p: p["vectors"].update(interestWork=""))
 
     def test_분류기_자리에_글자를_넣으면_거절한다(self):
         for word in ("회사에서 한 일 ", "Built the payment system. "):

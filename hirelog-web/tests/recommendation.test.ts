@@ -4,6 +4,8 @@ import {
   RECOMMEND_CATEGORIES,
   type CategoryScore,
   type Recommendation,
+  type RecommendLearning,
+  type RecommendWeights,
 } from "../src/types/recommendation.ts";
 import { clearFilters } from "../src/components/jobs/filterLabels.ts";
 import {
@@ -11,7 +13,11 @@ import {
   toSearchParams,
 } from "../src/utils/jobSearchFilter.ts";
 import {
+  accuracyLabel,
   describeCategory,
+  learnedPercent,
+  learningLabel,
+  learningNotice,
   mainReasons,
   rankedAtLabel,
   readinessLabel,
@@ -92,6 +98,78 @@ test("근거를 사람이 읽는 말로 바꾼다", () => {
   for (const [item, expected] of cases) {
     assert.equal(describeCategory(item), expected);
   }
+});
+
+test("내 별점이 움직인 만큼을 따로 적고, 공고의 사실은 바꾸지 않는다", () => {
+  const cases: [CategoryScore, string][] = [
+    [
+      score("DIRECTION", 0.4, { learned: -0.4 }),
+      "관심 공고와 하는 일이 비슷함, 내 별점으로 내림",
+    ],
+    [
+      score("PAY", 0.9, { actual: 90_000_000, learned: 0.2 }),
+      "회사 평균 9,000만 원, 내 별점으로 올림",
+    ],
+    [score("TECH", 0.7, { rated: true }), "내가 매긴 별점으로 계산"],
+  ];
+  for (const [item, expected] of cases) {
+    assert.equal(describeCategory(item), expected);
+  }
+});
+
+const weightsOf = (
+  changed: Partial<RecommendWeights> = {},
+): RecommendWeights => ({
+  ...(Object.fromEntries(
+    RECOMMEND_CATEGORIES.map((name) => [name, 8]),
+  ) as RecommendWeights),
+  ...changed,
+});
+
+const learningOf = (
+  values: Partial<RecommendLearning> = {},
+): RecommendLearning => ({
+  ratingCount: 45,
+  isReverted: false,
+  weights: weightsOf(),
+  check: null,
+  ...values,
+});
+
+test("별점에서 무엇을 배웠는지 평점 수에 맞춰 알린다", () => {
+  assert.match(learningLabel(null), /별점을 매기면/);
+  assert.match(learningLabel(learningOf({ ratingCount: 0 })), /별점을 매기면/);
+  assert.match(
+    learningLabel(learningOf({ ratingCount: 12 })),
+    /12건으로 배우는 중이에요\. 20건부터/,
+  );
+  assert.match(learningLabel(learningOf()), /45건에서 배운 비중/);
+  assert.match(learningLabel(learningOf({ isReverted: true })), /처음 점수로/);
+  assert.equal(learningNotice(12), "평점 12건으로 배우는 중이에요.");
+  assert.equal(learningNotice(0), null);
+  assert.equal(learningNotice(20), null);
+});
+
+test("맞힌 정도를 배우기 전과 함께 알린다", () => {
+  const pair = { learned: { error: 0.62 }, start: { error: 0.9 } };
+
+  assert.equal(accuracyLabel(learningOf()), null);
+  assert.equal(
+    accuracyLabel(learningOf({ check: { ...pair, even: null } })),
+    "다음 별점과 평균 0.6개 차이(배우기 전 0.9개)예요.",
+  );
+  assert.match(
+    accuracyLabel(learningOf({ check: { ...pair, even: pair } })) ?? "",
+    /이어서 평가하기.*0\.6개 차이\(배우기 전 0\.9개\)예요\.$/,
+  );
+});
+
+test("배운 비중은 정한 비중과 뚜렷하게 다를 때만 보인다", () => {
+  const learning = learningOf({ weights: weightsOf({ PAY: 30, FAME: 9 }) });
+
+  assert.equal(learnedPercent("PAY", weightsOf(), learning), 25);
+  assert.equal(learnedPercent("FAME", weightsOf(), learning), null);
+  assert.equal(learnedPercent("PAY", weightsOf(), null), null);
 });
 
 test("종합을 크게 올린 둘과 가장 크게 낮춘 하나만 고른다", () => {

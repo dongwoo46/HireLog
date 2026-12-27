@@ -65,6 +65,8 @@ class PostingScore(NamedTuple):
     job_summary_id: int
     scores: Dict[str, float]
     evidence: Dict[str, Dict[str, Any]]
+    # 예상 별점을 모르는 정도(별 개수). 배운 적이 없으면 None
+    uncertainty: Optional[float] = None
 
 
 def score_postings(

@@ -11,12 +11,13 @@ from recommend_tests.test_salary_model import make_companies
 from crawl.run_report import RunStatus
 from crawl.run_repository import StartedRun
 from recommend import score_runner
+from recommend.score_runner import _Saved
 
 
 class ScoreRunnerTest(unittest.TestCase):
     def setUp(self):
         self.members = self._patch("fetch_members", return_value=[1, 2])
-        self.score = self._patch("_score_member", return_value=3)
+        self.score = self._patch("_score_member", return_value=_Saved(3, False))
         self.finish = self._patch("finish_run")
         self.resolve = self._patch("resolve_incidents")
         self.vectors = self._patch("fetch_vectors", return_value={7: None})
@@ -50,6 +51,7 @@ class ScoreRunnerTest(unittest.TestCase):
                 "MEMORY_LOW",
                 "SCORE_FAILED",
                 "SALARY_FAILED",
+                "TASTE_REVERTED",
                 "RUN_INTERRUPTED",
             ],
         )
@@ -63,7 +65,10 @@ class ScoreRunnerTest(unittest.TestCase):
         self.assertEqual(self.resolve.call_args.args[1], "recommend-score")
 
     def test_한_회원이_실패해도_나머지를_계산하고_값_없이_알린다(self):
-        self.score.side_effect = [psycopg.DataError("salary=90000000"), 3]
+        self.score.side_effect = [
+            psycopg.DataError("salary=90000000"),
+            _Saved(3, False),
+        ]
 
         with self.assertLogs("recommend.score_runner", level="ERROR") as logs:
             score_runner.run_scores("dsn")
@@ -111,6 +116,17 @@ class ScoreRunnerTest(unittest.TestCase):
         self.assertEqual(metrics["salary_error_type"], "DataError")
         self.assertEqual([item.type for item in judgement.found], ["SALARY_FAILED"])
         self.assertNotIn("90000000", str(judgement) + str(metrics) + str(logs.output))
+
+    def test_배운_취향을_되돌리면_회원_번호_없이_알린다(self):
+        self.score.side_effect = [_Saved(3, False), _Saved(3, True)]
+
+        score_runner.run_scores("dsn")
+
+        status, metrics, judgement = self.finished()
+        self.assertEqual((status, metrics["reverted"]), (RunStatus.SUCCEEDED, [2]))
+        (incident,) = judgement.found
+        self.assertEqual(incident.type, "TASTE_REVERTED")
+        self.assertNotIn("2", incident.message)
 
     def _train_at(self, hour):
         result = score_runner.ScoreResult()

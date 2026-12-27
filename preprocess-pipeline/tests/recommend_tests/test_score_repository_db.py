@@ -1,129 +1,30 @@
 # tests/recommend_tests/test_score_repository_db.py
 #
-# 점수 SQL 과 한 회차 전체를 실제 Postgres 에서 확인. CRAWL_TEST_DSN 이 없으면 건너뜀
-# 주의: 표를 지우고 다시 만들므로 빈 시험용 DB 만 넘길 것
+# 점수 SQL 과 한 회차 전체를 실제 Postgres 에서 확인
 
 import json
-import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from pathlib import Path
 
-import numpy as np
-import psycopg
-from psycopg.types.json import Jsonb
-from recommend_tests.test_profile_file import make_profile
+from recommend_tests.score_db import ACTIVE, DSN, ScoreDbCase
 from recommend_tests.test_salary_model import make_companies, train
 
 from recommend import score_repository as repo
 from recommend.embedding_model import DIMENSION, MODEL_KEY
 from recommend.score_repository import Prediction
 from recommend.score_runner import run_scores
-
-DSN = os.environ.get("CRAWL_TEST_DSN", "")
-_MIGRATIONS = (
-    Path(__file__).resolve().parents[3] / "hirelog-api/src/main/resources/db/migration"
-)
-_USED_MIGRATIONS = (
-    "create_job_text_vector",
-    "create_member_career_profile",
-    "create_recommend_feature",
-    "add_interest_skills_to_member_career_profile",
-    "create_recommend_model",
-    "create_recommend_prediction",
-)
-_TABLES_SQL = """
-DROP TABLE IF EXISTS recommend_prediction, recommend_model, recommend_feature, member_career_profile,
-       member_company_interest, job_text_vector, job_summary, member, pipeline_run, system_incident,
-       crawl_candidate CASCADE;
-CREATE TABLE member (id BIGINT PRIMARY KEY, status TEXT NOT NULL);
-CREATE TABLE member_company_interest (member_id BIGINT, company_profile_id BIGINT, level TEXT);
-CREATE TABLE job_summary (
-    id BIGINT PRIMARY KEY, brand_position_name TEXT NOT NULL, position_category_name TEXT NOT NULL,
-    responsibilities TEXT NOT NULL, required_qualifications TEXT NOT NULL, preferred_qualifications TEXT,
-    benefits TEXT, additional_info TEXT, summary_text TEXT NOT NULL DEFAULT '', tech_stack TEXT,
-    min_years SMALLINT, is_remote BOOLEAN, is_active BOOLEAN NOT NULL DEFAULT TRUE);
-CREATE TABLE crawl_candidate (id BIGINT);
-CREATE TABLE pipeline_run (id BIGSERIAL PRIMARY KEY, job_name TEXT, status TEXT, started_at TIMESTAMP,
-    finished_at TIMESTAMP, metrics JSONB);
-CREATE TABLE system_incident (id BIGSERIAL PRIMARY KEY, source TEXT, type TEXT, message TEXT, detail JSONB,
-    status TEXT DEFAULT 'OPEN', resolution TEXT, resolved_at TIMESTAMP, first_occurred_at TIMESTAMP,
-    last_occurred_at TIMESTAMP, occurrence_count INT DEFAULT 1);
-CREATE UNIQUE INDEX ON system_incident (source, type) WHERE status = 'OPEN';
-"""
-_ACTIVE, _SUSPENDED = 1, 2
+from recommend.start_score import PostingScore
 
 
-def unit(seed):
-    row = np.random.default_rng(seed).normal(size=DIMENSION)
-    return (row / np.linalg.norm(row)).tolist()
-
-
-@unittest.skipUnless(DSN, "CRAWL_TEST_DSN 없음")
-class ScoreRepositoryDbTest(unittest.TestCase):
-    def setUp(self):
-        with psycopg.connect(DSN) as connection:
-            connection.execute(_TABLES_SQL)
-            for name in _USED_MIGRATIONS:
-                path = next(_MIGRATIONS.glob(f"V*__{name}.sql"))
-                connection.execute(path.read_text(encoding="utf-8"))
-            for member, status in ((_ACTIVE, "ACTIVE"), (_SUSPENDED, "SUSPENDED")):
-                connection.execute(
-                    "INSERT INTO member VALUES (%s, %s)", (member, status)
-                )
-                self._add_profile(connection, member)
-
-    def _add_profile(self, connection, member):
-        profile = make_profile()
-        connection.execute(
-            "INSERT INTO member_career_profile (member_id, model, created_on, interest_work_vectors,"
-            " interest_requirement_vectors, career_vectors, topics, topic_classifier, interest_skills, uploaded_at)"
-            " VALUES (%s, %s, now(), decode(%s, 'base64'), decode(%s, 'base64'), decode(%s, 'base64'),"
-            " %s, %s, %s, now())",
-            (
-                member,
-                MODEL_KEY,
-                *profile["vectors"].values(),
-                Jsonb(profile["topics"]),
-                Jsonb(profile["classifier"]),
-                Jsonb(profile["skills"]),
-            ),
-        )
-
-    def query(self, sql, *params):
-        with psycopg.connect(DSN) as connection:
-            return connection.execute(sql, params).fetchall()
-
-    def add_posting(self, number, has_vectors=True, active=True):
-        with psycopg.connect(DSN) as connection:
-            connection.execute(
-                "INSERT INTO job_summary (id, brand_position_name, position_category_name, responsibilities,"
-                " required_qualifications, tech_stack, is_active)"
-                " VALUES (%s, '백엔드', 'IT / Software', '재택근무 하는 업무', '자격', 'kotlin, redis', %s)",
-                (number, active),
-            )
-            for section in ("RESPONSIBILITY", "REQUIREMENT") if has_vectors else ():
-                connection.execute(
-                    "INSERT INTO job_text_vector VALUES (%s, %s, %s, 0, %s::real[], %s, now())",
-                    (number, MODEL_KEY, section, unit(number), "h" * 32),
-                )
-
-    def add_feature(self, number, company, member=_ACTIVE):
-        features = {"company": company, "judgement": {"matchedSkills": ["kotlin"]}}
-        self.query(
-            "INSERT INTO recommend_feature VALUES (%s, %s, %s, now()) RETURNING 1",
-            member,
-            number,
-            Jsonb(features),
-        )
-
-    def save(self, growth, evidence=None, number=1):
-        item = Prediction(number, {"GROWTH": growth}, evidence or {}, {"isReady": True})
-        return repo.save_predictions(DSN, _ACTIVE, [item])
+class ScoreRepositoryDbTest(ScoreDbCase):
+    def save(self, growth, evidence=None, number=1, uncertainty=None):
+        score = PostingScore(number, {"GROWTH": growth}, evidence or {}, uncertainty)
+        item = Prediction(score, {"isReady": True})
+        return repo.save_predictions(DSN, ACTIVE, [item])
 
     def test_정지한_회원과_다른_판의_파일은_계산하지_않는다(self):
-        self.assertEqual(repo.fetch_members(DSN, MODEL_KEY), [_ACTIVE])
+        self.assertEqual(repo.fetch_members(DSN, MODEL_KEY), [ACTIVE])
         self.assertEqual(repo.fetch_members(DSN, "old-model"), [])
 
     def test_저장한_커리어_파일을_그대로_읽는다(self):
@@ -131,7 +32,7 @@ class ScoreRepositoryDbTest(unittest.TestCase):
             "INSERT INTO member_company_interest VALUES (1, 5, 'TOP'), (1, 6, 'EXCLUDED'), (2, 7, 'TOP') RETURNING 1"
         )
 
-        member = repo.fetch_member(DSN, _ACTIVE)
+        member = repo.fetch_member(DSN, ACTIVE)
 
         self.assertEqual(member.interest_work.shape, (4, DIMENSION))
         self.assertEqual(member.interested_companies, {5})
@@ -147,7 +48,7 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         self.add_feature(1, {"companyId": 9})
         vectors = repo.fetch_vectors(DSN, MODEL_KEY)
 
-        (posting,) = repo.fetch_postings(DSN, _ACTIVE, vectors)
+        (posting,) = repo.fetch_postings(DSN, ACTIVE, vectors)
 
         self.assertEqual(posting.job_summary_id, 1)
         self.assertEqual(posting.work.shape, (1, DIMENSION))
@@ -167,6 +68,34 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         )
         self.assertEqual([row[0] for row in rows], ["0.5", "0.56", "0.56"])
         self.assertEqual(sorted({row[1] for row in rows}), [row[1] for row in rows])
+
+    def test_모르는_정도가_크게_바뀌어도_새_행을_남긴다(self):
+        self.add_posting(1)
+        self.save(0.5)
+        self.assertEqual(self.save(0.5, uncertainty=0.8), 1)
+        self.assertEqual(self.save(0.5, uncertainty=0.7), 0)
+        self.assertEqual(self.save(0.5, uncertainty=0.5), 1)
+
+    def test_30일이_지난_옛_점수만_지우고_그때의_마지막_점수는_남긴다(self):
+        self.add_posting(1)
+        self.add_posting(2)
+        for growth in (0.1, 0.3, 0.5, 0.7):
+            self.save(growth)
+        self.save(0.9, number=2)
+        ages = {0.1: 50, 0.3: 40, 0.5: 20, 0.7: 10, 0.9: 60}
+        for growth, days in ages.items():
+            self.query(
+                "UPDATE recommend_prediction SET computed_at = computed_at - %s * interval '1 day'"
+                " WHERE (scores ->> 'GROWTH')::float = %s RETURNING 1",
+                days,
+                growth,
+            )
+
+        self.save(0.7)
+
+        kept = self.query("SELECT scores ->> 'GROWTH' FROM recommend_prediction")
+        # 35일 전의 순위에 쓰인 0.3 과, 바뀐 적 없는 0.9 는 남음
+        self.assertEqual({row[0] for row in kept}, {"0.3", "0.5", "0.7", "0.9"})
 
     def test_예상_연봉의_범위가_조금만_움직이면_새_행을_남기지_않는다(self):
         self.add_posting(1)
@@ -210,7 +139,7 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         self.add_feature(1, {"companyId": 9, "domain": "GAME", **broken})
         vectors = repo.fetch_vectors(DSN, MODEL_KEY)
 
-        (posting,) = repo.fetch_postings(DSN, _ACTIVE, vectors)
+        (posting,) = repo.fetch_postings(DSN, ACTIVE, vectors)
 
         self.assertEqual(posting.company, {"companyId": 9, "domain": "GAME"})
         self.assertEqual(repo.fetch_companies(DSN), [posting.company])
@@ -249,7 +178,7 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         rows = self.query(
             "SELECT member_id, scores, computed_at FROM recommend_prediction"
         )
-        self.assertEqual({row[0] for row in rows}, {_ACTIVE})
+        self.assertEqual({row[0] for row in rows}, {ACTIVE})
         self.assertEqual((len(rows), len({row[2] for row in rows})), (6, 1))
         self.assertIn("FAME", rows[0][1])
         runs = self.query(
@@ -261,6 +190,29 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         )
         self.assertNotIn("averageSalary", json.dumps(runs[0][2]))
         self.assertEqual(self.query("SELECT count(*) FROM system_incident"), [(0,)])
+
+    def test_평점을_매기면_배운_취향과_점수를_같은_시각에_남긴다(self):
+        for number in range(1, 7):
+            self.add_posting(number)
+        run_scores(DSN)
+        self.rate(1, 5, aspect_ratings={"DIRECTION": 5})
+
+        run_scores(DSN)
+        run_scores(DSN)
+
+        ((status, parameters, count, learned_at),) = self.query(
+            "SELECT status, parameters, sample_count, created_at FROM recommend_model WHERE kind = 'TASTE'"
+        )
+        self.assertEqual((status, count), ("ACTIVE", 1))
+        self.assertEqual(set(parameters["weightShifts"].values()), {0})
+        (last,) = self.query("SELECT max(computed_at) FROM recommend_prediction")
+        self.assertEqual(last, (learned_at,))
+        rows = self.query(
+            "SELECT uncertainty FROM recommend_prediction WHERE computed_at = %s",
+            learned_at,
+        )
+        self.assertEqual(len(rows), 6)
+        self.assertGreater(min(row[0] for row in rows), 0)
 
 
 if __name__ == "__main__":

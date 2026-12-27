@@ -32,6 +32,8 @@ data class RankingView(
     /** 목록을 내리는 사이 점수나 비중이 바뀜 */
     @get:JsonProperty("isOutdated")
     val isOutdated: Boolean,
+    /** 배우는 데 쓴 내 평점 수 */
+    val ratingCount: Int = 0,
 )
 
 /**

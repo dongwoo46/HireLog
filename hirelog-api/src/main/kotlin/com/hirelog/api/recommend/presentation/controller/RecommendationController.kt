@@ -1,5 +1,6 @@
 package com.hirelog.api.recommend.presentation.controller
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
 import com.hirelog.api.recommend.application.ranking.RecommendWeightService
@@ -7,6 +8,7 @@ import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.application.ranking.RecommendationView
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendWeights
+import com.hirelog.api.recommend.domain.TasteCheck
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -19,6 +21,18 @@ data class RecommendWeightsRes(
     val weights: Map<RecommendCategory, Int>,
     /** 바꾸기 전의 비중 */
     val defaults: Map<RecommendCategory, Int>,
+    /** 배운 적이 없으면 null */
+    val learning: RecommendLearningRes?,
+)
+
+data class RecommendLearningRes(
+    val ratingCount: Int,
+    /** 다음 별점을 배우기 전보다 못 맞혀 처음 점수로 되돌렸는지 */
+    @get:JsonProperty("isReverted")
+    val isReverted: Boolean,
+    /** 배운 것까지 더해 실제로 쓰는 비중 */
+    val weights: Map<RecommendCategory, Int>,
+    val check: TasteCheck?,
 )
 
 data class RecommendWeightsReq(
@@ -53,8 +67,14 @@ class RecommendationController(
     @GetMapping("/weights")
     fun getWeights(
         @CurrentUser member: AuthenticatedMember,
-    ): ResponseEntity<RecommendWeightsRes> =
-        ResponseEntity.ok(RecommendWeightsRes(weightService.get(member.memberId).values, RecommendWeights.DEFAULT.values))
+    ): ResponseEntity<RecommendWeightsRes> {
+        val chosen = weightService.get(member.memberId)
+        val learning =
+            reader.findTaste(member.memberId)?.let {
+                RecommendLearningRes(it.ratingCount, !it.isUsed, it.adjust(chosen).values, it.check)
+            }
+        return ResponseEntity.ok(RecommendWeightsRes(chosen.values, RecommendWeights.DEFAULT.values, learning))
+    }
 
     @PutMapping("/weights")
     fun saveWeights(
