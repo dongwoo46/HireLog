@@ -20,10 +20,7 @@ _KINDS = (KIND_WORK, KIND_REQUIREMENT, "우대")
 _ROW = re.compile(
     r"^\| *[A-Z]+\d+ *\|([^|]+)\|([^|]+)\|[^|]+\|[^|]+\|([^|]+)\|", re.MULTILINE
 )
-_SUMMARY = re.compile(r"^## 한 줄 요약.*?\n+(.+)", re.MULTILINE)
-_TITLE = re.compile(r"^# (.+)", re.MULTILINE)
 _ORIGINAL = re.compile(r"^## 공고 원문.*?\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
-_MAX_CAREER_LENGTH = 300
 
 
 class InterestLine(NamedTuple):
@@ -50,17 +47,6 @@ def read_interest_lines(base: Path) -> List[InterestLine]:
                         topics=_topic_codes(topics),
                     )
                 )
-    return lines
-
-
-def read_career_lines(base: Path) -> List[str]:
-    """커리어 기록의 한 줄 요약. 없으면 제목이고 둘 다 없으면 건너뜀."""
-    lines = []
-    for path in sorted((base / "entries").glob("*.md")):
-        text = path.read_text(encoding="utf-8")
-        found = _SUMMARY.search(text) or _TITLE.search(text)
-        if found:
-            lines.append(found.group(1).strip()[:_MAX_CAREER_LENGTH])
     return lines
 
 

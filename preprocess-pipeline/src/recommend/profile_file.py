@@ -17,7 +17,7 @@ from crawl.tech_stack import tech_names
 from recommend.embedding_model import DIMENSION, MODEL_KEY
 
 KIND = "hirelog-career-profile"
-VERSION = 2
+VERSION = 3
 
 # 커리어 기록의 주제 이름과 파일에 적는 값. 서버의 CareerTopic.kt 와 같은 목록
 TOPIC_CODES = {
@@ -54,7 +54,7 @@ _ROOT_KEYS = {
     "classifier",
     "skills",
 }
-_VECTOR_KEYS = {"interestWork", "interestRequirement", "career"}
+_VECTOR_KEYS = {"interestWork", "interestRequirement"}
 _TOPIC_KEYS = {"topic", "demand", "gap"}
 _SKILL_KEYS = {"skill", "postings"}
 
@@ -83,7 +83,6 @@ class LineVectors(NamedTuple):
 
     interest_work: np.ndarray
     interest_requirement: np.ndarray
-    career: np.ndarray
 
 
 class TopicNeed(NamedTuple):
@@ -125,7 +124,6 @@ def build_profile(
         "vectors": {
             "interestWork": _encode(vectors.interest_work),
             "interestRequirement": _encode(vectors.interest_requirement),
-            "career": _encode(vectors.career),
         },
         "topics": [need._asdict() for need in needs],
         "classifier": {

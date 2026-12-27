@@ -45,7 +45,12 @@ class RecommendedPostingReader(
             size = page.size,
             hasNext = hasNext,
             nextCursor = if (hasNext) encode(board, query, page.last()) else null,
-            ranking = RankingView(reader.findCheckedTime(board.asOf), cursor != null && isOutdated(memberId, board)),
+            ranking =
+                RankingView(
+                    computedAt = reader.findCheckedTime(board.asOf),
+                    isOutdated = cursor != null && reader.isOutdated(memberId, board),
+                    ratingCount = board.taste?.ratingCount ?: 0,
+                ),
         )
     }
 
@@ -55,11 +60,6 @@ class RecommendedPostingReader(
         val found = searchPort.search(JobSummarySearchQuery(size = page.size, postingIds = PostingIdFilter(include = order.keys)))
         return found.items.sortedBy { order[it.id] }
     }
-
-    private fun isOutdated(
-        memberId: Long,
-        board: RecommendationBoard,
-    ): Boolean = reader.findLatestTime(memberId) != board.asOf || reader.findWeights(memberId) != board.weights
 
     private fun decode(
         encoded: String,

@@ -7,7 +7,7 @@ import {
 
 const PROFILE = {
   kind: "hirelog-career-profile",
-  version: 2,
+  version: 3,
   model: "m",
   createdOn: "2026-12-27",
   vectors: {},

@@ -44,11 +44,11 @@ def job(target):
 
 
 class RecommendSchedulerTest(unittest.TestCase):
-    def test_매시_40분에_돈다(self):
+    def test_10분마다_확인한다(self):
         cases = (
             (datetime(2026, 12, 27, 7, 39, 59), datetime(2026, 12, 27, 7, 40)),
-            (datetime(2026, 12, 27, 7, 40), datetime(2026, 12, 27, 8, 40)),
-            (datetime(2026, 12, 31, 23, 50), datetime(2027, 1, 1, 0, 40)),
+            (datetime(2026, 12, 27, 7, 40), datetime(2026, 12, 27, 7, 50)),
+            (datetime(2026, 12, 31, 23, 55), datetime(2027, 1, 1, 0, 0)),
         )
         for now, expected in cases:
             with self.subTest(now=now):
@@ -60,7 +60,7 @@ class RecommendSchedulerTest(unittest.TestCase):
         times = iter(datetime(2026, 12, 27, hour, 40) for hour in range(1, 9))
         calls = []
 
-        def fail():
+        def fail(_target):
             calls.append(1)
             raise OSError("spawn failed")
 
@@ -152,6 +152,60 @@ class RunInChildTest(unittest.TestCase):
             run_in_child(self.stop, job(exit_with_error))
 
         self.assertIn("[RECOMMEND_CRASH_NOT_RECORDED]", str(logs.output))
+        self.assertNotIn("secret", str(logs.output))
+
+
+class TickTest(unittest.TestCase):
+    def setUp(self):
+        self.stop = mock.Mock()
+        self.all_jobs = self._patch("run_jobs")
+        self.child = self._patch("run_in_child")
+        self.has_new = self._patch("has_new_signals", return_value=False)
+        self.ticker = scheduler.Ticker(self.stop, datetime(2026, 12, 27, 7, 25))
+        self._patch("read_dsn", return_value="dsn")
+
+    def _patch(self, name, **kwargs):
+        patcher = mock.patch.object(scheduler, name, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def tick(self, minute, hour=7):
+        self.ticker(datetime(2026, 12, 27, hour, minute))
+
+    def test_매시_40분에는_모두_계산한다(self):
+        self.tick(40)
+
+        self.all_jobs.assert_called_once_with(self.stop)
+        self.has_new.assert_not_called()
+
+    def test_그_사이에는_새_평점이_있을_때만_점수를_다시_계산한다(self):
+        self.tick(40)
+        self.all_jobs.reset_mock()
+        self.tick(50)
+        self.child.assert_not_called()
+
+        self.has_new.return_value = True
+        self.tick(0, hour=8)
+
+        self.child.assert_called_once_with(self.stop, scheduler.SCORE_JOB)
+        self.all_jobs.assert_not_called()
+
+    def test_앞_계산이_40분을_넘겨도_모두_계산하는_회차를_빠뜨리지_않는다(self):
+        self.tick(50)
+        self.assertEqual(self.all_jobs.call_count, 1)
+
+        self.tick(30, hour=8)
+        self.assertEqual(self.all_jobs.call_count, 1)
+        self.tick(40, hour=8)
+        self.assertEqual(self.all_jobs.call_count, 2)
+
+    def test_확인하지_못하면_다음_시각을_기다린다(self):
+        self.has_new.side_effect = psycopg.OperationalError("password=secret")
+
+        with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
+            self.tick(30)
+
+        self.child.assert_not_called()
         self.assertNotIn("secret", str(logs.output))
 
 

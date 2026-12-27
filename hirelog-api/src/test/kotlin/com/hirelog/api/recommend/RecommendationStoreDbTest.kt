@@ -3,6 +3,7 @@ package com.hirelog.api.recommend
 import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.domain.type.JobGroup
+import com.hirelog.api.recommend.domain.LearnedTaste
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendWeights
 import com.hirelog.api.recommend.infra.persistence.jdbc.RecommendationJdbcStore
@@ -130,6 +131,51 @@ class RecommendationStoreDbTest : PostgresJpaTestBase() {
         assertThat(store.findReasons(memberId, first, listOf(jobId)).getValue(jobId).evidence).isEmpty()
         assertThat(store.findReasons(memberId, first, listOf(999))).isEmpty()
         assertThat(store.findReasons(memberOf("b"), first, listOf(jobId))).isEmpty()
+    }
+
+    private fun taste(
+        status: String,
+        at: LocalDateTime,
+        validation: String = "{}",
+        owner: Long = memberId,
+    ) = jdbc.update(
+        "INSERT INTO recommend_model (kind, member_id, status, parameters, validation, sample_count, created_at)" +
+            " VALUES ('TASTE', ?, ?, ?::jsonb, ?::jsonb, 31, ?)",
+        owner,
+        status,
+        "{\"signals\": \"a\", \"weightShifts\": {\"PAY\": 0.1}, \"intercept\": 3.2, \"slope\": 7.5}",
+        validation,
+        at,
+    )
+
+    @Test
+    @DisplayName("배운 취향은 그 시각까지의 마지막 것을 읽고, 다른 회원과 연봉 모델은 읽지 않는다")
+    fun readsTaste() {
+        jdbc.update(
+            "INSERT INTO recommend_model (kind, status, parameters, validation, sample_count, created_at)" +
+                " VALUES ('SALARY', 'ACTIVE', '{}', '{}', 60, ?)",
+            first.plusHours(9),
+        )
+        taste("ACTIVE", first.plusHours(5), owner = memberOf("b"))
+        assertThat(store.findLatestTime(memberId)).isNull()
+        val accuracy = { error: Double -> "{\"error\": $error, \"rankCorrelation\": 0.4, \"goodShare\": 0.3}" }
+        val even = "{\"ratings\": 9, \"learned\": ${accuracy(0.7)}, \"start\": ${accuracy(0.8)}}"
+        taste("RETIRED", first)
+        taste("CANDIDATE", first.plusHours(1), "{\"learned\": ${accuracy(0.9)}, \"start\": ${accuracy(0.6)}, \"even\": $even}")
+
+        assertThat(store.findLatestTime(memberId)).isEqualTo(first.plusHours(1))
+        assertThat(store.findTaste(memberId, first.minusHours(1))).isNull()
+        assertThat(store.findTaste(memberId, first)).isEqualTo(LearnedTaste(31, true, mapOf(RecommendCategory.PAY to 0.1), 3.2, 7.5, null))
+        val reverted = store.findTaste(memberId, first.plusHours(2))!!
+        assertThat(reverted.isUsed).isFalse()
+        assertThat(reverted.check!!.learned.error).isEqualTo(0.9)
+        assertThat(
+            reverted.check!!
+                .even!!
+                .start.error,
+        ).isEqualTo(0.8)
+        taste("ACTIVE", first.plusHours(2), "{\"learned\": ${accuracy(0.5)}, \"start\": ${accuracy(0.6)}, \"even\": null}")
+        assertThat(store.findTaste(memberId, first.plusHours(2))!!.check!!.even).isNull()
     }
 
     @Test

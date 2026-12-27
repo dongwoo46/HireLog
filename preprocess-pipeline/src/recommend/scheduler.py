@@ -1,6 +1,6 @@
 # src/recommend/scheduler.py
 #
-# 매시 40분(KST)에 추천 계산을 실행하는 상주 스케줄러
+# 매시 40분(KST)에 추천 계산을 실행하는 상주 스케줄러. 그 사이 새 평점이 있으면 10분 안에 점수만 다시 계산
 #
 # 정책:
 # - 계산은 따로 띄운 프로세스가 하고 끝나면 종료. 모델이 메모리를 계속 차지하지 않음
@@ -13,7 +13,6 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
-from functools import partial
 from typing import Callable, NamedTuple, Optional
 
 import psycopg
@@ -23,12 +22,16 @@ from crawl.run_report import Incident
 from crawl.run_repository import close_open_runs
 from crawl.scheduler import ensure_kst
 from recommend import score_job, vector_job
+from recommend.embedding_model import MODEL_KEY
 from recommend.safe_log import log_error
+from recommend.taste_repository import has_new_signals
 
 logger = logging.getLogger(__name__)
 
 RUN_MINUTE = 40
-# 다음 회차와 겹치지 않는 길이
+# 새 평점이 있는지 보는 간격(분)
+_TICK_MINUTES = 10
+# 매시 회차가 두 번 밀리지 않는 길이
 _MAX_RUN_SECONDS = 50 * 60
 _POLL_SECONDS = 1
 # 끝내라는 신호를 받고도 안 끝나면 강제 종료
@@ -48,16 +51,17 @@ class ComputeJob(NamedTuple):
 
 def next_run_after(now: datetime) -> datetime:
     """now 보다 엄격히 늦은 다음 실행 시각(naive KST)."""
-    target = now.replace(minute=RUN_MINUTE, second=0, microsecond=0)
-    return target if target > now else target + timedelta(hours=1)
+    passed = now.minute % _TICK_MINUTES
+    tick = now.replace(second=0, microsecond=0) - timedelta(minutes=passed)
+    return tick + timedelta(minutes=_TICK_MINUTES)
 
 
 def run_forever(
     stop_event,
-    job: Callable[[], None],
+    job: Callable[[datetime], None],
     now_fn: Callable[[], datetime] = datetime.now,
 ) -> None:
-    """stop_event 가 켜질 때까지 매시 job 을 실행. 실패해도 다음 시각에 다시 시도."""
+    """stop_event 가 켜질 때까지 10분마다 job 을 실행. 실패해도 다음 시각에 다시 시도."""
     while not stop_event.is_set():
         now = now_fn()
         target = next_run_after(now)
@@ -67,9 +71,38 @@ def run_forever(
         if now_fn() < target:
             continue
         try:
-            job()
+            job(target)
         except (OSError, ValueError):
             logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
+
+
+class Ticker:
+    """앞 계산이 길어 40분을 지나쳤으면 다음 확인 때 모두 계산. 건너뛰면 새 공고의 벡터가 안 생김"""
+
+    def __init__(self, stop_event, started: datetime):
+        self._stop_event = stop_event
+        self._due = _next_full_run(started)
+
+    def __call__(self, at: datetime) -> None:
+        if at >= self._due:
+            self._due = _next_full_run(at)
+            run_jobs(self._stop_event)
+        elif _has_new_signals():
+            run_in_child(self._stop_event, SCORE_JOB)
+
+
+def _next_full_run(now: datetime) -> datetime:
+    target = now.replace(minute=RUN_MINUTE, second=0, microsecond=0)
+    return target if target > now else target + timedelta(hours=1)
+
+
+def _has_new_signals() -> bool:
+    """확인하지 못하면 매시 40분 회차에 맡김."""
+    try:
+        return has_new_signals(read_dsn(), MODEL_KEY)
+    except psycopg.Error as exc:
+        log_error(logger, "[RECOMMEND_SIGNAL_CHECK_FAILED]", exc)
+        return False
 
 
 def run_jobs(stop_event) -> None:
@@ -163,9 +196,12 @@ def _compute(run: Callable[[str], None]) -> None:
         sys.exit(1)
 
 
+SCORE_JOB = ComputeJob(
+    score_job.JOB_NAME, score_job.CRASHED, "추천 점수", compute_scores
+)
 JOBS = (
     ComputeJob(vector_job.JOB_NAME, vector_job.CRASHED, "공고 벡터", compute_vectors),
-    ComputeJob(score_job.JOB_NAME, score_job.CRASHED, "추천 점수", compute_scores),
+    SCORE_JOB,
 )
 
 
@@ -175,5 +211,5 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
-    run_forever(stop_event, partial(run_jobs, stop_event))
+    run_forever(stop_event, Ticker(stop_event, datetime.now()))
     logger.info("[RECOMMEND_SCHEDULE_STOPPED]")

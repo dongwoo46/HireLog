@@ -48,13 +48,17 @@ data class RankKey(
 class RecommendationBoard(
     /** 이 시각까지의 점수로 만듦. 계산한 적이 없으면 null */
     val asOf: LocalDateTime?,
+    /** 배운 비중까지 더한 값 */
     val weights: RecommendWeights,
     scored: List<PostingScore>,
+    /** 배운 적이 없으면 null */
+    val taste: LearnedTaste? = null,
 ) {
     companion object {
-        private const val MIDDLE = 0.5
+        const val MIDDLE = 0.5
         private const val STRONG_SHARE = 0.05
         private const val RECOMMENDED_SHARE = 0.2
+        private const val STRONG_STARS = 4.0
 
         // 비중과 상관없이 낮으면 강추하지 않는 카테고리
         private val REQUIRED = listOf(RecommendCategory.GROWTH, RecommendCategory.DIRECTION)
@@ -100,7 +104,7 @@ class RecommendationBoard(
         val best = group.sortedByDescending { keyOf(it.jobSummaryId, null) }
         val strongCount = countOf(group.size, STRONG_SHARE)
         return best.take(countOf(group.size, RECOMMENDED_SHARE)).mapIndexed { index, posting ->
-            val isStrong = index < strongCount && isFitting(posting)
+            val isStrong = index < strongCount && isFitting(posting) && isLiked(posting)
             posting.jobSummaryId to if (isStrong) RecommendLevel.STRONG else RecommendLevel.RECOMMENDED
         }
     }
@@ -108,6 +112,11 @@ class RecommendationBoard(
     private fun isFitting(posting: PostingScore): Boolean {
         val known = REQUIRED.mapNotNull { posting.scores[it] }
         return known.isNotEmpty() && known.none { it < MIDDLE }
+    }
+
+    private fun isLiked(posting: PostingScore): Boolean {
+        val expected = taste?.expectStars(totalOf(posting.jobSummaryId)) ?: return true
+        return expected >= STRONG_STARS
     }
 
     private fun countOf(

@@ -101,8 +101,11 @@ class RecommendStoreDbTest : PostgresJpaTestBase() {
 
         assertThat(profiles.getStatus(memberId).createdOn).isEqualTo(LocalDate.of(2026, 12, 28))
         assertThat(features.findMemberIds()).containsExactly(memberId)
-        val stored = jdbc.queryForMap("SELECT octet_length(career_vectors) AS size, topics ->> 0 AS topic FROM member_career_profile")
-        assertThat(stored["size"]).isEqualTo(2 * 384 * 2)
+        val stored =
+            jdbc.queryForMap(
+                "SELECT octet_length(interest_work_vectors) AS size, topics ->> 0 AS topic FROM member_career_profile",
+            )
+        assertThat(stored["size"]).isEqualTo(3 * 384 * 2)
         assertThat(stored["topic"].toString()).contains("OWNERSHIP")
     }
 

@@ -6,7 +6,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
 import psycopg
 
@@ -25,6 +25,7 @@ from recommend.score_job import (
     JOB_NAME,
     MEMORY_LOW,
     SALARY_FAILED,
+    TASTE_REVERTED,
 )
 from recommend.score_repository import (
     PostingVectors,
@@ -40,6 +41,8 @@ from recommend.score_repository import (
     save_salary_model,
 )
 from recommend.start_score import score_postings
+from recommend.taste_apply import apply_taste
+from recommend.taste_repository import TasteUpdate, fetch_taste_source
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,8 @@ class ScoreResult:
     # 예외 메시지에는 DSN 이나 저장하려던 값이 실릴 수 있어 종류만 저장
     error_type: Optional[str] = None
     interrupted: bool = False
+    # 배운 취향을 쓰지 않은 회원 번호
+    reverted: List[int] = field(default_factory=list)
     # 실패한 회원 번호와 예외 종류
     failed: Dict[int, str] = field(default_factory=dict)
 
@@ -128,7 +133,10 @@ def _score_members(dsn: str, members: List[int], result: ScoreResult) -> None:
     result.postings = len(vectors)
     for member_id in members:
         try:
-            result.changed += _score_member(dsn, member_id, vectors, salary, now.year)
+            saved = _score_member(dsn, member_id, vectors, salary, now)
+            result.changed += saved.changed
+            if saved.is_reverted:
+                result.reverted.append(member_id)
         except _ERRORS as exc:
             result.failed[member_id] = type(exc).__name__
             log_error(
@@ -136,25 +144,35 @@ def _score_members(dsn: str, members: List[int], result: ScoreResult) -> None:
             )
 
 
+class _Saved(NamedTuple):
+    changed: int
+    is_reverted: bool
+
+
 def _score_member(
     dsn: str,
     member_id: int,
     vectors: Mapping[int, PostingVectors],
     salary: Optional[SalaryModel],
-    year: int,
-) -> int:
+    now: datetime,
+) -> _Saved:
+    # 가장 먼저 읽음. 뒤에 읽은 회사 단계가 더 새것이면 다음 확인이 다시 계산함
+    source = fetch_taste_source(dsn, member_id)
     member = fetch_member(dsn, member_id)
     postings = fetch_postings(dsn, member_id, vectors)
-    scores = score_postings(postings, member, salary, year)
+    scores = score_postings(postings, member, salary, now.year)
     readiness = read_readiness(postings, member)
-    return save_predictions(
+    learned = apply_taste(postings, scores, source, now)
+    changed = save_predictions(
         dsn,
         member_id,
         [
-            Prediction(score.job_summary_id, score.scores, score.evidence, ready)
-            for score, ready in zip(scores, readiness, strict=True)
+            Prediction(score, ready)
+            for score, ready in zip(learned.scores, readiness, strict=True)
         ],
+        TasteUpdate(learned.new, source.saved.created_at if source.saved else None),
     )
+    return _Saved(changed, learned.is_reverted)
 
 
 def _train_salary_daily(dsn: str, now: datetime, result: ScoreResult) -> None:
@@ -172,12 +190,31 @@ def _train_salary_daily(dsn: str, now: datetime, result: ScoreResult) -> None:
 
 
 def judge_scores(result: ScoreResult) -> Judgement:
-    checks = (
+    checks = [*_failures(result), *_warnings(result)]
+    # 계산하지 못한 회차는 앞서 난 실패나 되돌림이 나았는지 모름
+    unknown = {TASTE_REVERTED} if result.is_failed else set()
+    return Judgement(
+        found=[incident for broken, incident in checks if broken],
+        healthy=[CRASHED]
+        if result.is_memory_low
+        else [
+            CRASHED,
+            *(
+                item.type
+                for broken, item in checks
+                if not broken and item.type not in unknown
+            ),
+        ],
+    )
+
+
+# 공개 장애 기록에 메시지가 나가 수치와 회원 번호는 detail 에만 둠
+def _failures(result: ScoreResult) -> List[Tuple[bool, Incident]]:
+    return [
         (
             result.is_memory_low,
             Incident(
                 MEMORY_LOW,
-                # 공개 장애 기록에 메시지가 나가 수치는 detail 에만 둠
                 "서버에 남은 메모리가 적어 추천 점수를 계산하지 않았어요.",
                 {
                     "available_mb": result.available_before_mb,
@@ -189,11 +226,15 @@ def judge_scores(result: ScoreResult) -> Judgement:
             result.is_failed,
             Incident(
                 FAILED,
-                # 공개 장애 기록에 메시지가 나가 회원 번호는 detail 에만 둠
                 "공고의 추천 점수를 계산하지 못했어요. 목록은 마지막 점수로 정렬돼요.",
                 {"error_type": result.error_type, "failed": result.failed},
             ),
         ),
+    ]
+
+
+def _warnings(result: ScoreResult) -> List[Tuple[bool, Incident]]:
+    return [
         (
             result.salary_error_type is not None,
             Incident(
@@ -203,16 +244,17 @@ def judge_scores(result: ScoreResult) -> Judgement:
             ),
         ),
         (
+            bool(result.reverted),
+            Incident(
+                TASTE_REVERTED,
+                "별점으로 배운 추천이 배우기 전보다 별점을 잘 맞히지 못해 처음 점수로 되돌렸어요.",
+                {"members": result.reverted},
+            ),
+        ),
+        (
             result.interrupted,
             Incident(
                 INTERRUPTED, "이전 추천 점수 계산이 끝나지 않고 멈춰 있었어요.", {}
             ),
         ),
-    )
-    return Judgement(
-        found=[incident for broken, incident in checks if broken],
-        # 계산하지 않은 회차는 앞서 난 실패가 나았는지 모름
-        healthy=[CRASHED]
-        if result.is_memory_low
-        else [CRASHED, *(item.type for broken, item in checks if not broken)],
-    )
+    ]

@@ -4,7 +4,10 @@ import type {
   Readiness,
   Recommendation,
   RecommendCategory,
+  RecommendLearning,
+  RecommendWeights,
 } from "../types/recommendation";
+import { RECOMMEND_CATEGORIES } from "../types/recommendation.ts";
 import { shortWon } from "./jobCard.ts";
 
 export const CATEGORY_LABELS: Record<RecommendCategory, string> = {
@@ -159,14 +162,72 @@ const DESCRIBE: Record<RecommendCategory, Describe> = {
 };
 
 /** 점수의 근거 한 줄. 모르는 카테고리는 «정보 없음» */
-export const describeCategory = (item: CategoryScore): string =>
-  item.score === null || item.score === undefined
-    ? "정보 없음"
-    : DESCRIBE[item.category](item, item.score >= MIDDLE);
+export const describeCategory = (item: CategoryScore): string => {
+  if (item.score === null || item.score === undefined) return "정보 없음";
+  const { learned = 0, startHigh, rated } = item.evidence;
+  if (rated) return "내가 매긴 별점으로 계산";
+  // 글은 공고의 사실이라 내 별점이 움직인 만큼은 빼고 고름
+  const text = DESCRIBE[item.category](item, startHigh ?? item.score >= MIDDLE);
+  if (learned === 0) return text;
+  return join(text, `내 별점으로 ${learned > 0 ? "올림" : "내림"}`);
+};
 
 /** 예: 2026-12-27T07:40:00 → 12.27 07:40에 확인한 순위예요. */
 export const rankedAtLabel = (computedAt: string): string =>
   `${computedAt.slice(5, 10).replace("-", ".")} ${computedAt.slice(11, 16)}에 확인한 순위예요.`;
+
+/** 이만큼 모이면 비중도 배움. 수집기의 taste_model.MIN_WEIGHT_RATINGS 와 같은 값 */
+const MIN_WEIGHT_RATINGS = 20;
+// 이만큼(100 중) 차이 나야 정한 비중과 다르다고 알림
+const MIN_WEIGHT_GAP = 3;
+const PERCENT = 100;
+
+/** 평점이 적은 동안 추천순 목록에 보이는 안내. 아니면 null */
+export const learningNotice = (ratingCount: number): string | null =>
+  ratingCount > 0 && ratingCount < MIN_WEIGHT_RATINGS
+    ? `평점 ${ratingCount}건으로 배우는 중이에요.`
+    : null;
+
+/** 별점에서 무엇을 배웠는지 한 줄 */
+export const learningLabel = (learning?: RecommendLearning | null): string => {
+  if (!learning || learning.ratingCount === 0)
+    return "공고에 별점을 매기면 실제로 중요하게 본 것을 배워 순위에 더해요.";
+  const { ratingCount, isReverted } = learning;
+  if (isReverted)
+    return `평점 ${ratingCount}건으로 배운 순위가 배우기 전보다 별점을 못 맞혀 처음 점수로 보여요. 하루에 한 번 다시 확인해요.`;
+  if (ratingCount < MIN_WEIGHT_RATINGS)
+    return `평점 ${ratingCount}건으로 배우는 중이에요. ${MIN_WEIGHT_RATINGS}건부터 비중도 배워요.`;
+  return `평점 ${ratingCount}건에서 배운 비중을 정한 비중에 더해 써요.`;
+};
+
+const stars = (error: number) => `${error.toFixed(1)}개`;
+
+/** 배운 순위가 얼마나 맞는지. 비교한 적이 없으면 null */
+export const accuracyLabel = (
+  learning?: RecommendLearning | null,
+): string | null => {
+  const check = learning?.check;
+  if (!check) return null;
+  const whole = `다음 별점과 평균 ${stars(check.learned.error)} 차이(배우기 전 ${stars(check.start.error)})`;
+  if (!check.even) return `${whole}예요.`;
+  return `${whole}, «이어서 평가하기»의 공고만 보면 ${stars(check.even.learned.error)} 차이(배우기 전 ${stars(check.even.start.error)})예요.`;
+};
+
+export const totalOf = (weights: RecommendWeights) =>
+  RECOMMEND_CATEGORIES.reduce((sum, category) => sum + weights[category], 0);
+
+/** 정한 비중과 뚜렷하게 다른, 실제로 쓰는 비중(%). 비슷하면 null */
+export const learnedPercent = (
+  category: RecommendCategory,
+  chosen: RecommendWeights,
+  learning?: RecommendLearning | null,
+): number | null => {
+  if (!learning) return null;
+  const percentOf = (weights: RecommendWeights) =>
+    Math.round((weights[category] / totalOf(weights)) * PERCENT);
+  const used = percentOf(learning.weights);
+  return Math.abs(used - percentOf(chosen)) >= MIN_WEIGHT_GAP ? used : null;
+};
 
 export interface RecommendReason {
   category: RecommendCategory;

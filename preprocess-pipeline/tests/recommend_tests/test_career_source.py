@@ -8,7 +8,6 @@ import unittest
 from pathlib import Path
 
 from recommend.career_source import (
-    read_career_lines,
     read_interest_lines,
     read_interest_skills,
     read_topic_needs,
@@ -30,7 +29,7 @@ class CareerSourceTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)
-        for name in ("jds", "entries", "priorities"):
+        for name in ("jds", "priorities"):
             (self.base / name).mkdir()
         self.write("jds/alpha-server.md", POSTING)
 
@@ -47,15 +46,6 @@ class CareerSourceTest(unittest.TestCase):
             [{"SCALE_CONCURRENCY"}, {"CONSISTENCY"}, set()],
         )
         self.assertEqual({line.company for line in lines}, {"alpha"})
-
-    def test_커리어_기록은_한_줄_요약을_쓰고_없으면_제목을_쓴다(self):
-        self.write(
-            "entries/a.md", "# 제목 하나\n\n## 한 줄 요약\n\n예시 요약 문장\n\n본문"
-        )
-        self.write("entries/b.md", "# 제목 둘\n\n본문")
-        self.write("entries/c.md", "본문만 있음")
-
-        self.assertEqual(read_career_lines(self.base), ["예시 요약 문장", "제목 둘"])
 
     def test_관심_공고_원문에_나온_기술을_공고_수로_센다(self):
         original = "\n## 공고 원문\n\nKotlin과 Kafka 를 씁니다. 예시회사\n"

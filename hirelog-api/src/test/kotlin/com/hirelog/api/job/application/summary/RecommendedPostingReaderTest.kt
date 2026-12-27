@@ -13,6 +13,7 @@ import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
+import com.hirelog.api.recommend.domain.LearnedTaste
 import com.hirelog.api.recommend.domain.PostingReason
 import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
@@ -32,9 +33,15 @@ class RecommendedPostingReaderTest {
     /** 시각마다 남긴 점수. 실제 저장소처럼 그 시각까지의 마지막 값을 돌려줌 */
     private class MemoryStore : RecommendationStore {
         val rows = mutableListOf<Triple<LocalDateTime, Long, Double>>()
+        val tastes = mutableListOf<Pair<LocalDateTime, LearnedTaste>>()
         private var weights: RecommendWeights? = null
 
-        override fun findLatestTime(memberId: Long) = rows.maxOfOrNull { it.first }
+        override fun findLatestTime(memberId: Long) = (rows.map { it.first } + tastes.map { it.first }).maxOrNull()
+
+        override fun findTaste(
+            memberId: Long,
+            asOf: LocalDateTime,
+        ) = tastes.filter { it.first <= asOf }.maxByOrNull { it.first }?.second
 
         override fun findScores(
             memberId: Long,
@@ -144,6 +151,24 @@ class RecommendedPostingReaderTest {
 
         store.saveWeights(7, RecommendWeights(RecommendCategory.entries.associateWith { 1 }))
         assertThat(reader.search(next, 7).ranking!!.isOutdated).isTrue()
+    }
+
+    @Test
+    @DisplayName("비중만 새로 배워도 새 순위로 알리고, 이어 읽는 쪽은 앞의 비중을 쓴다")
+    fun learnsWeights() {
+        val page = reader.search(query, 7)
+        val next = query.copy(cursor = page.nextCursor)
+        val shifts = mapOf(RecommendCategory.PAY to 0.3)
+        store.tastes += first.plusMinutes(10) to LearnedTaste(25, true, shifts, 3.0, 8.0, null)
+
+        assertThat(page.ranking!!.ratingCount).isZero()
+        assertThat(reader.search(next, 7).ranking!!.isOutdated).isTrue()
+        assertThat(reader.search(next, 7).items.map { it.id }).isEqualTo((938L downTo 927L).toList())
+        val fresh = reader.search(query, 7)
+        assertThat(fresh.ranking!!.ratingCount).isEqualTo(25)
+        val cursor = SearchCursor.decode(fresh.nextCursor!!) as SearchCursor.Recommended
+        assertThat(cursor.weightValues[RecommendCategory.PAY]).isEqualTo(32)
+        assertThat(reader.search(query.copy(cursor = fresh.nextCursor), 7).ranking!!.isOutdated).isFalse()
     }
 
     @Test

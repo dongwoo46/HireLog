@@ -8,10 +8,13 @@ import com.hirelog.api.member.domain.MemberRole
 import com.hirelog.api.recommend.application.ranking.RecommendWeightService
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
 import com.hirelog.api.recommend.application.ranking.port.RecommendationStore
+import com.hirelog.api.recommend.domain.LearnedTaste
 import com.hirelog.api.recommend.domain.PostingReason
 import com.hirelog.api.recommend.domain.PostingScore
 import com.hirelog.api.recommend.domain.RecommendCategory
 import com.hirelog.api.recommend.domain.RecommendWeights
+import com.hirelog.api.recommend.domain.TasteAccuracy
+import com.hirelog.api.recommend.domain.TasteCheck
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -64,6 +67,7 @@ class RecommendationControllerTest {
         every { store.findLatestTime(7) } returns now
         every { store.findWeights(7) } returns null
         every { store.findScores(7, now) } returns listOf(PostingScore(3, JobGroup.DEVELOPMENT, true, scores))
+        every { store.findTaste(7, now) } returns null
         every { store.findReasons(7, now, listOf(3)) } returns mapOf(3L to PostingReason(emptyMap(), mapOf("isReady" to true)))
 
         mvc.get("/api/recommendation/postings/3") { accept = MediaType.APPLICATION_JSON }.andExpect {
@@ -82,10 +86,30 @@ class RecommendationControllerTest {
     @DisplayName("비중을 정한 적이 없으면 처음 비중을 준다")
     fun readsDefaultWeights() {
         every { store.findWeights(7) } returns null
+        every { store.findLatestTime(7) } returns null
 
         mvc.get("/api/recommendation/weights") { accept = MediaType.APPLICATION_JSON }.andExpect {
             jsonPath("$.weights.GROWTH") { value(18) }
             jsonPath("$.defaults.PAY") { value(12) }
+            jsonPath("$.learning") { doesNotExist() }
+        }
+    }
+
+    @Test
+    @DisplayName("배운 비중과 맞힌 정도를 정한 비중과 나눠서 준다")
+    fun readsLearning() {
+        val now = LocalDateTime.of(2026, 12, 27, 7, 40)
+        val check = TasteCheck(TasteAccuracy(0.6), TasteAccuracy(0.9), null)
+        every { store.findWeights(7) } returns null
+        every { store.findLatestTime(7) } returns now
+        every { store.findTaste(7, now) } returns LearnedTaste(45, true, mapOf(RecommendCategory.PAY to 0.13), 3.0, 8.0, check)
+
+        mvc.get("/api/recommendation/weights") { accept = MediaType.APPLICATION_JSON }.andExpect {
+            jsonPath("$.weights.PAY") { value(12) }
+            jsonPath("$.learning.weights.PAY") { value(22) }
+            jsonPath("$.learning.ratingCount") { value(45) }
+            jsonPath("$.learning.isReverted") { value(false) }
+            jsonPath("$.learning.check.learned.error") { value(0.6) }
         }
     }
 
