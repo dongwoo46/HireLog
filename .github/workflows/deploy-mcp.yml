@@ -108,9 +108,20 @@ jobs:
             docker run -d \
               --name ${CONTAINER} \
               --restart unless-stopped \
+              --log-opt max-size=50m \
+              --log-opt max-file=3 \
               --env-file ${APP_ENV} \
               -p 127.0.0.1:8787:8787 \
               ${IMAGE}:${TAG}
 
             docker ps --filter "name=${CONTAINER}" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
             docker logs --tail 50 ${CONTAINER}
+
+      # 없으면: 배포할 때마다 옛 MCP 이미지가 쌓여 디스크를 채움
+      - name: Keep the last two images
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: bash /home/hirelog/scripts/prune-old-images.sh ${{ env.IMAGE }}
