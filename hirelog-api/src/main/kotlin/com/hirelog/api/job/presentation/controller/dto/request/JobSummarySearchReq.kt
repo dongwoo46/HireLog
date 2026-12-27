@@ -13,6 +13,7 @@ import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendLevel
 import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
 
@@ -46,6 +47,8 @@ data class JobSummarySearchReq(
     val sortBy: String = "CREATED_AT_DESC",
     /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
     val recommendCategory: RecommendCategory? = null,
+    /** 강추, 추천. 비우면 가리지 않음 */
+    val recommendLevels: List<RecommendLevel>? = null,
     /** 등록일 범위(yyyy-MM-dd). 두 날짜 모두 포함한다 */
     val createdFrom: LocalDate? = null,
     val createdTo: LocalDate? = null,
@@ -120,6 +123,7 @@ data class JobSummarySearchReq(
             size = size.coerceIn(1, 100),
             sortBy = resolveSort(),
             recommendCategory = recommendCategory,
+            recommendLevels = recommendLevels.orEmpty().toSet(),
             createdFrom = createdFrom,
             createdTo = createdTo,
             postingStatus = postingStatus,

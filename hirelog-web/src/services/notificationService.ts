@@ -1,7 +1,13 @@
-﻿import { apiClient } from '../utils/apiClient';
-import type { PagedResult } from '../types/jobSummary';
+﻿import { apiClient } from "../utils/apiClient";
+import type { PagedResult } from "../types/jobSummary";
 
-export type NotificationReferenceType = 'JOB_SUMMARY' | 'USER_REQUEST' | 'SYSTEM_INCIDENT' | 'PIPELINE_RUN' | null;
+export type NotificationReferenceType =
+  | "JOB_SUMMARY"
+  | "USER_REQUEST"
+  | "SYSTEM_INCIDENT"
+  | "PIPELINE_RUN"
+  | "RECOMMENDATION"
+  | null;
 
 export interface NotificationItem {
   id: number;
@@ -21,15 +27,22 @@ export interface NotificationPageResult {
 }
 
 export const notificationService = {
-  getNotifications: async (page = 0, size = 20, isRead?: boolean): Promise<NotificationPageResult> => {
-    const response = await apiClient.get<NotificationPageResult>('/notification', {
-      params: { page, size, isRead },
-    });
+  getNotifications: async (
+    page = 0,
+    size = 20,
+    isRead?: boolean,
+  ): Promise<NotificationPageResult> => {
+    const response = await apiClient.get<NotificationPageResult>(
+      "/notification",
+      {
+        params: { page, size, isRead },
+      },
+    );
     return response.data;
   },
 
   markAsRead: async (notificationIds: number[]): Promise<void> => {
     if (!notificationIds.length) return;
-    await apiClient.patch('/notification/read', notificationIds);
+    await apiClient.patch("/notification/read", notificationIds);
   },
 };

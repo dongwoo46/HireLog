@@ -143,6 +143,18 @@ class VectorRunnerTest(unittest.TestCase):
 
         self.assertEqual(self.fetch.call_args.args[3], {1, 2})
 
+    def test_읽을_공고가_남아_있으면_200건마다_점수를_매기게_한다(self):
+        numbers = iter(range(1000, 0, -1))
+        batches = [[target(next(numbers)) for _ in range(50)] for _ in range(8)]
+        self.fetch.side_effect = [*batches, []]
+        saved = []
+
+        vector_runner.run_vectors("dsn", lambda: saved.append(self.save.call_count))
+
+        # 마지막 묶음까지 읽은 뒤의 점수는 스케줄러가 이어서 매김
+        self.assertEqual(saved, [200])
+        self.assertEqual(self.finished()[1]["saved"], 400)
+
     def test_실패가_계속되면_회차를_멈춘다(self):
         numbers = iter(range(1000, 0, -1))
         self.fetch.side_effect = lambda *_: [target(next(numbers)) for _ in range(10)]

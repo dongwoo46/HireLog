@@ -10,6 +10,7 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.view.JobSummaryAdminView
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
+import com.hirelog.api.recommend.domain.RecommendationBoard
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -43,13 +44,28 @@ class JobSummaryReadService(
     ): JobSummarySearchResult {
         val isRecommended = query.sortBy == SortBy.RECOMMENDED
         if (memberId == null) {
-            if (query.conditions.needsMember || isRecommended) throw BusinessException(BusinessErrorCode.LOGIN_REQUIRED)
+            if (query.conditions.needsMember || isRecommended ||
+                query.recommendLevels.isNotEmpty()
+            ) {
+                throw BusinessException(BusinessErrorCode.LOGIN_REQUIRED)
+            }
             return searchPort.search(conditionResolver.resolve(query, null))
         }
         val resolved = conditionResolver.resolve(query, memberId)
         if (isRecommended) return recommendedReader.search(resolved, memberId)
-        val result = searchPort.search(resolved)
-        return result.copy(items = cardReader.attach(result.items, memberId, recommendationReader.readLatest(memberId)))
+        val board = recommendationReader.readLatest(memberId)
+        val result = searchPort.search(withLevels(resolved, board))
+        return result.copy(items = cardReader.attach(result.items, memberId, board))
+    }
+
+    private fun withLevels(
+        query: JobSummarySearchQuery,
+        board: RecommendationBoard,
+    ): JobSummarySearchQuery {
+        if (query.recommendLevels.isEmpty()) return query
+        val chosen = board.idsAt(query.recommendLevels)
+        val include = query.postingIds.include?.intersect(chosen) ?: chosen
+        return query.copy(postingIds = query.postingIds.copy(include = include))
     }
 
     fun searchTechStacks(

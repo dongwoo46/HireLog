@@ -10,10 +10,16 @@ import type {
   RatingFilter,
   SalesRange,
 } from "../types/jobSummary";
-import { RECOMMEND_CATEGORIES } from "../types/recommendation.ts";
+import {
+  RECOMMEND_CATEGORIES,
+  type RecommendLevel,
+} from "../types/recommendation.ts";
 
-const DEFAULT_SORT = "CREATED_AT_DESC";
+export const LATEST_SORT = "CREATED_AT_DESC";
+export const DEADLINE_SORT = "DEADLINE_ASC";
 export const RECOMMENDED_SORT = "RECOMMENDED";
+/** 목록은 로그인해야 열려 추천순으로 시작. 점수가 없으면 서버가 새 공고부터 줌 */
+const DEFAULT_SORT = RECOMMENDED_SORT;
 
 const splitCsv = (raw: string | null): string[] | undefined => {
   const items = (raw || "")
@@ -65,6 +71,10 @@ export const EMPLOYEE_RANGES: readonly EmployeeRange[] = [
   "FROM_50",
   "FROM_300",
   "FROM_1000",
+];
+export const RECOMMEND_LEVELS: readonly RecommendLevel[] = [
+  "STRONG",
+  "RECOMMENDED",
 ];
 export const SALES_RANGES: readonly SalesRange[] = [
   "UNDER_10B",
@@ -118,7 +128,45 @@ export const parseSearchParams = (
       params.get("recommendCategory"),
       RECOMMEND_CATEGORIES,
     ),
+    recommendLevels: pickAll(params.get("recommendLevels"), RECOMMEND_LEVELS),
   };
+};
+
+/** 서버가 실제로 쓰는 순서. 줄 세울 수 없는 조건이면 최신순으로 바꿈(JobSummarySearchReq.resolveSort) */
+export const usedSort = ({
+  sortBy = DEFAULT_SORT,
+  postingStatus,
+  deadline,
+}: JobSummarySearchReq): string => {
+  const cannotSort =
+    (sortBy === RECOMMENDED_SORT && postingStatus === "CLOSED") ||
+    (sortBy === DEADLINE_SORT && deadline === "OPEN_ENDED");
+  return cannotSort ? LATEST_SORT : sortBy;
+};
+
+/** 고른 순서로 줄 세울 수 없는 조건은 함께 지움 */
+export const withSort = (
+  req: JobSummarySearchReq,
+  sortBy: string,
+): JobSummarySearchReq => {
+  const next = { ...req, sortBy, recommendCategory: undefined };
+  return usedSort(next) === sortBy
+    ? next
+    : { ...next, postingStatus: undefined, deadline: undefined };
+};
+
+/** 다른 직군의 직무가 남아 결과가 비지 않게 직무를 비움 */
+export const withJobGroup = (
+  req: JobSummarySearchReq,
+  jobGroup?: JobGroup,
+): JobSummarySearchReq => ({ ...req, jobGroup, positionNames: undefined });
+
+/** 고른 값이 있으면 빼고 없으면 더함. 하나도 없으면 조건을 지움 */
+export const toggled = <T>(chosen: T[] = [], value: T): T[] | undefined => {
+  const next = chosen.includes(value)
+    ? chosen.filter((item) => item !== value)
+    : [...chosen, value];
+  return next.length > 0 ? next : undefined;
 };
 
 export const toSearchParams = (req: JobSummarySearchReq): URLSearchParams => {

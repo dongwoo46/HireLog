@@ -11,9 +11,13 @@ import {
   isDateRangeInvalid,
   JOB_GROUPS,
   RATING_FILTERS,
+  RECOMMEND_LEVELS,
   REGIONS,
   SALES_RANGES,
+  toggled,
+  withJobGroup,
 } from "../../utils/jobSearchFilter";
+import { LEVEL_LABELS } from "../../utils/recommendation";
 import { FilterGroup } from "../common/FilterGroup";
 import { ToggleChip } from "../common/ToggleChip";
 import { DateFilter } from "./DateFilter";
@@ -34,6 +38,7 @@ const YEARS = [0, 1, 2, 3, 4, 5, 6];
 const MAX_OPTIONS = 12;
 
 type ListKey =
+  | "recommendLevels"
   | "interestLevels"
   | "ratings"
   | "positionNames"
@@ -58,17 +63,11 @@ const ListChips = ({
   options: readonly { value: string; label: string }[];
 }) => {
   const chosen = (req[field] as string[] | undefined) ?? [];
-  const toggle = (value: string) => {
-    const next = chosen.includes(value)
-      ? chosen.filter((item) => item !== value)
-      : [...chosen, value];
-    onChange({ ...req, [field]: next.length > 0 ? next : undefined });
-  };
   return options.map(({ value, label }) => (
     <ToggleChip
       key={value}
       selected={chosen.includes(value)}
-      onClick={() => toggle(value)}
+      onClick={() => onChange({ ...req, [field]: toggled(chosen, value) })}
     >
       {label}
     </ToggleChip>
@@ -134,6 +133,14 @@ const StatusGroup = ({ req, onChange }: Props) => {
 
 const MemberGroups = ({ req, onChange }: Props) => (
   <>
+    <FilterGroup title="추천 단계">
+      <ListChips
+        req={req}
+        onChange={onChange}
+        field="recommendLevels"
+        options={labeled(RECOMMEND_LEVELS, LEVEL_LABELS)}
+      />
+    </FilterGroup>
     <FilterGroup title="관심 회사">
       <ListChips
         req={req}
@@ -153,14 +160,13 @@ const MemberGroups = ({ req, onChange }: Props) => (
   </>
 );
 
-/** 직군을 바꾸면 다른 직군의 직무가 남아 결과가 비지 않게 직무를 비움 */
 const JobGroupGroup = ({ req, onChange }: Props) => (
   <FilterGroup title="직군">
     {[undefined, ...JOB_GROUPS].map((jobGroup) => (
       <ToggleChip
         key={jobGroup ?? "ALL"}
         selected={req.jobGroup === jobGroup}
-        onClick={() => onChange({ ...req, jobGroup, positionNames: undefined })}
+        onClick={() => onChange(withJobGroup(req, jobGroup))}
       >
         {jobGroup ? JOB_GROUP_LABELS[jobGroup] : "전체"}
       </ToggleChip>

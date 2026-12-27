@@ -5,7 +5,7 @@
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 
 import numpy as np
 import psycopg
@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 MIN_AVAILABLE_MB = 1500
 
 _BATCH_SIZE = 50
+# 첫 회차 1,032건에 17분(26-12-28 운영). 이만큼 읽을 때마다 점수를 매겨 새 공고의 추천을 먼저 보임
+_CHUNK_SIZE = 200
 # 이만큼 실패하면 공고가 아니라 모델이나 DB 의 문제로 봄
 _MAX_FAILED = 20
 # 공고 하나의 글이나 값 때문에 나는 오류. 연결이 끊긴 것은 여기에 넣지 않음
@@ -68,8 +70,12 @@ class VectorResult:
         return dict(self.__dict__)
 
 
-def run_vectors(dsn: str) -> None:
-    """벡터가 없는 공고를 모두 계산. 계산할 공고가 없으면 기록 없이 끝냄."""
+def run_vectors(dsn: str, on_chunk: Callable[[], None] = lambda: None) -> None:
+    """
+    벡터가 없는 공고를 모두 계산. 계산할 공고가 없으면 기록 없이 끝냄
+
+    on_chunk 는 읽을 공고가 남은 채 _CHUNK_SIZE 건을 저장할 때마다 부름
+    """
     targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE)
     if not targets:
         resolve_incidents(dsn, JOB_NAME, ALL_INCIDENTS)
@@ -82,7 +88,7 @@ def run_vectors(dsn: str) -> None:
     )
     started = time.monotonic()
     if not result.is_memory_low:
-        _compute_safely(dsn, targets, result)
+        _compute_safely(dsn, targets, result, on_chunk)
     result.seconds = round(time.monotonic() - started)
     result.peak_memory_mb = peak_memory_mb()
 
@@ -93,17 +99,26 @@ def run_vectors(dsn: str) -> None:
 
 
 def _compute_safely(
-    dsn: str, targets: List[VectorTarget], result: VectorResult
+    dsn: str,
+    targets: List[VectorTarget],
+    result: VectorResult,
+    on_chunk: Callable[[], None],
 ) -> None:
     try:
-        _compute(dsn, targets, result)
+        _compute(dsn, targets, result, on_chunk)
     except (psycopg.Error, OSError, RuntimeError, ValueError) as exc:
         result.error_type = type(exc).__name__
         log_error(logger, "[RECOMMEND_VECTOR_FAILED]", exc)
 
 
-def _compute(dsn: str, targets: List[VectorTarget], result: VectorResult) -> None:
+def _compute(
+    dsn: str,
+    targets: List[VectorTarget],
+    result: VectorResult,
+    on_chunk: Callable[[], None],
+) -> None:
     encode = load_encoder()
+    next_chunk = _CHUNK_SIZE
     # 저장하지 못한 공고가 계속 앞에 나와 나머지를 막지 않게 뺌
     seen: Set[int] = set()
     while targets and len(result.failed) < _MAX_FAILED:
@@ -114,6 +129,9 @@ def _compute(dsn: str, targets: List[VectorTarget], result: VectorResult) -> Non
                 break
         _note_memory(result)
         targets = fetch_vector_targets(dsn, MODEL_KEY, _BATCH_SIZE, seen)
+        if targets and result.saved >= next_chunk:
+            next_chunk = result.saved + _CHUNK_SIZE
+            on_chunk()
     if targets:
         result.error_type = "TooManyFailures"
 

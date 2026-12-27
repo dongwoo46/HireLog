@@ -7,6 +7,7 @@
 import type {
   RankingView,
   RecommendCategory,
+  RecommendLevel,
   Recommendation,
 } from "./recommendation";
 
@@ -99,6 +100,7 @@ export interface JobSummarySearchReq {
   sortBy?: string; // e.g., "CREATED_AT_DESC"
   /** 추천순에서 줄 세울 카테고리. 비우면 종합 */
   recommendCategory?: RecommendCategory;
+  recommendLevels?: RecommendLevel[];
   cursor?: string;
   size?: number;
   isSaved?: boolean;

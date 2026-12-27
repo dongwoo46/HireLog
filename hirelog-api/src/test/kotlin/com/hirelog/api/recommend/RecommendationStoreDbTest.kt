@@ -119,6 +119,16 @@ class RecommendationStoreDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("연차가 많이 모자란 공고인지를 마지막 점수와 함께 읽는다")
+    fun readsShortYears() {
+        score(0.2, first)
+        assertThat(store.findScores(memberId, first).single().isShortOfYears).isFalse()
+
+        jdbc.update("UPDATE recommend_prediction SET readiness = '{\"isReady\": false, \"shortYears\": 3}'")
+        assertThat(store.findScores(memberId, first).single().isShortOfYears).isTrue()
+    }
+
+    @Test
     @DisplayName("근거는 고른 공고만 그 시각까지의 마지막 것을 읽고, 다른 회원의 것은 읽지 않는다")
     fun readsReasons() {
         score(0.2, first)

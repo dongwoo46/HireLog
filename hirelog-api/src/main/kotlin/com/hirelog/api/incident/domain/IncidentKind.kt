@@ -22,4 +22,7 @@ enum class IncidentKind(
 
     /** 추천에 쓸 공고와 회사 값을 계산하지 못함. 매시 30분에 다시 시도하고 성공하면 닫음 */
     RECOMMEND_FEATURE_FAILED("recommend-feature"),
+
+    /** «지금 계산» 을 수집기가 집어 가지 않거나 끝내지 못함. 밀린 요청이 없어지면 닫음 */
+    RECOMMEND_REQUEST_DELAYED("recommend-request"),
 }

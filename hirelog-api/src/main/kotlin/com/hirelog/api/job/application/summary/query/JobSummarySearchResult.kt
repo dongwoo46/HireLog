@@ -29,6 +29,8 @@ data class JobSummarySearchResult(
 data class RankingView(
     /** 순위를 마지막으로 확인한 시각. 바뀐 점수가 없어도 새로워짐. 계산한 적이 없으면 null */
     val computedAt: LocalDateTime?,
+    /** 이 시각까지의 점수로 줄 세움. 계산한 적이 없으면 null */
+    val rankedUntil: LocalDateTime? = null,
     /** 목록을 내리는 사이 점수나 비중이 바뀜 */
     @get:JsonProperty("isOutdated")
     val isOutdated: Boolean,

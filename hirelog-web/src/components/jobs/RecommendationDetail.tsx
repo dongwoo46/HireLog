@@ -5,6 +5,7 @@ import type { CategoryScore } from "../../types/recommendation";
 import {
   CATEGORY_LABELS,
   describeCategory,
+  lacksInfo,
   readinessLabel,
 } from "../../utils/recommendation";
 import { RecommendLevelBadge } from "./RecommendationReasons";
@@ -57,6 +58,8 @@ export const RecommendationDetail = ({
     queryKey: ["recommendation", jobSummaryId],
     queryFn: () => recommendationService.getPosting(jobSummaryId),
     enabled: isAuthenticated,
+    // 앞서 연 뒤 다시 계산됐을 수 있음
+    refetchOnMount: "always",
   });
 
   if (isError) {
@@ -83,6 +86,11 @@ export const RecommendationDetail = ({
             </span>
           )}
         </div>
+        {lacksInfo(data) && (
+          <p className="text-sm text-gray-600">
+            회사 정보가 적어 순위가 정확하지 않을 수 있어요.
+          </p>
+        )}
         <ul className="space-y-3">
           {data.categories.map((item) => (
             <CategoryRow key={item.category} item={item} />

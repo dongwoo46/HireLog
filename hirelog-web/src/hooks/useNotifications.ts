@@ -8,9 +8,10 @@ const REFRESH_EVENTS = [
   "JOB_SUMMARY_COMPLETED",
   "JOB_SUMMARY_FAILED",
   "JOB_SUMMARY_DUPLICATE",
+  "RECOMMEND_COMPUTED",
 ];
 
-/** 로그인한 사용자의 최근 알림 20건. 공고 등록 결과가 오면 다시 읽음 */
+/** 로그인한 사용자의 최근 알림 20건. 공고 등록이나 추천 계산이 끝나면 다시 읽음 */
 export function useNotifications() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);

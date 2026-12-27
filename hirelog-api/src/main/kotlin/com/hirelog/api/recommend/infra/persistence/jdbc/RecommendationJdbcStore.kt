@@ -34,6 +34,7 @@ class RecommendationJdbcStore(
         private const val FIND_SCORES_SQL = """
             SELECT DISTINCT ON (prediction.job_summary_id)
                    prediction.job_summary_id, prediction.scores::text AS scores, posting.position_category_name,
+                   prediction.readiness ->> 'shortYears' IS NOT NULL AS is_short_of_years,
                    posting.posting_status = 'OPEN' AND (posting.closed_date IS NULL OR posting.closed_date >= ?) AS is_open
               FROM recommend_prediction prediction
               JOIN job_summary posting ON posting.id = prediction.job_summary_id AND posting.is_active
@@ -99,6 +100,7 @@ class RecommendationJdbcStore(
             jobGroup = row.getString("position_category_name").let { name -> JobGroup.entries.find { name in it.categoryNames } },
             isOpen = row.getBoolean("is_open"),
             scores = objectMapper.readValue(row.getString("scores")),
+            isShortOfYears = row.getBoolean("is_short_of_years"),
         )
 
     private fun toReason(row: ResultSet) =

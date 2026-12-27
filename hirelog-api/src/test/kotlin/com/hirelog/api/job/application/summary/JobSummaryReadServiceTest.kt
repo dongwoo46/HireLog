@@ -9,8 +9,12 @@ import com.hirelog.api.job.application.summary.query.JobSummarySearchQuery
 import com.hirelog.api.job.application.summary.query.JobSummarySearchResult
 import com.hirelog.api.job.application.summary.query.PostingIdFilter
 import com.hirelog.api.job.application.summary.query.RatingFilter
+import com.hirelog.api.job.domain.type.JobGroup
 import com.hirelog.api.member.application.port.MemberQuery
 import com.hirelog.api.recommend.application.ranking.RecommendationReader
+import com.hirelog.api.recommend.domain.PostingScore
+import com.hirelog.api.recommend.domain.RecommendCategory
+import com.hirelog.api.recommend.domain.RecommendLevel
 import com.hirelog.api.recommend.domain.RecommendWeights
 import com.hirelog.api.recommend.domain.RecommendationBoard
 import com.hirelog.api.relation.application.jobpreference.JobPreference
@@ -124,6 +128,27 @@ class JobSummaryReadServiceTest {
             assertThat(service.search(query, memberId = 7L)).isEqualTo(found)
             assertThatThrownBy { service.search(query, memberId = null) }.isInstanceOf(BusinessException::class.java)
             verify(exactly = 0) { searchPort.search(any()) }
+        }
+
+        @Test
+        @DisplayName("다른 정렬에서도 고른 추천 단계의 공고만, 다른 조건과 함께 찾는다")
+        fun filtersByLevel() {
+            val scores = (1L..20L).map { PostingScore(it, JobGroup.DEVELOPMENT, true, mapOf(RecommendCategory.GROWTH to it / 20.0)) }
+            val scored = RecommendationBoard(LocalDateTime.now(), RecommendWeights.DEFAULT, scores)
+            val query = JobSummarySearchQuery(recommendLevels = RecommendLevel.entries.toSet())
+            val searched = mutableListOf<JobSummarySearchQuery>()
+            every { recommendations.readLatest(7L) } returns scored
+            every { searchPort.search(capture(searched)) } returns searchResultOf()
+            every { cardReader.attach(emptyList(), 7L, scored) } returns emptyList()
+
+            every { idResolver.resolve(any(), 7L) } returns PostingIdFilter(exclude = setOf(9L))
+            service.search(query, memberId = 7L)
+            every { idResolver.resolve(any(), 7L) } returns PostingIdFilter(include = setOf(1L, 20L))
+            service.search(query, memberId = 7L)
+
+            assertThat(searched[0].postingIds).isEqualTo(PostingIdFilter(include = setOf(17L, 18L, 19L, 20L), exclude = setOf(9L)))
+            assertThat(searched[1].postingIds.include).containsExactly(20L)
+            assertThatThrownBy { service.search(query, memberId = null) }.isInstanceOf(BusinessException::class.java)
         }
 
         @Test

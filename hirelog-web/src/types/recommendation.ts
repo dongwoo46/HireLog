@@ -76,16 +76,37 @@ export interface Readiness {
 
 /** 나에게만 보이는 추천 단계와 이유 */
 export interface Recommendation {
-  level?: "STRONG" | "RECOMMENDED" | null;
+  level?: RecommendLevel | null;
   total: number;
   categories: CategoryScore[];
   readiness: Readiness;
+}
+
+export type RecommendLevel = "STRONG" | "RECOMMENDED";
+
+/** «지금 계산» 의 상태 */
+export interface RecommendCompute {
+  hasProfile: boolean;
+  /** 누른 적이 없으면 없음 */
+  status?: "WAITING" | "RUNNING" | "SUCCEEDED" | "FAILED" | null;
+  requestedAt?: string | null;
+  finishedAt?: string | null;
+  /** 오래 기다려도 처리되지 않음 */
+  isDelayed: boolean;
+  /** 누른 뒤 순위가 바뀌었는지 */
+  isChanged: boolean;
+  /** 지금 순위의 시각. 목록의 것보다 새것이면 목록이 옛 순위 */
+  rankedUntil?: string | null;
+  /** 글을 읽은 공고 수. 계산 중일 때만 */
+  progress?: { done: number; total: number } | null;
 }
 
 /** 추천순 목록에만 있음 */
 export interface RankingView {
   /** 순위를 마지막으로 확인한 시각. 계산한 적이 없으면 null */
   computedAt?: string | null;
+  /** 이 시각까지의 점수로 줄 세움 */
+  rankedUntil?: string | null;
   isOutdated: boolean;
   /** 배우는 데 쓴 내 평점 수 */
   ratingCount: number;

@@ -11,6 +11,7 @@ function targetPath({ referenceType, referenceId }: NotificationItem) {
     return `/requests/${referenceId}`;
   if (referenceType === "SYSTEM_INCIDENT" || referenceType === "PIPELINE_RUN")
     return "/admin?tab=incidents";
+  if (referenceType === "RECOMMENDATION") return "/jd?sortBy=RECOMMENDED";
   return null;
 }
 

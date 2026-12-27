@@ -22,6 +22,11 @@ enum class BusinessErrorCode(
         code = "CAREER_PROFILE_TOO_LARGE",
         defaultMessage = "커리어 파일이 6MB보다 커요.",
     ),
+    CAREER_PROFILE_REQUIRED(
+        status = HttpStatus.CONFLICT,
+        code = "CAREER_PROFILE_REQUIRED",
+        defaultMessage = "추천을 계산하려면 커리어 파일이 필요해요.",
+    ),
     PENSION_SEARCH_UNAVAILABLE(
         status = HttpStatus.SERVICE_UNAVAILABLE,
         code = "PENSION_SEARCH_UNAVAILABLE",

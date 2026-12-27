@@ -3,6 +3,8 @@ import {
   COMPANY_SIZE_LABELS,
   positionLabelOf,
 } from "../../types/jobSummary.ts";
+import type { RecommendLevel } from "../../types/recommendation";
+import { LEVEL_LABELS } from "../../utils/recommendation.ts";
 import { DOMAIN_LABELS } from "./domainLabels.ts";
 
 type Labels = Record<string, string>;
@@ -61,6 +63,10 @@ export interface AppliedFilter {
 }
 
 const LISTS: [keyof JobSummarySearchReq, (value: string) => string][] = [
+  [
+    "recommendLevels",
+    (value) => `추천 단계: ${LEVEL_LABELS[value as RecommendLevel]}`,
+  ],
   ["interestLevels", (value) => `관심 회사: ${INTEREST_LABELS[value]}`],
   ["ratings", (value) => `평점: ${RATING_LABELS[value]}`],
   ["positionNames", positionLabelOf],

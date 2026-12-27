@@ -41,6 +41,7 @@ const TYPE_LABELS: Record<string, string> = {
   POSTING_UPDATE_FAILED: "공고 갱신 실패",
   SEARCH_INDEX_INIT_FAILED: "검색 색인 준비 실패",
   RECOMMEND_FEATURE_FAILED: "추천 재료 계산 실패",
+  RECOMMEND_REQUEST_DELAYED: "«지금 계산» 처리 안 됨",
   VECTOR_FAILED: "공고 벡터 계산 실패",
   VECTOR_CRASHED: "공고 벡터 계산 강제 종료",
   MEMORY_LOW: "서버 메모리 부족",
