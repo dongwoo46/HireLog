@@ -19,7 +19,6 @@ PAYLOAD = {"info": {"name": "가"}, "summary": None}
 
 
 class CompanyRunnerTest(unittest.TestCase):
-
     def setUp(self):
         self.save = self._patch("save_company")
         self.fail_company = self._patch("record_company_failure", return_value=1)
@@ -59,6 +58,13 @@ class CompanyRunnerTest(unittest.TestCase):
         self.assertEqual(self.collect.call_args.args[0], [URL, OTHER_URL])
         self.save.assert_any_call("dsn", TARGETS[0], PAYLOAD)
         self.assertEqual(result.saved, 2)
+
+    def test_이름을_모르는_등록_회사는_페이지의_이름으로_저장한다(self):
+        self.targets.return_value = [CompanyTarget("7", "")]
+
+        self.run_companies()
+
+        self.save.assert_called_once_with("dsn", CompanyTarget("7", "가"), PAYLOAD)
 
     def test_한_회사가_실패해도_다음_회사를_저장한다(self):
         for error in (DetailParseError("broken"), psycopg.DataError("bad")):

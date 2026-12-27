@@ -13,7 +13,7 @@ class CompanyInterestJdbcCommand(
     companion object {
         private const val UPSERT_SQL = """
             INSERT INTO member_company_interest (member_id, company_profile_id, level, created_at, updated_at)
-            SELECT ?, profile.id, ?, ?, ? FROM company_profile profile WHERE profile.id = ?
+            SELECT ?, profile.id, ?, ?, ? FROM company_profile profile WHERE profile.id = ? AND profile.platform = 'WANTED'
             ON CONFLICT (member_id, company_profile_id)
             DO UPDATE SET level = EXCLUDED.level, updated_at = EXCLUDED.updated_at
         """

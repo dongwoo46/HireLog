@@ -1,75 +1,10 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { JobSummaryCard } from "../components/JobSummaryCard";
-import { RatingForm } from "../components/jobs/rating/RatingForm";
-import { useShownEvents } from "../hooks/useJobEvents";
+import { RatingStep } from "../components/jobs/rating/RatingStep";
 import { useRatingQueue } from "../hooks/useRatingQueue";
-import type { JobRating } from "../types/jobCard";
-import type { JobSummaryView, RatingQueueView } from "../types/jobSummary";
-import { openingPath } from "../utils/jobOpening";
-
-const EMPTY_RATING: JobRating = {
-  total: 0,
-  aspects: {},
-  reasons: {},
-  source: "FIRST_ROUND",
-};
-
-interface StepProps {
-  posting: JobSummaryView;
-  isSaving: boolean;
-  onSkip: () => void;
-  onRate: (id: number, rating: JobRating) => void;
-}
-
-const RatingStep = ({ posting, isSaving, onSkip, onRate }: StepProps) => {
-  const [rating, setRating] = useState(EMPTY_RATING);
-  const observe = useShownEvents({ screen: "RATING" });
-  return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <div className="min-w-0">
-        <div ref={observe} data-job-id={posting.id} data-position={0}>
-          <JobSummaryCard
-            summary={posting}
-            openedFrom={{ screen: "RATING" }}
-            canRate={false}
-          />
-        </div>
-        <Link
-          to={openingPath(posting.id, { screen: "RATING" })}
-          target="_blank"
-          className="mt-3 inline-block text-sm font-semibold text-[#1f7f7b] underline"
-        >
-          새 창에서 전체 내용 보기
-        </Link>
-      </div>
-      <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-5">
-        <RatingForm rating={rating} onChange={setRating} />
-        <div className="sticky bottom-0 mt-5 flex justify-between bg-white py-3">
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={onSkip}
-            className="min-h-11 rounded-xl border border-gray-300 px-5 text-sm font-bold text-gray-700"
-          >
-            건너뛰기
-          </button>
-          <button
-            type="button"
-            disabled={isSaving || rating.total === 0}
-            onClick={() => onRate(posting.id, rating)}
-            className="min-h-11 rounded-xl bg-[#4CDFD5] px-6 text-sm font-bold text-[#083a37] disabled:opacity-50"
-          >
-            저장하고 다음
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
+import type { RatingQueueView } from "../types/jobSummary";
 
 const Progress = ({ queue }: { queue: RatingQueueView }) => (
-  <div className="mb-6">
+  <div className="mb-5">
     <div className="flex items-end justify-between">
       <h1 className="text-xl font-bold text-gray-900">이어서 평가하기</h1>
       <span className="text-sm font-semibold text-gray-600">
@@ -108,8 +43,8 @@ const JobRatingPage = () => {
   const { queue, hasFailed, isSaving, skip, rate } = useRatingQueue();
   const posting = queue?.items[0];
   return (
-    <div className="min-h-screen bg-[#F6F8FA] px-4 pb-20 pt-24 sm:px-6">
-      <div className="mx-auto max-w-5xl">
+    <div className="min-h-screen bg-[#F6F8FA] px-4 pb-40 pt-24 sm:px-6 lg:h-dvh lg:min-h-0 lg:pb-5">
+      <div className="mx-auto max-w-6xl lg:flex lg:h-full lg:flex-col">
         {hasFailed && (
           <p className="py-24 text-center text-sm text-gray-500">
             공고를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.

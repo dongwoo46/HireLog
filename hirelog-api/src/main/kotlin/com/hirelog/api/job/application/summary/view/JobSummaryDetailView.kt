@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.hirelog.api.job.domain.type.CareerType
 import com.hirelog.api.job.domain.type.PostingStatus
 import com.hirelog.api.relation.domain.model.JobRating
+import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -67,6 +68,9 @@ data class JobSummaryDetailView(
     val memberJobSummaryId: Long? = null,
     val memberSaveType: String? = null,
     val rating: JobRating? = null,
+    // 수집한 회사(company_profile)와 내 관심 단계. 로그인했을 때만
+    val companyProfileId: Long? = null,
+    val interestLevel: CompanyInterestLevel? = null,
     val createdAt: LocalDateTime = LocalDateTime.now(),
     @JsonIgnore
     val postingStatus: PostingStatus = PostingStatus.OPEN,

@@ -23,6 +23,7 @@ import psycopg
 from crawl.candidate_repository import fetch_detail_targets
 from crawl.company_repository import fetch_company_targets
 from crawl.database import read_dsn
+from crawl.gov_repository import seed_chosen_companies
 from crawl.gov_runner import GovSource, run_gov_source
 from crawl.gov_sources import GOV_SOURCES
 from crawl.main import EXIT_OK, run
@@ -77,8 +78,19 @@ def run_hourly(read_lists: bool) -> int:
     try:
         return run_scheduled(read_lists)
     finally:
+        _seed_chosen_safely()
         for source in GOV_SOURCES:
             _run_gov_safely(source)
+
+
+def _seed_chosen_safely() -> None:
+    """고른 사업장이 있어야 국민연금과 벤처가 읽음. 실패해도 정부 회차는 돔"""
+    try:
+        dsn = read_dsn()
+        if dsn:
+            seed_chosen_companies(dsn)
+    except (psycopg.Error, ValueError) as exc:
+        _log_error_type("[GOV_SEED_FAILED]", exc)
 
 
 def _run_gov_safely(source: GovSource) -> None:

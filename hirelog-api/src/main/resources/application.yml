@@ -124,6 +124,10 @@ hirelog:
   mcp:
     member-id: ${HIRELOG_MCP_MEMBER_ID:}
 
+# 우리 회사를 국민연금 이름 검색으로 고를 때 씀. 비우면 검색이 503
+data-go-kr:
+  key: ${DATA_GO_KR_KEY:}
+
 worknet:
   api:
     key: ${WORKNET_API_KEY}

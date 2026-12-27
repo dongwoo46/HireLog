@@ -28,6 +28,13 @@ enum class RatingReason(
     GOOD_ENGINEERING(RatingAspect.CULTURE),
     LONG_HOURS(RatingAspect.CULTURE),
 
+    PROUD_NAME(RatingAspect.FAME),
+    UNKNOWN_NAME(RatingAspect.FAME),
+
+    REMOTE_OK(RatingAspect.WORK_STYLE),
+    FLEXIBLE_HOURS(RatingAspect.WORK_STYLE),
+    OFFICE_ONLY(RatingAspect.WORK_STYLE),
+
     BIGGER_SERVICE(RatingAspect.CAREER_VALUE),
     STRONGER_RESUME(RatingAspect.CAREER_VALUE),
     NO_BETTER_THAN_NOW(RatingAspect.CAREER_VALUE),
@@ -39,6 +46,13 @@ enum class RatingReason(
     FAST_GROWING(RatingAspect.GROWTH),
     GOOD_COLLEAGUES(RatingAspect.GROWTH),
     LITTLE_GROWTH(RatingAspect.GROWTH),
+
+    BIG_TRAFFIC(RatingAspect.SCALE),
+    SMALL_SCALE(RatingAspect.SCALE),
+
+    LEADS_WORK(RatingAspect.ROLE),
+    HIGHER_POSITION(RatingAspect.ROLE),
+    NARROW_ROLE(RatingAspect.ROLE),
 
     MEETS_REQUIREMENTS(RatingAspect.DOCUMENT),
     LACKS_YEARS(RatingAspect.DOCUMENT),

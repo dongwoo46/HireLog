@@ -26,31 +26,45 @@ SELECT external_id FROM company_profile
  WHERE platform = %s AND id IN ({EXCLUDED_COMPANY_IDS_SQL})
 """
 
-# 1차 필터를 통과한 공고(detail 이 있는 행)의 회사만. 이미 모은 회사는 다시 읽지 않음(사용자 결정 2026-12-27)
+# 1차 필터를 통과한 공고(detail 이 있는 행)의 회사와 회원이 등록한 지금 회사(원티드 번호). 등록한 회사가 먼저
+# 이미 모은 회사는 다시 읽지 않음(사용자 결정 2026-12-27)
 # 세 번 실패한 회사는 12시간마다 재시도. 매시간 같은 페이지를 두드리지 않기 위함
 _SELECT_TARGETS_SQL = """
-SELECT posted.external_id, posted.name
-  FROM (SELECT detail #>> '{payload,company,company_id}' AS external_id,
-               (array_agg(brand_name ORDER BY id DESC))[1] AS name,
-               max(id) AS latest_id
-          FROM crawl_candidate
-         WHERE platform = %s AND detail IS NOT NULL
-         GROUP BY 1) posted
+WITH posted AS (
+    SELECT detail #>> '{payload,company,company_id}' AS external_id,
+           (array_agg(brand_name ORDER BY id DESC))[1] AS name,
+           max(id) AS latest_id
+      FROM crawl_candidate
+     WHERE platform = %s AND detail IS NOT NULL
+     GROUP BY 1
+), registered AS (
+    SELECT DISTINCT current_company_external_id AS external_id
+      FROM member_job_preference
+     WHERE current_company_external_id IS NOT NULL AND current_company_workplace IS NULL
+), wanted AS (
+    SELECT external_id, COALESCE(posted.name, '') AS name, posted.latest_id,
+           registered.external_id IS NOT NULL AS is_registered
+      FROM posted
+      FULL JOIN registered USING (external_id)
+)
+SELECT wanted.external_id, wanted.name
+  FROM wanted
   LEFT JOIN company_profile profile
-    ON profile.platform = %s AND profile.external_id = posted.external_id
+    ON profile.platform = %s AND profile.external_id = wanted.external_id
   LEFT JOIN company_source_data data
     ON data.company_profile_id = profile.id AND data.source = %s
- WHERE posted.external_id ~ '^[0-9]+$'
+ WHERE wanted.external_id ~ '^[0-9]+$'
    AND (data.id IS NULL
         OR (data.status = 'PENDING'
             AND (data.attempt_count < 3
                  OR data.updated_at < timezone('Asia/Seoul', now()) - interval '12 hours')))
- ORDER BY COALESCE(data.attempt_count, 0), posted.latest_id DESC
+ ORDER BY wanted.is_registered DESC, COALESCE(data.attempt_count, 0), wanted.latest_id DESC NULLS LAST
  LIMIT %s
 """
 _UPSERT_PROFILE_SQL = """
 INSERT INTO company_profile (platform, external_id, name) VALUES (%s, %s, %s)
-ON CONFLICT (platform, external_id) DO UPDATE SET name = EXCLUDED.name
+ON CONFLICT (platform, external_id) DO UPDATE
+   SET name = COALESCE(NULLIF(EXCLUDED.name, ''), company_profile.name)
 RETURNING id
 """
 _SAVE_SQL = """
@@ -96,7 +110,7 @@ def fetch_excluded_companies(dsn: str) -> Set[str]:
 
 
 def fetch_company_targets(dsn: str, limit: int) -> List[CompanyTarget]:
-    """아직 모으지 않은 회사. 최근 공고의 회사 먼저, 실패한 회사는 뒤로."""
+    """아직 모으지 않은 회사. 등록한 회사, 최근 공고의 회사 순서. 실패한 회사는 뒤로."""
     platform = JobPlatform.WANTED.value
     with connect(dsn) as connection:
         rows = connection.execute(

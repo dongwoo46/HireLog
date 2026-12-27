@@ -1,3 +1,4 @@
+import type { TechPractice } from "./comparison";
 import type { CompanyMetricView } from "./jobSummary";
 
 /** EXCLUDED 는 목록에서 숨기고 더 모으지 않음 */
@@ -18,9 +19,13 @@ export type RatingAspect =
   | "DOMAIN"
   | "COMPANY"
   | "CULTURE"
+  | "FAME"
+  | "WORK_STYLE"
   | "CAREER_VALUE"
   | "PAY"
   | "GROWTH"
+  | "SCALE"
+  | "ROLE"
   | "DOCUMENT"
   | "ASSIGNMENT"
   | "INTERVIEW";
@@ -62,9 +67,12 @@ export interface JobPreference {
   skills: string[];
   wantedDomains: string[];
   avoidedDomains: string[];
+  /** 읽기만 함. 바꾸기는 current-company API */
   currentCompanyProfileId?: number | null;
   /** 원 단위 */
   baseSalary?: number | null;
+  /** 지금 회사에서 하고 있는 것 */
+  currentTechPractices: TechPractice[];
 }
 
 /** 공고를 보거나 연 화면. DIRECT 는 주소로 바로 엶 */

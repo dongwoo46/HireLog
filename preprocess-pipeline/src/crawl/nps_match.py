@@ -91,6 +91,12 @@ def search_names(name: str) -> List[str]:
     return list(dict.fromkeys(form for form in forms if form))
 
 
+def with_former_name(name: str, former_name: Optional[str]) -> str:
+    """search_names 가 지금 이름 다음에 옛 이름으로 찾게 괄호에 붙임. 겹친 괄호는 못 읽어 옛 이름의 것은 뺌"""
+    former = _PARENTHESES.sub("", _without_form(former_name or "")).strip(" ()")
+    return f"{name} ({former})" if former else name
+
+
 class _Address(NamedTuple):
     regions: FrozenSet[str]
     cities: FrozenSet[str]

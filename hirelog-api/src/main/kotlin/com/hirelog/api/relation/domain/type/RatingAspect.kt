@@ -11,13 +11,17 @@ enum class RatingAspect {
     // 원하는 회사인가
     COMPANY,
     CULTURE,
+    FAME,
+    WORK_STYLE,
 
     // 지금보다 나은가
     CAREER_VALUE,
     PAY,
     GROWTH,
+    SCALE,
+    ROLE,
 
-    // 붙을 수 있나
+    // 붙을 수 있나. 스스로 알기 어려워 화면에서 뺌(2026-12-27). 앞서 매긴 값을 읽으려고 남김
     DOCUMENT,
     ASSIGNMENT,
     INTERVIEW,

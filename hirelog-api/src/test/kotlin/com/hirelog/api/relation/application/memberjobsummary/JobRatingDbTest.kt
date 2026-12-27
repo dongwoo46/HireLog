@@ -5,6 +5,7 @@ import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
 import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.domain.type.CompanyDomain
+import com.hirelog.api.job.domain.type.TechPractice
 import com.hirelog.api.relation.application.jobevent.JobEvent
 import com.hirelog.api.relation.application.jobevent.JobEventContext
 import com.hirelog.api.relation.application.jobevent.JobEventWriteService
@@ -106,9 +107,6 @@ class JobRatingDbTest : PostgresJpaTestBase() {
             "$name@example.com",
             name,
         )
-
-    private fun insertCompany(): Long =
-        idOf("INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', '7', '예시회사') RETURNING id")
 
     private fun idOf(
         sql: String,
@@ -243,6 +241,19 @@ class JobRatingDbTest : PostgresJpaTestBase() {
         assertThat(queue.findUnrated(memberId, 40)).containsExactlyInAnyOrder(sameGroup, otherYears, otherPosition)
         assertThat(queue.countFirstRound(memberId)).isEqualTo(1)
         assertThat(queue.countFirstRound(insertMember("b"))).isZero()
+    }
+
+    @Test
+    @DisplayName("이어서 평가할 공고의 순서는 열 때마다 새로 섞는다")
+    fun shufflesQueueEveryTime() {
+        jdbc.update("UPDATE job_summary SET min_years = 1, closed_date = NULL, posting_status = 'OPEN'")
+        copyPosting("min_years = 3")
+        copyPosting("min_years = 7")
+
+        // 두 묶음의 첫 차례 둘과 둘째 차례 하나. 30번 모두 같은 순서일 확률은 거의 없음
+        val orders = List(30) { queue.findUnrated(memberId, 40) }.toSet()
+
+        assertThat(orders.size).isGreaterThan(1)
     }
 
     private fun copyPosting(change: String): Long {
@@ -392,16 +403,36 @@ class JobRatingDbTest : PostgresJpaTestBase() {
                 skills = listOf("Kotlin", "Kafka"),
                 wantedDomains = setOf(CompanyDomain.FINTECH),
                 avoidedDomains = setOf(CompanyDomain.GAME),
-                currentCompanyProfileId = insertCompany(),
                 baseSalary = 50_000_000,
+                currentTechPractices = setOf(TechPractice.CI_CD, TechPractice.MSA),
             )
         preferences.save(memberId, saved.copy(skills = listOf(" Kotlin ", "kotlin", "Kafka")))
         assertThat(preferences.get(memberId)).isEqualTo(saved)
 
         preferences.save(memberId, JobPreference(skills = listOf("Java")))
         assertThat(preferences.get(memberId)).isEqualTo(JobPreference(skills = listOf("Java")))
-        assertThatThrownBy { preferences.save(memberId, JobPreference(currentCompanyProfileId = 999_999)) }
-            .isInstanceOf(EntityNotFoundException::class.java)
+    }
+
+    @Test
+    @DisplayName("규모, 이름값, 역할, 근무 방식을 매기고, 화면에서 뺀 옛 항목의 별점도 그대로 남는다")
+    fun ratesNewAspects() {
+        val rating =
+            JobRating(
+                total = 4,
+                aspects =
+                    mapOf(
+                        RatingAspect.SCALE to 5,
+                        RatingAspect.FAME to 3,
+                        RatingAspect.ROLE to 4,
+                        RatingAspect.WORK_STYLE to 1,
+                        RatingAspect.INTERVIEW to 2,
+                    ),
+                reasons = mapOf(RatingAspect.SCALE to listOf(RatingReason.BIG_TRAFFIC)),
+            )
+        rate(rating)
+
+        val stored = query.findSavedStatesByJobSummaryIds(memberId, setOf(jobId)).getValue(jobId).rating!!
+        assertThat(stored.hasSameContent(rating)).isTrue()
     }
 
     @Test

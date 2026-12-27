@@ -63,7 +63,9 @@ class CompanyResult:
 class _CompanyVisitor:
     """한 회차의 회사 페이지 결과를 저장하고 센다."""
 
-    def __init__(self, dsn: str, targets: Dict[str, CompanyTarget], result: CompanyResult):
+    def __init__(
+        self, dsn: str, targets: Dict[str, CompanyTarget], result: CompanyResult
+    ):
         self._dsn = dsn
         self._targets = targets
         self._result = result
@@ -75,7 +77,9 @@ class _CompanyVisitor:
         target = self._targets[url]
         try:
             company = parse_wanted_company(html, int(target.external_id))
-            save_company(self._dsn, target, company.payload)
+            # 공고 없이 등록한 회사는 이름을 페이지에서 얻음
+            named = target._replace(name=target.name or company.name)
+            save_company(self._dsn, named, company.payload)
         except _BROKEN_COMPANY_ERRORS as exc:
             self.on_failure(url, exc)
             return
