@@ -195,6 +195,27 @@ class RunInChildTest(unittest.TestCase):
 
         self.assertNotIn("secret", str(logs.output))
 
+    def test_DB_설정이_틀려도_스케줄러는_시작한다(self):
+        self._patch("read_dsn", side_effect=ValueError("invalid DB port"))
+
+        with self.assertLogs("recommend.scheduler", level="ERROR"):
+            scheduler.report_interrupted()
+
+        self.close.assert_not_called()
+
+    def test_켜질_때_남은_실행을_먼저_확인하고_돌기_시작한다(self):
+        self._patch("ensure_kst", return_value=True)
+        calls = mock.Mock()
+        self._patch("report_interrupted", new=calls.report_interrupted)
+        self._patch("run_forever", new=calls.run_forever)
+
+        scheduler.run_scheduler_process(self.stop)
+
+        self.assertEqual(
+            [name for name, *_ in calls.mock_calls],
+            ["report_interrupted", "run_forever"],
+        )
+
     def test_장애를_저장하지_못해도_다음_시각을_기다린다(self):
         self.close.side_effect = psycopg.OperationalError("password=secret")
 

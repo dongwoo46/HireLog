@@ -191,7 +191,7 @@ def report_interrupted() -> None:
     """
     try:
         interrupted = [job for job in JOBS if close_open_runs(read_dsn(), job.name)]
-    except psycopg.Error as exc:
+    except (psycopg.Error, ValueError) as exc:
         log_error(logger, "[RECOMMEND_INTERRUPTED_CHECK_FAILED]", exc)
         return
     for job in interrupted:
