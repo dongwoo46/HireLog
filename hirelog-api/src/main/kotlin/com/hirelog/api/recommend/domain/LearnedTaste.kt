@@ -21,18 +21,25 @@ data class LearnedTaste(
     fun adjust(weights: RecommendWeights): RecommendWeights {
         if (!isWeightLearned) return weights
         val shares =
-            RecommendCategory.entries.associateWith { (weights.shareOf(it) + (weightShifts[it] ?: 0.0)).coerceAtLeast(0.0) }
+            RecommendCategory.entries.associateWith { category ->
+                val chosen = weights.shareOf(category)
+                // 0 으로 둔 것은 보지 않겠다는 뜻. 배운 뒤에 0 으로 바꿨을 수 있음
+                if (chosen == 0.0) 0.0 else (chosen + (weightShifts[category] ?: 0.0)).coerceAtLeast(chosen * KEPT_SHARE)
+            }
         val whole = shares.values.sum()
         return RecommendWeights(shares.mapValues { (_, share) -> (share / whole * PERCENT).roundToInt() })
     }
 
-    /** 평점이 적으면 예상이 평균 쪽으로 모여 믿을 수 없으므로 null */
+    /** 평점이 적으면 예상이 평균 쪽으로 모여 믿을 수 없으므로 null. 되돌렸으면 처음 점수에 맞춘 식 */
     fun expectStars(total: Double): Double? =
-        if (isUsed && ratingCount >= MIN_RATINGS) intercept + slope * (total - RecommendationBoard.MIDDLE) else null
+        if (ratingCount >= MIN_RATINGS) intercept + slope * (total - RecommendationBoard.MIDDLE) else null
 
     companion object {
         const val MIN_RATINGS = 30
         private const val PERCENT = 100
+
+        // 배워도 정한 비중의 이만큼은 남김. 수집기 taste_model.py 의 _KEPT_SHARE 와 같은 값
+        private const val KEPT_SHARE = 0.25
     }
 }
 

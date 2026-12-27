@@ -103,7 +103,7 @@ test("근거를 사람이 읽는 말로 바꾼다", () => {
 test("내 별점이 움직인 만큼을 따로 적고, 공고의 사실은 바꾸지 않는다", () => {
   const cases: [CategoryScore, string][] = [
     [
-      score("DIRECTION", 0.4, { learned: -0.4 }),
+      score("DIRECTION", 0.4, { learned: -0.1, startHigh: true }),
       "관심 공고와 하는 일이 비슷함, 내 별점으로 내림",
     ],
     [

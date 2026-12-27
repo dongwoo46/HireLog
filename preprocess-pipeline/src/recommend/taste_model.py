@@ -28,6 +28,8 @@ _MIN_SPREAD = 0.02
 _HABIT = 0.5
 # 비중을 100 중 8 만큼은 다르게 볼 수 있다고 둠
 _WEIGHT_SPREAD = 0.08
+# 배워도 정한 비중의 이만큼은 남김. 모두 0 이 되거나 한 카테고리로 쏠리지 않게 함. LearnedTaste.kt 와 같은 값
+_KEPT_SHARE = 0.25
 _HALF_LIFE_DAYS = 90
 _SECONDS_PER_DAY = 86_400
 _SAME_COMPANY = 0.5
@@ -371,7 +373,8 @@ class _Solution:
 
     def taste(self, space: TasteSpace, weighing: _Weighing, rated: np.ndarray) -> Taste:
         shifts = weighing.freedom * (self._parts.weight_mix.T @ self._alpha)
-        weighed = (weighing.share + shifts).clip(0)
+        shifts = np.maximum(shifts, (_KEPT_SHARE - 1) * weighing.share)
+        weighed = weighing.share + shifts
         whole = float(weighed.sum())
         difference, uncertainty = self._read(space, weighing)
         scores = self._add(space.start, difference, rated)

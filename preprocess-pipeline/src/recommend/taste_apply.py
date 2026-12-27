@@ -37,7 +37,8 @@ def apply_taste(
     now: datetime,
 ) -> TasteResult:
     signals, saved = source.signals, source.saved
-    if saved is None and not any(signals):
+    # 벡터가 아직 없으면 매길 공고가 없음. 다음 회차가 배움
+    if not postings or (saved is None and not any(signals)):
         return TasteResult(list(scores), None, False)
 
     space = make_space(postings, scores)
@@ -47,23 +48,12 @@ def apply_taste(
     taste = learn_taste(
         space, observations, source.weights, now, is_start_only=not is_used
     )
-    is_same = (
-        saved is not None
-        and saved.mark == source.mark
-        and saved.validation == validation
-        and saved.created_at.date() == now.date()
-    )
+    known = set(space.job_summary_ids)
     new = NewTaste(
-        parameters={
-            "signals": source.mark,
-            "weightShifts": {
-                name: round(shift, 4) for name, shift in taste.weight_shifts.items()
-            },
-            "intercept": round(taste.intercept, 4),
-            "slope": round(taste.slope, 4),
-        },
+        parameters=_parameters(source, taste),
         validation=validation,
-        ratings=len(signals.ratings),
+        # 벡터가 있는 활성 공고의 평점만. 학습과 화면이 같은 수를 셈
+        ratings=sum(item.job_summary_id in known for item in signals.ratings),
         is_used=is_used,
     )
     return TasteResult(
@@ -71,8 +61,31 @@ def apply_taste(
             _blend(score, taste, row, space.start[row])
             for row, score in enumerate(scores)
         ],
-        new=None if is_same else new,
+        new=None if _is_same(source, new, now) else new,
         is_reverted=not is_used,
+    )
+
+
+def _parameters(source: TasteSource, taste: Taste) -> Dict[str, Any]:
+    return {
+        "signals": source.mark,
+        "weightShifts": {
+            name: round(shift, 4) for name, shift in taste.weight_shifts.items()
+        },
+        "intercept": round(taste.intercept, 4),
+        "slope": round(taste.slope, 4),
+    }
+
+
+def _is_same(source: TasteSource, new: NewTaste, now: datetime) -> bool:
+    saved = source.saved
+    return (
+        saved is not None
+        and saved.mark == source.mark
+        and saved.validation == new.validation
+        # 벡터가 늦게 생긴 공고의 평점이 새로 들어옴
+        and saved.ratings == new.ratings
+        and saved.created_at.date() == now.date()
     )
 
 
@@ -130,7 +143,11 @@ def _blend(
         steps = round((value - before) / _SHOWN_CHANGE)
         if steps:
             learned = round(steps * _SHOWN_CHANGE, 1)
-            evidence[name] = {**evidence.get(name, {}), "learned": learned}
+            evidence[name] = {
+                **evidence.get(name, {}),
+                "learned": learned,
+                "startHigh": bool(before >= 0.5),
+            }
     return PostingScore(
         score.job_summary_id, scores, evidence, round(float(taste.uncertainty[row]), 2)
     )

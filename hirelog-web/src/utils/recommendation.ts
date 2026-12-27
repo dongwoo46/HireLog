@@ -164,10 +164,10 @@ const DESCRIBE: Record<RecommendCategory, Describe> = {
 /** 점수의 근거 한 줄. 모르는 카테고리는 «정보 없음» */
 export const describeCategory = (item: CategoryScore): string => {
   if (item.score === null || item.score === undefined) return "정보 없음";
-  const { learned = 0, rated } = item.evidence;
+  const { learned = 0, startHigh, rated } = item.evidence;
   if (rated) return "내가 매긴 별점으로 계산";
   // 글은 공고의 사실이라 내 별점이 움직인 만큼은 빼고 고름
-  const text = DESCRIBE[item.category](item, item.score - learned >= MIDDLE);
+  const text = DESCRIBE[item.category](item, startHigh ?? item.score >= MIDDLE);
   if (learned === 0) return text;
   return join(text, `내 별점으로 ${learned > 0 ? "올림" : "내림"}`);
 };

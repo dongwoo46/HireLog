@@ -11,8 +11,11 @@ from recommend_tests.score_db import ACTIVE, DSN, SUSPENDED, ScoreDbCase
 from recommend_tests.test_salary_model import make_companies, train
 
 from recommend import score_repository, taste_repository
+from recommend.embedding_model import MODEL_KEY
 from recommend.categories import DEFAULT_WEIGHTS
-from recommend.taste_repository import NewTaste
+from recommend.score_repository import Prediction
+from recommend.start_score import PostingScore
+from recommend.taste_repository import NewTaste, TasteUpdate
 
 _AT = datetime(2026, 12, 27, 9, 0)
 
@@ -22,7 +25,7 @@ class TasteRepositoryDbTest(ScoreDbCase):
         return taste_repository.fetch_taste_source(DSN, ACTIVE)
 
     def has_new(self):
-        return taste_repository.has_new_signals(DSN)
+        return taste_repository.has_new_signals(DSN, MODEL_KEY)
 
     def save(self, mark, is_used=True, at=_AT, member=ACTIVE):
         taste = NewTaste({"signals": mark}, {"isBetter": is_used}, 3, is_used)
@@ -85,6 +88,26 @@ class TasteRepositoryDbTest(ScoreDbCase):
         )
 
         self.assertFalse(self.has_new())
+
+    def test_다른_판의_파일을_올린_회원은_보지_않는다(self):
+        self.rate(1, 3)
+        self.assertTrue(self.has_new())
+
+        self.assertFalse(taste_repository.has_new_signals(DSN, "old-model"))
+
+    def test_다른_회차가_먼저_남겼으면_옛_자료로_덮지_않는다(self):
+        self.add_posting(1)
+        self.save("a")
+        prediction = Prediction(PostingScore(1, {"GROWTH": 0.5}, {}), {})
+        new = NewTaste({"signals": "old"}, {}, 1, True)
+
+        stale = TasteUpdate(new, None)
+        saved = score_repository.save_predictions(DSN, ACTIVE, [prediction], stale)
+        self.assertEqual((saved, self.source().saved.mark), (0, "a"))
+
+        fresh = TasteUpdate(new, _AT)
+        saved = score_repository.save_predictions(DSN, ACTIVE, [prediction], fresh)
+        self.assertEqual((saved, self.source().saved.mark), (1, "old"))
 
     def test_배운_취향은_회원마다_하나만_사용_중이다(self):
         score_repository.save_salary_model(DSN, train(make_companies(80)))

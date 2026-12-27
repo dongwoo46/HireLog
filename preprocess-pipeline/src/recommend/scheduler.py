@@ -13,7 +13,6 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
-from functools import partial
 from typing import Callable, NamedTuple, Optional
 
 import psycopg
@@ -23,6 +22,7 @@ from crawl.run_report import Incident
 from crawl.run_repository import close_open_runs
 from crawl.scheduler import ensure_kst
 from recommend import score_job, vector_job
+from recommend.embedding_model import MODEL_KEY
 from recommend.safe_log import log_error
 from recommend.taste_repository import has_new_signals
 
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 RUN_MINUTE = 40
 # 새 평점이 있는지 보는 간격(분)
 _TICK_MINUTES = 10
-# 다음 회차와 겹치지 않는 길이
+# 매시 회차가 두 번 밀리지 않는 길이
 _MAX_RUN_SECONDS = 50 * 60
 _POLL_SECONDS = 1
 # 끝내라는 신호를 받고도 안 끝나면 강제 종료
@@ -76,17 +76,30 @@ def run_forever(
             logger.error("[RECOMMEND_JOB_NOT_STARTED]", exc_info=True)
 
 
-def run_tick(stop_event, at: datetime) -> None:
-    if at.minute == RUN_MINUTE:
-        run_jobs(stop_event)
-    elif _has_new_signals():
-        run_in_child(stop_event, SCORE_JOB)
+class Ticker:
+    """앞 계산이 길어 40분을 지나쳤으면 다음 확인 때 모두 계산. 건너뛰면 새 공고의 벡터가 안 생김"""
+
+    def __init__(self, stop_event, started: datetime):
+        self._stop_event = stop_event
+        self._due = _next_full_run(started)
+
+    def __call__(self, at: datetime) -> None:
+        if at >= self._due:
+            self._due = _next_full_run(at)
+            run_jobs(self._stop_event)
+        elif _has_new_signals():
+            run_in_child(self._stop_event, SCORE_JOB)
+
+
+def _next_full_run(now: datetime) -> datetime:
+    target = now.replace(minute=RUN_MINUTE, second=0, microsecond=0)
+    return target if target > now else target + timedelta(hours=1)
 
 
 def _has_new_signals() -> bool:
     """확인하지 못하면 매시 40분 회차에 맡김."""
     try:
-        return has_new_signals(read_dsn())
+        return has_new_signals(read_dsn(), MODEL_KEY)
     except psycopg.Error as exc:
         log_error(logger, "[RECOMMEND_SIGNAL_CHECK_FAILED]", exc)
         return False
@@ -198,5 +211,5 @@ def run_scheduler_process(stop_event) -> None:
         logger.error("[RECOMMEND_SCHEDULE_DISABLED] cannot set timezone")
         return
     logger.info("[RECOMMEND_SCHEDULE_STARTED]", extra={"minute": RUN_MINUTE})
-    run_forever(stop_event, partial(run_tick, stop_event))
+    run_forever(stop_event, Ticker(stop_event, datetime.now()))
     logger.info("[RECOMMEND_SCHEDULE_STOPPED]")

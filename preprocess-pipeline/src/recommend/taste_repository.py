@@ -59,7 +59,7 @@ _FIND_MARK_SQL = (
     f"SELECT {_MARK} FROM member_career_profile profile WHERE member_id = %s"
 )
 _LATEST_SQL = """
-SELECT parameters ->> 'signals', status, validation, created_at FROM recommend_model
+SELECT parameters ->> 'signals', status, validation, sample_count, created_at FROM recommend_model
  WHERE kind = 'TASTE' AND member_id = %s ORDER BY created_at DESC, id DESC LIMIT 1
 """
 # 배운 적이 없으면 배울 것이 생겼을 때만. 비중만 바꾼 회원은 다시 계산하지 않아도 바로 반영됨
@@ -70,7 +70,7 @@ SELECT EXISTS (
     LEFT JOIN LATERAL (SELECT parameters ->> 'signals' AS mark FROM recommend_model
                         WHERE kind = 'TASTE' AND member_id = profile.member_id
                         ORDER BY created_at DESC, id DESC LIMIT 1) latest ON TRUE
-   WHERE CASE WHEN latest.mark IS NOT NULL THEN latest.mark <> {_MARK}
+   WHERE profile.model = %s AND CASE WHEN latest.mark IS NOT NULL THEN latest.mark <> {_MARK}
               ELSE EXISTS (SELECT 1 FROM member_job_summary
                             WHERE member_id = profile.member_id AND (fit_rating IS NOT NULL OR save_type = 'APPLY'))
                 OR EXISTS (SELECT 1 FROM member_job_event
@@ -86,6 +86,7 @@ class SavedTaste(NamedTuple):
     is_used: bool
     # 마지막 검증 결과. 검증한 적이 없으면 빈 값
     validation: Dict[str, Any]
+    ratings: int
     created_at: datetime
 
 
@@ -107,10 +108,17 @@ class NewTaste(NamedTuple):
     is_used: bool
 
 
-def has_new_signals(dsn: str) -> bool:
+class TasteUpdate(NamedTuple):
+    # 앞 회차와 같은 자료로 배웠으면 None
+    new: Optional[NewTaste]
+    # 계산할 때 본 마지막 취향의 시각. 그 뒤 다른 회차가 남겼으면 이번 것은 옛 자료임
+    seen_at: Optional[datetime]
+
+
+def has_new_signals(dsn: str, model_key: str) -> bool:
     """마지막으로 배운 뒤 평점, 지원, 회사 단계, 비중이 바뀐 회원이 있는지."""
     with connect(dsn) as connection:
-        row = connection.execute(_HAS_NEW_SQL).fetchone()
+        row = connection.execute(_HAS_NEW_SQL, (model_key,)).fetchone()
         return bool(row and row[0])
 
 
@@ -142,11 +150,24 @@ def fetch_taste_source(dsn: str, member_id: int) -> TasteSource:
 
 
 def _to_saved(
-    mark: str, status: str, validation: Dict[str, Any], created_at: datetime
+    mark: str,
+    status: str,
+    validation: Dict[str, Any],
+    ratings: int,
+    created_at: datetime,
 ) -> SavedTaste:
-    return SavedTaste(
-        mark, TasteStatus(status) is not TasteStatus.CANDIDATE, validation, created_at
-    )
+    is_used = TasteStatus(status) is not TasteStatus.CANDIDATE
+    return SavedTaste(mark, is_used, validation, ratings, created_at)
+
+
+def find_taste_time(
+    connection: psycopg.Connection, member_id: int
+) -> Optional[datetime]:
+    row = connection.execute(
+        "SELECT max(created_at) FROM recommend_model WHERE kind = %s AND member_id = %s",
+        (_TASTE, member_id),
+    ).fetchone()
+    return row[0] if row else None
 
 
 def save_taste(

@@ -161,6 +161,7 @@ class TickTest(unittest.TestCase):
         self.all_jobs = self._patch("run_jobs")
         self.child = self._patch("run_in_child")
         self.has_new = self._patch("has_new_signals", return_value=False)
+        self.ticker = scheduler.Ticker(self.stop, datetime(2026, 12, 27, 7, 25))
         self._patch("read_dsn", return_value="dsn")
 
     def _patch(self, name, **kwargs):
@@ -168,8 +169,8 @@ class TickTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
-    def tick(self, minute):
-        scheduler.run_tick(self.stop, datetime(2026, 12, 27, 7, minute))
+    def tick(self, minute, hour=7):
+        self.ticker(datetime(2026, 12, 27, hour, minute))
 
     def test_매시_40분에는_모두_계산한다(self):
         self.tick(40)
@@ -178,20 +179,31 @@ class TickTest(unittest.TestCase):
         self.has_new.assert_not_called()
 
     def test_그_사이에는_새_평점이_있을_때만_점수를_다시_계산한다(self):
+        self.tick(40)
+        self.all_jobs.reset_mock()
         self.tick(50)
         self.child.assert_not_called()
 
         self.has_new.return_value = True
-        self.tick(0)
+        self.tick(0, hour=8)
 
         self.child.assert_called_once_with(self.stop, scheduler.SCORE_JOB)
         self.all_jobs.assert_not_called()
+
+    def test_앞_계산이_40분을_넘겨도_모두_계산하는_회차를_빠뜨리지_않는다(self):
+        self.tick(50)
+        self.assertEqual(self.all_jobs.call_count, 1)
+
+        self.tick(30, hour=8)
+        self.assertEqual(self.all_jobs.call_count, 1)
+        self.tick(40, hour=8)
+        self.assertEqual(self.all_jobs.call_count, 2)
 
     def test_확인하지_못하면_다음_시각을_기다린다(self):
         self.has_new.side_effect = psycopg.OperationalError("password=secret")
 
         with self.assertLogs("recommend.scheduler", level="ERROR") as logs:
-            self.tick(50)
+            self.tick(30)
 
         self.child.assert_not_called()
         self.assertNotIn("secret", str(logs.output))

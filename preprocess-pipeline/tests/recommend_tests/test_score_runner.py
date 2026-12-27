@@ -128,6 +128,14 @@ class ScoreRunnerTest(unittest.TestCase):
         self.assertEqual(incident.type, "TASTE_REVERTED")
         self.assertNotIn("2", incident.message)
 
+    def test_계산하지_못한_회차는_되돌림을_해결로_닫지_않는다(self):
+        self.vectors.side_effect = psycopg.OperationalError("down")
+
+        with self.assertLogs("recommend.score_runner", level="ERROR"):
+            score_runner.run_scores("dsn")
+
+        self.assertNotIn("TASTE_REVERTED", self.finished()[2].healthy)
+
     def _train_at(self, hour):
         result = score_runner.ScoreResult()
         now = datetime(2026, 12, 27, hour, 40)

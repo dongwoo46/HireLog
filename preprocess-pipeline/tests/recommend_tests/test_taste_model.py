@@ -114,6 +114,17 @@ class TasteModelTest(unittest.TestCase):
         self.assertEqual(max(shifts, key=shifts.__getitem__), "PAY")
         self.assertGreater(shifts["PAY"], 0.05)
 
+    def test_비중이_모두_사라지거나_음수가_되지_않는다(self):
+        self.space = make_space(count=80)
+        middle = self.space.start.mean(1)
+        # 모든 점수와 정반대로 매기는 사람
+        stars = 5.0 - np.digitize(middle, np.quantile(middle, (0.2, 0.4, 0.6, 0.8)))
+        taste = self.learn([total(n, stars[n - 1]) for n in range(1, 81)])
+
+        for name, shift in taste.weight_shifts.items():
+            self.assertGreaterEqual(WEIGHTS[name] / 100 + shift, WEIGHTS[name] / 401)
+        self.assertGreater(taste.slope, 0)
+
     def test_0으로_둔_비중은_배우지_않는다(self):
         self.space = make_space(count=80)
         taste = self.learn(self._pay_lover(60), weights={**WEIGHTS, "PAY": 0})

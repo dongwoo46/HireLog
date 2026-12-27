@@ -53,6 +53,8 @@ export interface CategoryEvidence {
   flexible?: boolean;
   /** 내 별점으로 올리거나 내린 점수(0~1). 조금 움직였으면 없음 */
   learned?: number;
+  /** 내 별점을 더하기 전에 가운데 이상이었는지. learned 와 함께 있음 */
+  startHigh?: boolean;
   /** 공고와 회사에는 근거가 없고 내가 매긴 별점만 있음 */
   rated?: boolean;
 }

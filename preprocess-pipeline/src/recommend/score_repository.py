@@ -18,7 +18,7 @@ from recommend.profile_file import TopicClassifier
 from recommend.salary_model import SalaryModel, Trained
 from recommend.score_input import Member, Posting, clean_company, make_posting
 from recommend.start_score import SCORER, PostingScore
-from recommend.taste_repository import NewTaste, save_taste
+from recommend.taste_repository import TasteUpdate, find_taste_time, save_taste
 from recommend.vector_repository import SECTION_RESPONSIBILITY
 
 logger = logging.getLogger(__name__)
@@ -196,12 +196,16 @@ def save_predictions(
     dsn: str,
     member_id: int,
     predictions: Iterable[Prediction],
-    taste: Optional[NewTaste] = None,
+    taste: Optional[TasteUpdate] = None,
 ) -> int:
     """크게 바뀐 공고만 새 행으로 남김. 한 트랜잭션이라 목록이 반쯤 바뀐 순위를 읽지 않음."""
     with connect(dsn) as connection:
         cursor = connection.cursor(row_factory=dict_row)
         now = connection.execute(_LOCK_SQL, (member_id,)).fetchone()[0]
+        if taste and find_taste_time(connection, member_id) != taste.seen_at:
+            # 배포 중 겹친 다른 회차가 더 새 자료로 먼저 남김
+            logger.info("[RECOMMEND_SCORE_OUTDATED]", extra={"member_id": member_id})
+            return 0
         rows = cursor.execute(_LATEST_SQL, (member_id,)).fetchall()
         saved = {row["job_summary_id"]: row for row in rows}
         changed = [
@@ -217,8 +221,8 @@ def save_predictions(
         ]
         if changed:
             connection.execute(_INSERT_SQL, (member_id, SCORER, now, Jsonb(changed)))
-        if taste:
-            save_taste(connection, member_id, taste, now)
+        if taste and taste.new:
+            save_taste(connection, member_id, taste.new, now)
         connection.execute(
             _DELETE_OLD_SQL,
             {"member": member_id, "until": now - timedelta(days=_KEEP_DAYS)},

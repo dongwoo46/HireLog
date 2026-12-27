@@ -45,8 +45,10 @@ class TasteApplyTest(unittest.TestCase):
         source = TasteSource(signals, dict(DEFAULT_WEIGHTS), mark, saved)
         return apply_taste(self.postings, self.scores, source, NOW)
 
-    def saved(self, mark="m1", validation=None, at=NOW):
-        return SavedTaste(mark, True, validation or {}, at - timedelta(hours=1))
+    def saved(self, mark="m1", validation=None, at=NOW, ratings=1):
+        return SavedTaste(
+            mark, True, validation or {}, ratings, at - timedelta(hours=1)
+        )
 
     def test_아무것도_매기지_않았으면_시작_점수_그대로다(self):
         result = self.apply()
@@ -60,6 +62,9 @@ class TasteApplyTest(unittest.TestCase):
         before, after = self.scores[0], result.scores[0]
         self.assertLess(after.scores["DIRECTION"], before.scores["DIRECTION"])
         self.assertLess(after.evidence["DIRECTION"]["learned"], 0)
+        self.assertEqual(
+            after.evidence["DIRECTION"]["startHigh"], before.scores["DIRECTION"] >= 0.5
+        )
         # 시작 점수를 모르던 카테고리
         self.assertNotIn("CULTURE", before.scores)
         self.assertGreater(after.scores["CULTURE"], 0.5)
@@ -90,6 +95,23 @@ class TasteApplyTest(unittest.TestCase):
         self.assertIsNotNone(self.apply(ratings, saved=self.saved("old")).new)
         yesterday = self.saved(at=NOW - timedelta(days=1))
         self.assertIsNotNone(self.apply(ratings, saved=yesterday).new)
+
+    def test_매길_공고가_아직_없으면_기다린다(self):
+        source = TasteSource(
+            Signals([rate(1)], [], [], []), dict(DEFAULT_WEIGHTS), "m", None
+        )
+
+        result = apply_taste([], [], source, NOW)
+
+        self.assertEqual((result.scores, result.new), ([], None))
+
+    def test_계산할_수_있는_공고의_평점만_세고_늘면_다시_남긴다(self):
+        ratings = [rate(1), rate(999)]
+
+        self.assertEqual(self.apply(ratings).new.ratings, 1)
+        self.assertIsNone(self.apply(ratings, saved=self.saved()).new)
+        fewer = self.saved(ratings=0)
+        self.assertIsNotNone(self.apply(ratings, saved=fewer).new)
 
     def test_시작_점수보다_나쁘면_되돌린다(self):
         self.check.return_value = check(is_better=False)
