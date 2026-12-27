@@ -1,0 +1,48 @@
+name: API Upload Limit
+
+# 1번 서버 nginx 의 본문 한도를 기본 1MB 에서 6MB(API 의 상한)로 늘림. 커리어 파일(1.2MB)이 413 으로 막힘(2026-12-27)
+# 서버에만 있는 기존 설정은 고치지 않고 파일 하나를 더함. 되돌리기: 그 파일 삭제 뒤 nginx reload
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 없으면: 커리어 파일을 올릴 수 없어 추천 점수가 생기지 않음
+      - name: Raise the nginx body limit
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -eu
+            CONF=/etc/nginx/conf.d/hirelog-upload.conf
+            put_2mb() {
+              head -c 2000000 /dev/zero | curl -sk -o /dev/null -w '%{http_code}' --max-time 20 \
+                --resolve hirelog.kro.kr:443:127.0.0.1 -X PUT -H 'Content-Type: application/json' \
+                --data-binary @- https://hirelog.kro.kr/api/member-career-profile
+            }
+
+            echo "전: 2MB 요청의 응답 $(put_2mb)"
+            echo 'client_max_body_size 6m;' | sudo tee "$CONF" > /dev/null
+            if ! sudo nginx -t; then
+              sudo rm -f "$CONF"
+              echo "❌ nginx 설정 오류. 더한 파일을 지웠고 돌던 설정은 그대로"
+              exit 1
+            fi
+            sudo systemctl reload nginx
+            sleep 2
+
+            # 로그인하지 않은 요청이라 API 까지 닿으면 401
+            CODE=$(put_2mb)
+            if [ "$CODE" != "401" ]; then
+              echo "❌ 2MB 요청의 응답 $CODE (기대 401). 다른 자리의 client_max_body_size:"
+              sudo nginx -T 2>/dev/null | grep client_max_body_size || true
+              exit 1
+            fi
+            echo "✅ 후: 2MB 요청의 응답 401(API 까지 닿음)"
