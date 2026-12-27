@@ -282,13 +282,17 @@ def _domain(postings: Sequence[Posting], member: Member) -> CategoryScore:
         for posting in postings
         if posting.company
     }
+    # 회사에서 도메인을 모르면 공고에 적힌 도메인. 카드의 비교와 같은 값
+    domains = [
+        posting.basis.get("domain") or posting.company.get("domain")
+        for posting in postings
+    ]
     liked = [domain_of.get(company) for company in member.interested_companies]
     known = [domain for domain in liked if domain]
     choices = [posting.judgement.get("wantedDomain") for posting in postings]
     has_basis = bool(known) or any(choice is not None for choice in choices)
     values: List[Optional[float]] = []
-    for posting, wanted in zip(postings, choices, strict=True):
-        domain = posting.company.get("domain")
+    for domain, wanted in zip(domains, choices, strict=True):
         if wanted is not None:
             # 직접 고른 도메인은 관심 회사의 비율(0~1)보다 앞이나 뒤
             values.append(2.0 if wanted else -1.0)
@@ -297,11 +301,8 @@ def _domain(postings: Sequence[Posting], member: Member) -> CategoryScore:
         else:
             values.append(None)
     evidence = [
-        _facts(
-            domain=posting.company.get("domain"),
-            wanted=posting.judgement.get("wantedDomain"),
-        )
-        for posting in postings
+        _facts(domain=domain, wanted=wanted)
+        for domain, wanted in zip(domains, choices, strict=True)
     ]
     return CategoryScore(_rank(values, postings), evidence)
 
@@ -315,21 +316,40 @@ def _pay(postings: Sequence[Posting], model: Optional[SalaryModel]) -> CategoryS
         salary = actual or (expected.expected if expected else None)
         facts = posting.facts
         extra = _SALARY_EXTRA * (facts.has_bonus + facts.has_stock)
-        years = min(-min(posting.judgement.get("yearsGap") or 0, 0), _MAX_YEARS_ABOVE)
-        values.append(
-            math.log(salary) + extra + _SALARY_PER_YEAR * years if salary else None
-        )
+        years = max(-(posting.judgement.get("yearsGap") or 0), 0)
+        raised = _SALARY_PER_YEAR * min(years, _MAX_YEARS_ABOVE)
+        values.append(math.log(salary) + extra + raised if salary else None)
         evidence.append(
             _facts(
                 actual=actual,
                 low=_round_salary(expected.low) if expected else None,
                 high=_round_salary(expected.high) if expected else None,
+                versusNow=_versus_now(
+                    posting.basis.get("baseSalary"), actual, expected
+                ),
                 yearsAbove=years or None,
                 bonus=facts.has_bonus or None,
                 stock=facts.has_stock or None,
             )
         )
     return CategoryScore(_rank(values, postings), evidence)
+
+
+def _versus_now(
+    base: Optional[int], actual: Optional[int], expected: Optional[SalaryRange]
+) -> Optional[str]:
+    """회사 평균이 내 비교 연봉보다 높은지. 예상 범위 안이면 어느 쪽인지 알 수 없음."""
+    if actual:
+        low, high = actual, actual
+    elif expected:
+        low, high = expected.low, expected.high
+    else:
+        return None
+    if base is None:
+        return None
+    if low > base:
+        return "HIGHER"
+    return "LOWER" if high < base else "SIMILAR"
 
 
 def _round_salary(won: int) -> int:

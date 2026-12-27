@@ -76,6 +76,15 @@ class VectorRunnerTest(unittest.TestCase):
             ["VECTOR_CRASHED", "MEMORY_LOW", "VECTOR_FAILED", "RUN_INTERRUPTED"],
         )
 
+    def test_깨진_벡터는_저장하지_않고_그_공고만_실패로_남긴다(self):
+        self.encoder.side_effect = [np.full((2, 2), np.nan), np.ones((2, 2))]
+
+        with self.assertLogs("recommend.vector_runner", level="ERROR"):
+            vector_runner.run_vectors("dsn")
+
+        _, metrics, _ = self.finished()
+        self.assertEqual((metrics["saved"], metrics["failed"]), (1, {2: "ValueError"}))
+
     def test_메모리가_모자라면_모델을_읽지_않고_알린다(self):
         self.memory.return_value = vector_runner.MIN_AVAILABLE_MB - 1
 

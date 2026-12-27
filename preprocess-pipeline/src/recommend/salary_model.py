@@ -15,6 +15,9 @@ MIN_COMPANIES = 50
 _CAPPED_SALARY = 78_000_000
 _FOLDS = 5
 _STRENGTH = 10.0
+# 학습한 회사들의 가운데에서 이만큼(표준편차) 넘게 벗어나면 이만큼으로 봄. 거의 모두 같은 열에서 예상이 터짐
+_MAX_DISTANCE = 3.0
+_MIN_SCALE = 1e-6
 # 예상 범위. 처음 보는 회사 열 곳 중 여덟 곳의 실제 값이 드는 폭
 _LOW, _HIGH = 10, 90
 
@@ -51,9 +54,8 @@ class SalaryModel(NamedTuple):
     high: float
 
     def predict(self, company: Company) -> SalaryRange:
-        row = _row(company, self.domains, self.year)
-        filled = np.where(np.isfinite(row), row, self.centers)
-        scaled = (filled - self.centers) / self.scales
+        row = np.array(_row(company, self.domains, self.year))
+        scaled = _scaled(row, np.array(self.centers), np.array(self.scales))
         value = float(scaled @ np.array(self.coefficients) + self.intercept)
         return SalaryRange(
             low=round(math.exp(value + self.low)),
@@ -69,7 +71,7 @@ class Trained(NamedTuple):
 
 def train_salary(companies: Sequence[Company], year: int) -> Optional[Trained]:
     """실제 평균 연봉이 있는 회사로 학습. 회사가 모자라면 None."""
-    known = [company for company in companies if company.get("averageSalary")]
+    known = [item for item in companies if (item.get("averageSalary") or 0) > 0]
     if len(known) < MIN_COMPANIES:
         return None
     domains = sorted({str(item["domain"]) for item in known if item.get("domain")})
@@ -77,8 +79,10 @@ def train_salary(companies: Sequence[Company], year: int) -> Optional[Trained]:
     target = np.log([float(company["averageSalary"]) for company in known])
 
     # 시험하는 회사가 학습에 들어가지 않게 나눔. 한 줄이 한 회사
-    errors = _held_out_errors(rows, target)
-    pension = _held_out_errors(rows[:, :2], target)
+    # 번호로 나눔. 회사가 하나 늘 때마다 묶음이 모두 섞이면 예상 범위가 움직임
+    folds = np.array([company["companyId"] for company in known]) % _FOLDS
+    errors = _held_out_errors(rows, target, folds)
+    pension = _held_out_errors(rows[:, :2], target, folds)
     fitted = _fit(rows, target)
     return Trained(
         model=SalaryModel(
@@ -106,15 +110,20 @@ class _Fitted(NamedTuple):
     intercept: float
 
     def predict(self, rows: np.ndarray) -> np.ndarray:
-        filled = np.where(np.isfinite(rows), rows, self.centers)
-        return (
-            filled - self.centers
-        ) / self.scales @ self.coefficients + self.intercept
+        scaled = _scaled(rows, self.centers, self.scales)
+        return scaled @ self.coefficients + self.intercept
 
 
-def _held_out_errors(rows: np.ndarray, target: np.ndarray) -> np.ndarray:
+def _scaled(rows: np.ndarray, centers: np.ndarray, scales: np.ndarray) -> np.ndarray:
+    """모르는 칸은 가운데 값으로 봄."""
+    filled = np.where(np.isfinite(rows), rows, centers)
+    return ((filled - centers) / scales).clip(-_MAX_DISTANCE, _MAX_DISTANCE)
+
+
+def _held_out_errors(
+    rows: np.ndarray, target: np.ndarray, folds: np.ndarray
+) -> np.ndarray:
     errors = np.empty(len(target))
-    folds = np.random.default_rng(0).permutation(len(target)) % _FOLDS
     for fold in range(_FOLDS):
         test = folds == fold
         errors[test] = target[test] - _fit(rows[~test], target[~test]).predict(
@@ -127,10 +136,9 @@ def _fit(rows: np.ndarray, target: np.ndarray) -> _Fitted:
     known = np.isfinite(rows)
     counts = np.maximum(known.sum(0), 1)
     centers = np.where(known, rows, 0).sum(0) / counts
-    filled = np.where(known, rows, centers)
-    scales = filled.std(0)
-    scales[scales == 0] = 1
-    scaled = (filled - centers) / scales
+    scales = np.where(known, rows, centers).std(0)
+    scales[scales < _MIN_SCALE] = 1
+    scaled = _scaled(rows, centers, scales)
     penalty = _STRENGTH * np.eye(rows.shape[1])
     intercept = float(target.mean())
     coefficients = np.linalg.solve(

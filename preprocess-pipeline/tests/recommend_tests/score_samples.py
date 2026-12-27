@@ -36,6 +36,7 @@ def make_posting(number, lines=None, **values):
         "min_years": None,
         "company": {},
         "judgement": {},
+        "basis": {},
         "work": np.unique(np.array(rows), axis=0),
         "requirement": np.array(rows),
         **values,

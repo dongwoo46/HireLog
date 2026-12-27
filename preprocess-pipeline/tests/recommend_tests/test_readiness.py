@@ -31,7 +31,12 @@ class ReadinessTest(unittest.TestCase):
         )
 
     def test_연차가_1년_모자란_것까지는_지원할_만하다(self):
-        self.assertEqual(read(yearsGap=-1), {"isReady": True, "shortYears": 1})
+        self.assertEqual(read(yearsGap=-1), {"isReady": True})
+        # 허용한 1년은 다른 것이 모자라도 모자란 것에 넣지 않음
+        self.assertEqual(
+            read("CONSISTENCY", yearsGap=-1),
+            {"isReady": False, "topics": ["CONSISTENCY"]},
+        )
         self.assertEqual(read(yearsGap=-2), {"isReady": False, "shortYears": 2})
         for gap in (0, 3, None):
             self.assertEqual(read(yearsGap=gap), {"isReady": True})

@@ -25,6 +25,7 @@ class ScoreRunnerTest(unittest.TestCase):
         self.companies = self._patch("fetch_companies", return_value=[])
         self.save_model = self._patch("save_salary_model")
         self._patch("fetch_salary_model", return_value=None)
+        self.memory = self._patch("available_memory_mb", return_value=8_000)
 
     def _patch(self, name, **kwargs) -> Any:
         patcher = mock.patch.object(score_runner, name, **kwargs)
@@ -43,7 +44,14 @@ class ScoreRunnerTest(unittest.TestCase):
         self.assertEqual((status, metrics["changed"]), (RunStatus.SUCCEEDED, 6))
         self.assertEqual(judgement.found, [])
         self.assertCountEqual(
-            judgement.healthy, ["SCORE_CRASHED", "SCORE_FAILED", "RUN_INTERRUPTED"]
+            judgement.healthy,
+            [
+                "SCORE_CRASHED",
+                "MEMORY_LOW",
+                "SCORE_FAILED",
+                "SALARY_FAILED",
+                "RUN_INTERRUPTED",
+            ],
         )
 
     def test_회원이_없으면_기록하지_않고_열린_장애를_닫는다(self):
@@ -76,6 +84,33 @@ class ScoreRunnerTest(unittest.TestCase):
         self.assertEqual(
             (status, metrics["error_type"]), (RunStatus.FAILED, "OperationalError")
         )
+
+    def test_남은_메모리가_적으면_벡터를_읽지_않고_알린다(self):
+        self.memory.return_value = score_runner.MIN_AVAILABLE_MB - 1
+
+        score_runner.run_scores("dsn")
+
+        self.vectors.assert_not_called()
+        status, metrics, judgement = self.finished()
+        self.assertEqual(status, RunStatus.FAILED)
+        self.assertEqual([item.type for item in judgement.found], ["MEMORY_LOW"])
+        self.assertEqual(metrics["available_before_mb"], self.memory.return_value)
+
+    def test_연봉_학습이_실패해도_점수는_계산하고_알린다(self):
+        now = datetime(2026, 12, 27, 6, 40)
+        self._patch("datetime").now.return_value = now
+        self.trained.return_value = False
+        self.companies.return_value = make_companies(80)
+        self.save_model.side_effect = psycopg.DataError("salary=90000000")
+
+        with self.assertLogs("recommend.score_runner", level="ERROR") as logs:
+            score_runner.run_scores("dsn")
+
+        status, metrics, judgement = self.finished()
+        self.assertEqual((status, metrics["changed"]), (RunStatus.SUCCEEDED, 6))
+        self.assertEqual(metrics["salary_error_type"], "DataError")
+        self.assertEqual([item.type for item in judgement.found], ["SALARY_FAILED"])
+        self.assertNotIn("90000000", str(judgement) + str(metrics) + str(logs.output))
 
     def _train_at(self, hour):
         result = score_runner.ScoreResult()

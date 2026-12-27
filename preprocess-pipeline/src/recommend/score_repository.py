@@ -3,8 +3,10 @@
 # 추천 점수의 재료 읽기와 점수(recommend_prediction), 연봉 모델(recommend_model) 저장
 
 import base64
+import logging
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional
+from itertools import groupby
+from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Tuple
 
 import numpy as np
 from psycopg.rows import dict_row
@@ -14,12 +16,17 @@ from crawl.database import connect
 from recommend.embedding_model import DIMENSION
 from recommend.profile_file import TopicClassifier
 from recommend.salary_model import SalaryModel, Trained
-from recommend.score_input import Member, Posting, make_posting
+from recommend.score_input import Member, Posting, clean_company, make_posting
 from recommend.start_score import SCORER
 from recommend.vector_repository import SECTION_RESPONSIBILITY
 
+logger = logging.getLogger(__name__)
+
 # 이보다 덜 바뀐 점수는 새 행을 남기지 않음
 _MIN_CHANGE = 0.05
+# 다시 학습할 때마다 조금씩 움직이는 예상 연봉의 범위. 이만큼(비율) 달라져야 바뀐 것으로 봄
+_MIN_SALARY_CHANGE = 0.05
+_SALARY_RANGE = ("low", "high")
 _SALARY = "SALARY"
 _FLOAT = "<f2"
 
@@ -68,6 +75,9 @@ _LOCK_SQL = """
 SELECT timezone('Asia/Seoul', clock_timestamp())
   FROM (SELECT pg_advisory_xact_lock(hashtextextended('recommend_prediction:' || %s, 0)) OFFSET 0) locked
 """
+_MODEL_LOCK_SQL = (
+    "SELECT pg_advisory_xact_lock(hashtextextended('recommend_model:' || %s, 0))"
+)
 _INSERT_SQL = """
 INSERT INTO recommend_prediction
        (member_id, job_summary_id, scorer, scores, evidence, readiness, computed_at)
@@ -128,19 +138,34 @@ def to_member(row: Mapping[str, Any]) -> Member:
 
 def fetch_vectors(dsn: str, model_key: str) -> Dict[int, PostingVectors]:
     """공고마다 줄별 벡터. 모든 회원이 함께 씀."""
-    lines: Dict[int, Dict[bool, List[np.ndarray]]] = {}
+    vectors: Dict[int, PostingVectors] = {}
     with connect(dsn) as connection, connection.cursor("job_vectors") as cursor:
         rows = cursor.execute(_VECTORS_SQL, (model_key,))
-        for posting_id, section, embedding in rows:
-            sections = lines.setdefault(posting_id, {True: [], False: []})
-            sections[section == SECTION_RESPONSIBILITY].append(
-                np.asarray(embedding, dtype=np.float32)
-            )
-    return {
-        posting_id: PostingVectors(np.array(found[True]), np.array(found[False]))
-        for posting_id, found in lines.items()
-        if found[True] and found[False]
-    }
+        # 공고 하나씩 배열로 바꿔 모든 줄을 두 벌 들고 있지 않게 함
+        for posting_id, lines in groupby(rows, key=lambda row: row[0]):
+            found = _posting_vectors(lines)
+            if found is None:
+                continue
+            if all(np.isfinite(part).all() for part in found):
+                vectors[posting_id] = found
+            else:
+                # 하나라도 섞이면 순위의 기준이 깨져 모든 공고의 점수가 사라짐
+                logger.warning(
+                    "[RECOMMEND_VECTOR_BROKEN]", extra={"job_summary_id": posting_id}
+                )
+    return vectors
+
+
+def _posting_vectors(lines: Iterable[Tuple[Any, ...]]) -> Optional[PostingVectors]:
+    """업무나 자격 줄이 없으면 None."""
+    sections: Dict[bool, List[np.ndarray]] = {True: [], False: []}
+    for _, section, embedding in lines:
+        sections[section == SECTION_RESPONSIBILITY].append(
+            np.asarray(embedding, dtype=np.float32)
+        )
+    if not sections[True] or not sections[False]:
+        return None
+    return PostingVectors(np.array(sections[True]), np.array(sections[False]))
 
 
 def fetch_postings(
@@ -182,12 +207,27 @@ def save_predictions(
 def _has_changed(saved: Optional[Mapping[str, Any]], new: Prediction) -> bool:
     if saved is None or saved["scorer"] != SCORER:
         return True
-    if saved["readiness"] != new.readiness or saved["evidence"] != new.evidence:
+    if saved["readiness"] != new.readiness:
+        return True
+    if not _is_same_evidence(saved["evidence"], new.evidence):
         return True
     before = saved["scores"]
     return before.keys() != new.scores.keys() or any(
         abs(before[name] - score) >= _MIN_CHANGE for name, score in new.scores.items()
     )
+
+
+def _is_same_evidence(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
+    old, new = before.get("PAY") or {}, after.get("PAY") or {}
+    if all(key in side for key in _SALARY_RANGE for side in (old, new)):
+        if any(
+            abs(new[key] - old[key]) >= old[key] * _MIN_SALARY_CHANGE
+            for key in _SALARY_RANGE
+        ):
+            return False
+        kept = {key: old[key] for key in _SALARY_RANGE}
+        after = {**after, "PAY": {**new, **kept}}
+    return before == after
 
 
 # --- 연봉 모델
@@ -196,7 +236,7 @@ def _has_changed(saved: Optional[Mapping[str, Any]], new: Prediction) -> bool:
 def fetch_companies(dsn: str) -> List[Dict[str, Any]]:
     """회사마다 한 번. 회사 값은 회원과 상관없이 같음."""
     with connect(dsn) as connection:
-        return [row[0] for row in connection.execute(_COMPANIES_SQL)]
+        return [clean_company(row[0]) for row in connection.execute(_COMPANIES_SQL)]
 
 
 def is_salary_trained_since(dsn: str, since: datetime) -> bool:
@@ -221,6 +261,8 @@ def save_salary_model(dsn: str, trained: Trained) -> None:
     """비교 기준보다 나을 때만 사용 중으로 바꿈. 나쁘면 쓰던 모델도 내림."""
     status = "ACTIVE" if trained.validation.is_better else "CANDIDATE"
     with connect(dsn) as connection:
+        # 배포 중 두 회차가 함께 학습하면 사용 중인 모델이 둘이 되려다 한쪽이 실패함
+        connection.execute(_MODEL_LOCK_SQL, (_SALARY,))
         connection.execute(
             "UPDATE recommend_model SET status = 'RETIRED' WHERE kind = %s AND status = 'ACTIVE'",
             (_SALARY,),

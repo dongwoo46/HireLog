@@ -13,7 +13,7 @@ import psycopg
 from crawl.run_report import Incident, Judgement, RunStatus
 from crawl.run_repository import finish_run, resolve_incidents, start_run
 from recommend.embedding_model import MODEL_KEY
-from recommend.memory import peak_memory_mb
+from recommend.memory import available_memory_mb, peak_memory_mb
 from recommend.readiness import read_readiness
 from recommend.safe_log import log_error
 from recommend.salary_model import SalaryModel, train_salary
@@ -23,6 +23,8 @@ from recommend.score_job import (
     FAILED,
     INTERRUPTED,
     JOB_NAME,
+    MEMORY_LOW,
+    SALARY_FAILED,
 )
 from recommend.score_repository import (
     PostingVectors,
@@ -43,6 +45,8 @@ logger = logging.getLogger(__name__)
 
 # 연봉 모델은 하루 한 번. 이 시각이 지난 첫 회차가 학습
 _TRAIN_HOUR = 5
+# 공고 1만 건의 줄 벡터가 약 300MB. 나머지는 API 와 수집기의 몫
+MIN_AVAILABLE_MB = 1000
 _ERRORS = (psycopg.Error, ArithmeticError, LookupError, RuntimeError, ValueError)
 
 
@@ -53,9 +57,12 @@ class ScoreResult:
     # 새 행을 남긴 공고 수
     changed: int = 0
     seconds: int = 0
+    available_before_mb: Optional[int] = None
     peak_memory_mb: int = 0
     # 이번 회차에 학습했을 때만. 회사 수와 오차
     salary: Optional[Dict[str, Any]] = None
+    # 학습만 실패함. 점수는 쓰던 모델로 계산
+    salary_error_type: Optional[str] = None
     # 예외 메시지에는 DSN 이나 저장하려던 값이 실릴 수 있어 종류만 저장
     error_type: Optional[str] = None
     interrupted: bool = False
@@ -63,8 +70,13 @@ class ScoreResult:
     failed: Dict[int, str] = field(default_factory=dict)
 
     @property
+    def is_memory_low(self) -> bool:
+        before = self.available_before_mb
+        return before is not None and before < MIN_AVAILABLE_MB
+
+    @property
     def is_failed(self) -> bool:
-        return self.error_type is not None or bool(self.failed)
+        return bool(self.error_type or self.failed)
 
     def metrics(self) -> Dict[str, Any]:
         return dict(self.__dict__)
@@ -79,24 +91,38 @@ def run_scores(dsn: str) -> None:
         return
 
     run = start_run(dsn, JOB_NAME)
-    result = ScoreResult(members=len(members), interrupted=run.interrupted)
+    result = ScoreResult(
+        members=len(members),
+        interrupted=run.interrupted,
+        available_before_mb=available_memory_mb(),
+    )
     started = time.monotonic()
+    if not result.is_memory_low:
+        _score_safely(dsn, members, result)
+    result.seconds = round(time.monotonic() - started)
+    result.peak_memory_mb = peak_memory_mb()
+
+    failed = result.is_memory_low or result.is_failed
+    status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
+    finish_run(dsn, run.run_id, status, result.metrics(), judge_scores(result))
+    logger.info("[RECOMMEND_SCORE_DONE]", extra=result.metrics())
+
+
+def _score_safely(dsn: str, members: List[int], result: ScoreResult) -> None:
     try:
         _score_members(dsn, members, result)
     except _ERRORS as exc:
         result.error_type = type(exc).__name__
         log_error(logger, "[RECOMMEND_SCORE_FAILED]", exc)
-    result.seconds = round(time.monotonic() - started)
-    result.peak_memory_mb = peak_memory_mb()
-
-    status = RunStatus.FAILED if result.is_failed else RunStatus.SUCCEEDED
-    finish_run(dsn, run.run_id, status, result.metrics(), judge_scores(result))
-    logger.info("[RECOMMEND_SCORE_DONE]", extra=result.metrics())
 
 
 def _score_members(dsn: str, members: List[int], result: ScoreResult) -> None:
     now = datetime.now()
-    _train_salary_daily(dsn, now, result)
+    try:
+        _train_salary_daily(dsn, now, result)
+    except _ERRORS as exc:
+        result.salary_error_type = type(exc).__name__
+        log_error(logger, "[RECOMMEND_SALARY_TRAIN_FAILED]", exc)
     salary = fetch_salary_model(dsn)
     vectors = fetch_vectors(dsn, MODEL_KEY)
     result.postings = len(vectors)
@@ -148,12 +174,32 @@ def _train_salary_daily(dsn: str, now: datetime, result: ScoreResult) -> None:
 def judge_scores(result: ScoreResult) -> Judgement:
     checks = (
         (
+            result.is_memory_low,
+            Incident(
+                MEMORY_LOW,
+                # 공개 장애 기록에 메시지가 나가 수치는 detail 에만 둠
+                "서버에 남은 메모리가 적어 추천 점수를 계산하지 않았어요.",
+                {
+                    "available_mb": result.available_before_mb,
+                    "min_mb": MIN_AVAILABLE_MB,
+                },
+            ),
+        ),
+        (
             result.is_failed,
             Incident(
                 FAILED,
                 # 공개 장애 기록에 메시지가 나가 회원 번호는 detail 에만 둠
                 "공고의 추천 점수를 계산하지 못했어요. 목록은 마지막 점수로 정렬돼요.",
                 {"error_type": result.error_type, "failed": result.failed},
+            ),
+        ),
+        (
+            result.salary_error_type is not None,
+            Incident(
+                SALARY_FAILED,
+                "연봉 모델을 학습하지 못했어요. 추천 점수는 앞서 학습한 모델로 계산했어요.",
+                {"error_type": result.salary_error_type},
             ),
         ),
         (
@@ -165,5 +211,8 @@ def judge_scores(result: ScoreResult) -> Judgement:
     )
     return Judgement(
         found=[incident for broken, incident in checks if broken],
-        healthy=[CRASHED, *(item.type for broken, item in checks if not broken)],
+        # 계산하지 않은 회차는 앞서 난 실패가 나았는지 모름
+        healthy=[CRASHED]
+        if result.is_memory_low
+        else [CRASHED, *(item.type for broken, item in checks if not broken)],
     )

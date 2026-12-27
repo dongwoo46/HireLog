@@ -16,7 +16,7 @@ from recommend.score_input import Member, Posting
 # 이 값이면 개발 공고의 68%, 기획 공고의 61%가 지금 지원할 만함
 _CLEAR_LOGIT = 1.0
 _LARGE_GAP = 0.6
-# 요구 연차가 이만큼 많은 것까지는 지원할 만함
+# 요구 연차가 이만큼 많은 것까지는 지원할 만하고, 모자란 것으로 알리지도 않음
 _ALLOWED_SHORT_YEARS = 1
 _MAX_TOPICS = 2
 
@@ -41,6 +41,6 @@ def _read_one(posting: Posting, member: Member, gaps: np.ndarray) -> Dict[str, A
     }
     if len(lacking):
         readiness["topics"] = [_TOPICS[index] for index in lacking[:_MAX_TOPICS]]
-    if short_years:
+    if short_years > _ALLOWED_SHORT_YEARS:
         readiness["shortYears"] = short_years
     return readiness

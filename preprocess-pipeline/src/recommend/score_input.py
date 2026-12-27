@@ -23,6 +23,10 @@ _GROUP_OF_CATEGORY = {
 }
 
 
+# 0 이하면 잘못 읽은 값
+_POSITIVE_KEYS = {"employees", "averageSalary", "estimatedSalary", "foundedYear"}
+
+
 class Posting(NamedTuple):
     job_summary_id: int
     group: str
@@ -34,6 +38,8 @@ class Posting(NamedTuple):
     # Spring 이 계산한 회사 값과 비교값(recommend_feature). 아직 없으면 빈 값
     company: Mapping[str, Any]
     judgement: Mapping[str, Any]
+    # 비교할 때 쓴 도메인과 내 비교 연봉
+    basis: Mapping[str, Any]
     # 한 줄이 한 행인 길이 1 벡터
     work: np.ndarray
     requirement: np.ndarray
@@ -55,6 +61,15 @@ class Member(NamedTuple):
 
 def group_of(category_name: str) -> str:
     return _GROUP_OF_CATEGORY.get(category_name, OTHER)
+
+
+def clean_company(company: Mapping[str, Any]) -> Dict[str, Any]:
+    """말이 안 되는 값은 모름으로 바꿈."""
+    return {
+        key: value
+        for key, value in company.items()
+        if key not in _POSITIVE_KEYS or (value is not None and value > 0)
+    }
 
 
 def make_posting(
@@ -79,8 +94,9 @@ def make_posting(
         work_length=len(row["responsibilities"] or title),
         tech_stack=[tech.strip() for tech in techs if tech.strip()],
         min_years=row["min_years"],
-        company=features.get("company") or {},
+        company=clean_company(features.get("company") or {}),
         judgement=features.get("judgement") or {},
+        basis=features.get("basis") or {},
         work=np.unique(work, axis=0),
         requirement=requirement,
     )

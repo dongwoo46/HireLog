@@ -6,6 +6,7 @@
 import json
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -166,6 +167,53 @@ class ScoreRepositoryDbTest(unittest.TestCase):
         )
         self.assertEqual([row[0] for row in rows], ["0.5", "0.56", "0.56"])
         self.assertEqual(sorted({row[1] for row in rows}), [row[1] for row in rows])
+
+    def test_예상_연봉의_범위가_조금만_움직이면_새_행을_남기지_않는다(self):
+        self.add_posting(1)
+        self.save(0.5, {"PAY": {"low": 60_000_000, "high": 70_000_000}})
+
+        near = {"PAY": {"low": 61_000_000, "high": 69_000_000}}
+        self.assertEqual(self.save(0.5, near), 0)
+        self.assertEqual(self.save(0.5, {"PAY": {**near["PAY"], "bonus": True}}), 1)
+        far = {"PAY": {"low": 66_000_000, "high": 70_000_000, "bonus": True}}
+        self.assertEqual(self.save(0.5, far), 1)
+
+    def test_값이_깨진_벡터는_그_공고만_뺀다(self):
+        self.add_posting(1)
+        self.add_posting(2)
+        self.query(
+            "UPDATE job_text_vector SET embedding[1] = 'NaN' WHERE job_summary_id = 1 RETURNING 1"
+        )
+
+        with self.assertLogs("recommend.score_repository", level="WARNING"):
+            self.assertEqual(set(repo.fetch_vectors(DSN, MODEL_KEY)), {2})
+
+    def test_동시에_학습해도_모델_하나만_사용_중으로_남는다(self):
+        trained = train(make_companies(80))
+        repo.save_salary_model(DSN, trained)
+
+        with ThreadPoolExecutor(4) as pool:
+            jobs = [
+                pool.submit(repo.save_salary_model, DSN, trained) for _ in range(12)
+            ]
+            for job in jobs:
+                job.result()
+
+        active = self.query(
+            "SELECT count(*) FROM recommend_model WHERE status = 'ACTIVE'"
+        )
+        self.assertEqual(active, [(1,)])
+
+    def test_말이_안_되는_회사_값은_모름으로_읽는다(self):
+        self.add_posting(1)
+        broken = {"averageSalary": -1, "employees": 0, "foundedYear": 0}
+        self.add_feature(1, {"companyId": 9, "domain": "GAME", **broken})
+        vectors = repo.fetch_vectors(DSN, MODEL_KEY)
+
+        (posting,) = repo.fetch_postings(DSN, _ACTIVE, vectors)
+
+        self.assertEqual(posting.company, {"companyId": 9, "domain": "GAME"})
+        self.assertEqual(repo.fetch_companies(DSN), [posting.company])
 
     def test_계산식이_바뀌면_모두_새로_남긴다(self):
         self.add_posting(1)

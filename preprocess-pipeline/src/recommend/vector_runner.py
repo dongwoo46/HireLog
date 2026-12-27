@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set
 
+import numpy as np
 import psycopg
 
 from crawl.run_report import Incident, Judgement, RunStatus
@@ -147,6 +148,8 @@ def _encode_posting(encode: Encoder, target: VectorTarget) -> List[LineVector]:
         for line_no, line in enumerate(split_lines(text, target.title))
     ]
     vectors = encode([line for _, _, line in texts])
+    if not np.isfinite(vectors).all():
+        raise ValueError("vector is not finite")
     return [
         LineVector(section, line_no, vector.tolist())
         for (section, line_no, _), vector in zip(texts, vectors, strict=True)

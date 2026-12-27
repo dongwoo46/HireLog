@@ -1,5 +1,6 @@
 # tests/recommend_tests/test_start_score.py
 
+import math
 import unittest
 from typing import Any
 
@@ -261,6 +262,56 @@ class CompanyCategoryTest(unittest.TestCase):
         self.assertLess(expected["low"], expected["high"])
         # 모델이 없으면 실제 값이 있는 회사끼리만 비교
         self.assertEqual(scores_of(postings, "PAY"), [1.0, None, None, 0.0])
+
+    def test_연봉이_지금보다_높은지_낮은지_함께_알린다(self):
+        model = SalaryModel(
+            domains=[],
+            year=YEAR,
+            centers=[0.0] * 10,
+            scales=[1.0] * 10,
+            coefficients=[0] * 10,
+            intercept=math.log(60_000_000),
+            low=-0.1,
+            high=0.1,
+        )
+
+        def versus(base, **company):
+            postings = [
+                make_posting(
+                    1, company={"companyId": 1, **company}, basis={"baseSalary": base}
+                ),
+                make_posting(2, company={"companyId": 2, "averageSalary": 1}),
+            ]
+            return evidence_of(postings, "PAY", salary=model)[0].get("versusNow")
+
+        self.assertEqual(versus(50_000_000, averageSalary=60_000_000), "HIGHER")
+        self.assertEqual(versus(70_000_000, averageSalary=60_000_000), "LOWER")
+        self.assertEqual(versus(50_000_000, employees=10), "HIGHER")
+        self.assertEqual(versus(80_000_000, employees=10), "LOWER")
+        # 예상 범위 안이면 어느 쪽인지 말할 수 없음
+        self.assertEqual(versus(61_000_000, employees=10), "SIMILAR")
+        self.assertIsNone(versus(None, averageSalary=60_000_000))
+
+    def test_요구_연차는_점수에서만_자르고_근거에는_그대로_보인다(self):
+        company = {"companyId": 1, "averageSalary": 60_000_000}
+        postings = [
+            make_posting(1, company=company, judgement={"yearsGap": -7}),
+            make_posting(2, company=company),
+        ]
+
+        self.assertEqual(evidence_of(postings, "PAY")[0]["yearsAbove"], 7)
+
+    def test_회사의_도메인을_몰라도_공고에_적힌_도메인을_근거로_쓴다(self):
+        postings = [
+            make_posting(
+                1, judgement={"wantedDomain": True}, basis={"domain": "FINTECH"}
+            ),
+            make_posting(2, company={"companyId": 2, "domain": "GAME"}),
+        ]
+
+        self.assertEqual(
+            evidence_of(postings, "DOMAIN")[0], {"domain": "FINTECH", "wanted": True}
+        )
 
     def test_같은_회사면_요구_연차가_높고_성과급이_있는_공고의_연봉이_앞선다(self):
         company = {"companyId": 1, "averageSalary": 60_000_000}
