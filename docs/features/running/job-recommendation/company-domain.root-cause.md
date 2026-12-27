@@ -18,7 +18,7 @@ status: resolved
 | Fixed layer | Enabling structure |
 | Clause | label:regex-gate-false-positive |
 | Changed files | `hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyDomainClassifier.kt` |
-| Measured | 운영 회사 160곳의 원문에 규칙을 돌려 사람이 읽는 방식으로 판정 · 맞음 65, 틀림 28, 애매 5 → 맞음 68, 틀림 11, 애매 5 |
+| Measured | 운영 회사 160곳의 원문에 규칙을 돌리고 Claude 가 소개글을 읽어 판정 · 맞음 65, 틀림 28, 애매 5 → 맞음 68, 틀림 11, 애매 5 |
 | Recurrence |  |
 | Why the upper layer stays | n/a |
 
@@ -31,3 +31,5 @@ status: resolved
 | Site (file:line) | Fixed / Left | Reason |
 |---|---|---|
 | hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyBriefReader.kt:39 | Left | 소개글의 첫 문장만 그대로 옮김. 낱말로 판정하지 않음 |
+| hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyDomainClassifier.kt:28 | Fixed | fulfillment 속 llm |
+| hirelog-api/src/main/kotlin/com/hirelog/api/company/application/CompanyDomainClassifier.kt:33 | Fixed | biotech 속 iot |

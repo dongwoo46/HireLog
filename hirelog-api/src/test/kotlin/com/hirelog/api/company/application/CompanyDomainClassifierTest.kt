@@ -63,4 +63,34 @@ class CompanyDomainClassifierTest {
         assertThat(CompanyDomainClassifier.classify(emptyList(), "전화와 메신저로 하던 주문을 모아요")).isNull()
         assertThat(CompanyDomainClassifier.classify(emptyList(), "매일의 건강 기록을 관리해요")).isEqualTo(CompanyDomain.HEALTHCARE)
     }
+
+    @Test
+    @DisplayName("줄임말에 영문자가 붙은 HRM, HRTech, sLLM, AIoT 도 센다")
+    fun countsCompoundAbbreviations() {
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "클라우드 HRM 솔루션이에요")).isEqualTo(CompanyDomain.HR_RECRUITING)
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "HRTech 회사예요")).isEqualTo(CompanyDomain.HR_RECRUITING)
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "sLLM을 만들어요")).isEqualTo(CompanyDomain.AI_ML)
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "AIoT 기기를 만들어요")).isEqualTo(CompanyDomain.MANUFACTURING_IOT)
+    }
+
+    @Test
+    @DisplayName("biotech 속 iot 와 fulfillment 속 llm 은 세지 않는다")
+    fun ignoresIotAndLlmInsideEnglishWords() {
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "AI Biotech 기업")).isNull()
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "Fulfillment for sellers")).isNull()
+    }
+
+    @Test
+    @DisplayName("건강검진이 하는 일이면 헬스케어로 본다")
+    fun countsCheckupInDescription() {
+        assertThat(CompanyDomainClassifier.classify(emptyList(), "건강검진 예약을 도와요")).isEqualTo(CompanyDomain.HEALTHCARE)
+    }
+
+    @Test
+    @DisplayName("앞부분의 경계에 걸려 잘린 낱말은 세지 않는다")
+    fun ignoresWordCutAtLeadEnd() {
+        val lead = "회사를 소개해요.".padEnd(297, '.') + " "
+
+        assertThat(CompanyDomainClassifier.classify(emptyList(), lead + "건강한 성장을 도와요")).isNull()
+    }
 }
