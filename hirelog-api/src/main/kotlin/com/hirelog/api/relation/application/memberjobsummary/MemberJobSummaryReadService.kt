@@ -1,7 +1,9 @@
 package com.hirelog.api.relation.application.memberjobsummary
 
 import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.job.domain.type.HiringStage
+import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestQuery
 import com.hirelog.api.relation.application.memberjobsummary.port.MemberJobSummaryQuery
 import com.hirelog.api.relation.application.memberjobsummary.view.CoverLetterView
 import com.hirelog.api.relation.application.memberjobsummary.view.HiringStageView
@@ -24,6 +26,8 @@ import org.springframework.stereotype.Service
 @Service
 class MemberJobSummaryReadService(
     private val query: MemberJobSummaryQuery,
+    private val companyQuery: CompanyInfoQuery,
+    private val interestQuery: CompanyInterestQuery,
 ) {
     fun getMySummaries(
         memberId: Long,
@@ -33,16 +37,24 @@ class MemberJobSummaryReadService(
         stageResult: HiringStageResult?,
         page: Int,
         size: Int,
-    ): PagedResult<MemberJobSummaryListView> =
-        query.findMySummaries(
-            memberId = memberId,
-            saveType = saveType,
-            brandName = brandName,
-            stage = stage,
-            stageResult = stageResult,
-            page = page,
-            size = size,
-        )
+    ): PagedResult<MemberJobSummaryListView> {
+        val summaries =
+            query.findMySummaries(
+                memberId = memberId,
+                saveType = saveType,
+                brandName = brandName,
+                stage = stage,
+                stageResult = stageResult,
+                page = page,
+                size = size,
+            )
+        val companies = companyQuery.findByPostingIds(summaries.items.map { it.jobSummaryId })
+        val levels = if (companies.isEmpty()) emptyMap() else interestQuery.findLevels(memberId)
+        return summaries.map { summary ->
+            val companyId = companies[summary.jobSummaryId]?.id
+            summary.copy(companyProfileId = companyId, interestLevel = levels[companyId])
+        }
+    }
 
     fun getStages(
         memberId: Long,

@@ -82,6 +82,8 @@ class MemberJobSummaryJpaQuery(
             jobSummaryIds = jobSummaryIds,
         )
 
+    override fun findRatedTotals(memberId: Long): Map<Long, Int> = querydslRepository.findRatedTotals(memberId)
+
     override fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long> =
         querydslRepository.countSavedByJobSummaryIds(jobSummaryIds)
 }

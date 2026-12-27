@@ -75,5 +75,8 @@ interface MemberJobSummaryQuery {
         jobSummaryIds: Set<Long>,
     ): Map<Long, JobSummarySavedStateView>
 
+    /** 이 회원이 평점을 매긴 공고 번호와 총점 */
+    fun findRatedTotals(memberId: Long): Map<Long, Int>
+
     fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long>
 }

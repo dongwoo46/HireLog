@@ -4,23 +4,41 @@ import com.hirelog.api.common.application.port.PagedResult
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
 import com.hirelog.api.job.domain.type.HiringStage
+import com.hirelog.api.relation.application.memberjobsummary.JobSaveWriteService
 import com.hirelog.api.relation.application.memberjobsummary.MemberJobSummaryReadService
 import com.hirelog.api.relation.application.memberjobsummary.MemberJobSummaryWriteService
 import com.hirelog.api.relation.application.memberjobsummary.view.CoverLetterView
 import com.hirelog.api.relation.application.memberjobsummary.view.HiringStageView
 import com.hirelog.api.relation.application.memberjobsummary.view.MemberJobSummaryListView
-import com.hirelog.api.relation.application.view.*
+import com.hirelog.api.relation.application.view.AddCoverLetterReq
+import com.hirelog.api.relation.application.view.AddStageReq
+import com.hirelog.api.relation.application.view.ChangeSaveTypeReq
+import com.hirelog.api.relation.application.view.CreateMemberJobSummaryCommand
+import com.hirelog.api.relation.application.view.SaveLevelReq
+import com.hirelog.api.relation.application.view.SaveLevelRes
+import com.hirelog.api.relation.application.view.UpdateCoverLetterReq
+import com.hirelog.api.relation.application.view.UpdateStageReq
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.*
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/member-job-summary")
 class MemberJobSummaryController(
     private val writeService: MemberJobSummaryWriteService,
+    private val saveService: JobSaveWriteService,
     private val readService: MemberJobSummaryReadService,
 ) {
     /**
@@ -49,18 +67,44 @@ class MemberJobSummaryController(
         return ResponseEntity.status(HttpStatus.CREATED).build()
     }
 
+    /** 관심 단계를 골라 저장. 다시 보내면 단계만 바뀜 */
+    @PutMapping("/{jobSummaryId}/save-level")
+    fun saveWithLevel(
+        @PathVariable jobSummaryId: Long,
+        @RequestBody request: SaveLevelReq,
+        @CurrentUser member: AuthenticatedMember,
+    ): ResponseEntity<Void> {
+        saveService.save(member.memberId, jobSummaryId, request.level)
+        return ResponseEntity.noContent().build()
+    }
+
+    /** 제외 풀기. 이미 없으면 아무것도 하지 않음 */
+    @DeleteMapping("/{jobSummaryId}/save-level")
+    fun clearLevel(
+        @PathVariable jobSummaryId: Long,
+        @CurrentUser member: AuthenticatedMember,
+    ): ResponseEntity<Void> {
+        saveService.clearLevel(member.memberId, jobSummaryId)
+        return ResponseEntity.noContent().build()
+    }
+
     /**
      * 저장 상태 변경
      *
      * 정책:
      * - SAVED ↔ APPLY
+     * - UNSAVED 는 회사 관심 단계도 함께 정리하고 남은 단계를 응답
      */
     @PatchMapping("/{jobSummaryId}/save-type")
     fun changeSaveType(
         @PathVariable jobSummaryId: Long,
         @Valid @RequestBody request: ChangeSaveTypeReq,
         @CurrentUser member: AuthenticatedMember,
-    ): ResponseEntity<Void> {
+    ): ResponseEntity<SaveLevelRes> {
+        if (request.saveType == MemberJobSummarySaveType.UNSAVED) {
+            return ResponseEntity.ok(SaveLevelRes(saveService.unsave(member.memberId, jobSummaryId)))
+        }
+
         writeService.changeSaveType(
             memberId = member.memberId,
             jobSummaryId = jobSummaryId,

@@ -74,7 +74,7 @@ class MemberJobSummaryJpaQueryDsl(
                 ).from(memberJobSummary)
                 .where(
                     memberJobSummary.memberId.eq(memberId),
-                    saveType?.let { memberJobSummary.saveType.eq(it) },
+                    saveTypeCondition(saveType),
                     brandNameCondition,
                     stageCondition,
                 ).orderBy(memberJobSummary.createdAt.desc())
@@ -105,7 +105,7 @@ class MemberJobSummaryJpaQueryDsl(
                 .from(memberJobSummary)
                 .where(
                     memberJobSummary.memberId.eq(memberId),
-                    saveType?.let { memberJobSummary.saveType.eq(it) },
+                    saveTypeCondition(saveType),
                     brandNameCondition,
                     stageCondition,
                 ).fetchOne() ?: 0L
@@ -160,6 +160,7 @@ class MemberJobSummaryJpaQueryDsl(
             .where(
                 memberJobSummary.memberId.eq(memberId),
                 memberJobSummary.jobSummaryId.eq(jobSummaryId),
+                saveTypeCondition(null),
             ).fetchFirst() != null
 
     fun findSavedStatesByJobSummaryIds(
@@ -173,6 +174,7 @@ class MemberJobSummaryJpaQueryDsl(
                 memberJobSummary.id,
                 memberJobSummary.jobSummaryId,
                 memberJobSummary.saveType,
+                memberJobSummary.rating,
             ).from(memberJobSummary)
             .where(
                 memberJobSummary.memberId.eq(memberId),
@@ -185,9 +187,18 @@ class MemberJobSummaryJpaQueryDsl(
                         jobSummaryId = jobSummaryId,
                         memberJobSummaryId = tuple[memberJobSummary.id]!!,
                         saveType = tuple[memberJobSummary.saveType]!!,
+                        rating = tuple[memberJobSummary.rating],
                     )
             }
     }
+
+    fun findRatedTotals(memberId: Long): Map<Long, Int> =
+        queryFactory
+            .select(memberJobSummary.jobSummaryId, memberJobSummary.rating.total)
+            .from(memberJobSummary)
+            .where(memberJobSummary.memberId.eq(memberId), memberJobSummary.rating.total.isNotNull)
+            .fetch()
+            .associate { it[memberJobSummary.jobSummaryId]!! to it[memberJobSummary.rating.total]!!.toInt() }
 
     fun countSavedByJobSummaryIds(jobSummaryIds: Set<Long>): Map<Long, Long> {
         if (jobSummaryIds.isEmpty()) return emptyMap()
@@ -244,6 +255,11 @@ class MemberJobSummaryJpaQueryDsl(
                 )
             }
     }
+
+    /** 상태를 고르지 않으면 저장을 해제했거나 평점만 매긴 공고를 뺌 */
+    private fun saveTypeCondition(saveType: MemberJobSummarySaveType?): BooleanExpression =
+        saveType?.let { memberJobSummary.saveType.eq(it) }
+            ?: memberJobSummary.saveType.ne(MemberJobSummarySaveType.UNSAVED)
 
     private fun buildBrandNameCondition(brandName: String?): BooleanExpression? {
         val normalized =

@@ -5,6 +5,7 @@ import com.hirelog.api.job.domain.type.HiringStage
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import jakarta.persistence.*
+import org.hibernate.annotations.DynamicUpdate
 import java.time.LocalDateTime
 
 /**
@@ -16,7 +17,9 @@ import java.time.LocalDateTime
  * 핵심 설계:
  * - JobSummary의 핵심 식별 정보는 생성 시점에 비정규화되어 고정된다.
  * - 채용 단계 기록(HiringStageRecord)은 이 Aggregate에 완전히 종속된다.
+ * - 평점과 저장 상태를 동시에 바꿔도 서로 덮어쓰지 않게 바뀐 컬럼만 저장
  */
+@DynamicUpdate
 @Entity
 @Table(
     name = "member_job_summary",
@@ -84,6 +87,19 @@ class MemberJobSummary private constructor(
     @JoinColumn(name = "member_job_summary_id", nullable = false)
     private val coverLetters: MutableList<CoverLetter> = mutableListOf(),
 ) : BaseEntity() {
+    /** 매기지 않았으면 null */
+    @Embedded
+    var rating: JobRating? = null
+        protected set
+
+    fun rate(rating: JobRating) {
+        this.rating = rating
+    }
+
+    fun clearRating() {
+        rating = null
+    }
+
     companion object {
         /**
          * 최초 저장 생성 팩토리

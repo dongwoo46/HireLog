@@ -1,6 +1,7 @@
 package com.hirelog.api.relation.application.view
 
 import com.hirelog.api.job.domain.type.HiringStage
+import com.hirelog.api.relation.domain.type.CompanyInterestLevel
 import com.hirelog.api.relation.domain.type.HiringStageResult
 import com.hirelog.api.relation.domain.type.MemberJobSummarySaveType
 import jakarta.validation.constraints.NotBlank
@@ -18,6 +19,15 @@ data class CreateMemberJobSummaryCommand(
 data class ChangeSaveTypeReq(
     @field:NotNull
     val saveType: MemberJobSummarySaveType,
+)
+
+data class SaveLevelReq(
+    val level: CompanyInterestLevel,
+)
+
+/** 저장을 푼 뒤 회사에 남은 관심 단계 */
+data class SaveLevelRes(
+    val interestLevel: CompanyInterestLevel?,
 )
 
 data class AddStageReq(
