@@ -69,6 +69,8 @@ class GovResult:
     # 앞서 확인한 회사를 다시 읽었고 새로 더한 것이 없음. 자료에서 사라져도 여기에 셈
     unchanged: int = 0
     no_match: Dict[str, int] = field(default_factory=dict)
+    # no_match 중 앞서도 못 찾았던 회사 수. 사유가 정상 부재인 회사는 세지 않음
+    still_unmatched: int = 0
     failed: int = 0
     failed_again: int = 0
     failures: Dict[str, int] = field(default_factory=dict)
@@ -217,6 +219,8 @@ class _Round:
             forget = withdraw_gov_data if found.withdrawn else save_no_match
             forget(self._dsn, target.profile_id, code, found.reason)
             _count(self._result.no_match, found.reason)
+            if target.was_unmatched and found.reason not in self._source.absent_reasons:
+                self._result.still_unmatched += 1
 
     def _record_failure(
         self, target: GovTarget, error: Exception, message: str
@@ -232,7 +236,8 @@ class _Round:
 
 
 def judge_gov(source: GovSource, result: GovResult) -> Judgement:
-    looked_up = result.count_unmatched(source.absent_reasons)
+    # 매일 다시 찾는 회사가 새로 찾은 회사의 판정을 헛울리지 않게 뺌
+    looked_up = result.count_unmatched(source.absent_reasons) - result.still_unmatched
     checks = (
         (
             bool(result.stopped or result.error_type)
