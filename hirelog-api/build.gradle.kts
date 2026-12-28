@@ -93,4 +93,6 @@ allOpen {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 기본 512MB 는 GC 뒤에도 511MB, ArchUnit 추가 뒤 CI 에서 OOM (2026-12-28)
+    maxHeapSize = "2g"
 }
