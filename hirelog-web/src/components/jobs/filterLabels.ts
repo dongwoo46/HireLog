@@ -50,6 +50,18 @@ const CAREER_LABELS: Labels = {
 export const yearsLabel = (years: number) =>
   years === 0 ? "신입" : years >= 6 ? "6년 이상" : `${years}년`;
 
+const yearsRangeLabel = ({ years, yearsTo }: JobSummarySearchReq) => {
+  if (yearsTo === undefined) {
+    return years === undefined ? undefined : `연차 ${yearsLabel(years)}`;
+  }
+  const from = years ?? 0;
+  const range =
+    from === yearsTo
+      ? yearsLabel(from)
+      : `${yearsLabel(from)}~${yearsLabel(yearsTo)}`;
+  return `연차 ${range}`;
+};
+
 export const SALARY_OPTIONS = [40_000_000, 50_000_000, 60_000_000, 70_000_000];
 
 export const salaryLabel = (won: number) =>
@@ -123,11 +135,7 @@ export function appliedFilters(req: JobSummarySearchReq): AppliedFilter[] {
         req.matchesMyYears ? "내 연차에 맞음" : undefined,
         { matchesMyYears: undefined },
       ],
-      [
-        "years",
-        req.years === undefined ? undefined : `연차 ${yearsLabel(req.years)}`,
-        { years: undefined },
-      ],
+      ["years", yearsRangeLabel(req), { years: undefined, yearsTo: undefined }],
       [
         "minSalary",
         req.minSalary === undefined

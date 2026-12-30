@@ -1,0 +1,9 @@
+{
+  "sensitive": [
+    "^hirelog-api/src/main/kotlin/com/hirelog/api/common/config/properties/",
+    "^hirelog-web/src/context/",
+    "^hirelog-web/src/services/",
+    "^hirelog-web/src/store/",
+    "^hirelog-web/src/utils/"
+  ]
+}
