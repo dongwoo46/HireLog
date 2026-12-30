@@ -6,6 +6,7 @@ import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
 import com.hirelog.api.job.application.crawl.CrawlCandidateSubmitService
 import com.hirelog.api.job.domain.type.CompanyDomain
 import com.hirelog.api.job.domain.type.TechPractice
+import com.hirelog.api.relation.application.companyinterest.port.CompanyInterestCommand
 import com.hirelog.api.relation.application.jobevent.JobEvent
 import com.hirelog.api.relation.application.jobevent.JobEventContext
 import com.hirelog.api.relation.application.jobevent.JobEventWriteService
@@ -64,6 +65,9 @@ class JobRatingDbTest : PostgresJpaTestBase() {
 
     @Autowired
     private lateinit var levelSaves: JobSaveWriteService
+
+    @Autowired
+    private lateinit var interests: CompanyInterestCommand
 
     @Autowired
     private lateinit var reads: MemberJobSummaryReadService
@@ -296,6 +300,14 @@ class JobRatingDbTest : PostgresJpaTestBase() {
     ) {
         levelSaves.save(member, posting, level)
         flush()
+    }
+
+    @Test
+    @DisplayName("국민연금으로만 등록된 회사에도 관심 단계를 남긴다")
+    fun keepsLevelOfPensionCompany() {
+        val companyId = idOf("INSERT INTO company_profile (platform, external_id, name) VALUES ('NPS', 'x', 'y') RETURNING id")
+
+        assertThat(interests.upsert(memberId, companyId, CompanyInterestLevel.TOP)).isTrue()
     }
 
     @Test

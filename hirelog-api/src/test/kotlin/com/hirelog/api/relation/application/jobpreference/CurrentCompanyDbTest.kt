@@ -239,14 +239,17 @@ class CurrentCompanyDbTest : PostgresJpaTestBase() {
         assertThat(companies.get(memberId)).isNull()
     }
 
+    // devkit:test-change 사용자 결정 2026-12-30, 2026-12-31: 목록에 보이는 회사는 국민연금 등록분도 로그인 사용자에게 공개하고 고를 수 있음. 이전 기대는 거절
     @Test
-    @DisplayName("국민연금에서 고른 회사는 번호를 알아도 다른 회원이 고르지 못한다")
-    fun hidesChosenCompanies() {
+    @DisplayName("국민연금으로만 등록된 회사도 지금 회사로 고르고, 원티드를 기다리지 않는다")
+    fun picksPensionCompany() {
         val chosenId = idOf("INSERT INTO company_profile (platform, external_id, name) VALUES ('NPS', 'x', 'y') RETURNING id")
         addSource(chosenId, "CHOSEN", "FETCHED")
 
-        assertThatThrownBy { companies.change(memberId, CurrentCompanyChoice.of(chosenId, null, null)) }
-            .isInstanceOf(EntityNotFoundException::class.java)
+        pick(chosenId)
+
+        assertThat(current().companyProfileId).isEqualTo(chosenId)
+        assertThat(statuses()).containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
     }
 
     @Test

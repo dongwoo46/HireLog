@@ -84,7 +84,7 @@ class JobPreferenceJdbcStore(
              WHERE mine.member_id = ? AND mine.save_type <> 'UNSAVED' AND btrim(tech) <> ''
              GROUP BY btrim(tech) ORDER BY count(*) DESC, btrim(tech) LIMIT ?
         """
-        private const val EXISTS_COMPANY_SQL = "SELECT EXISTS (SELECT 1 FROM company_profile WHERE id = ? AND platform = 'WANTED')"
+        private const val EXISTS_COMPANY_SQL = "SELECT EXISTS (SELECT 1 FROM company_profile WHERE id = ?)"
     }
 
     override fun find(memberId: Long): JobPreference? =
