@@ -1,12 +1,12 @@
 package com.hirelog.api.company.presentation.controller
 
 import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.company.application.AddedCompany
 import com.hirelog.api.company.application.CompanyAddService
 import com.hirelog.api.company.application.CompanyProfileReadService
 import com.hirelog.api.company.application.view.CompanyProfileDetailView
 import com.hirelog.api.company.application.view.CompanyProfileListView
 import com.hirelog.api.company.presentation.controller.dto.CompanyAddReq
-import com.hirelog.api.company.presentation.controller.dto.CompanyAddedRes
 import com.hirelog.api.company.presentation.controller.dto.CompanyListFilterReq
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -29,9 +29,9 @@ class CompanyProfileController(
     @PostMapping
     fun add(
         @RequestBody request: CompanyAddReq,
-    ): ResponseEntity<CompanyAddedRes> {
-        val id = addService.add(request.wantedAddress, request.workplace)
-        return ResponseEntity.status(HttpStatus.CREATED).body(CompanyAddedRes(id))
+    ): ResponseEntity<AddedCompany> {
+        val added = addService.add(request.wantedAddress, request.workplace)
+        return ResponseEntity.status(HttpStatus.CREATED).body(added)
     }
 
     @GetMapping

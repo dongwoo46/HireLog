@@ -14,16 +14,25 @@ class CompanyAddService(
     private val indexService: CompanyIndexService,
 ) {
     fun add(
-        wantedAddress: String,
-        workplace: ChosenWorkplace,
-    ): Long {
-        val externalId = wantedCompanyNumber(wantedAddress)
-        workplace.validate()
-        val id = port.add(externalId, workplace)
-        require(query.findByIds(listOf(id)).isNotEmpty()) { "원티드에서 사라진 회사예요. 주소를 확인해 주세요." }
+        wantedAddress: String?,
+        workplace: ChosenWorkplace?,
+    ): AddedCompany {
+        val wantedNumber = wantedAddress?.takeIf(String::isNotBlank)?.let(::wantedCompanyNumber)
+        require(wantedNumber != null || workplace != null) { "원티드 주소나 국민연금 사업장 중 하나를 넣어 주세요." }
+        workplace?.validate()
+        val id = port.add(wantedNumber, workplace)
+        // 원티드 주소만 받으면 모으기 전까지 보일 값 없음
+        val visible = query.findByIds(listOf(id)).isNotEmpty()
         // 저장은 끝난 상태. 색인 실패분은 주기 갱신이 다시 넣음
-        runCatching { indexService.sync(id) }
-            .onFailure { log.error("[COMPANY_INDEX_SAVE_FAILED] companyId={}", id, it) }
-        return id
+        if (visible) {
+            runCatching { indexService.sync(id) }
+                .onFailure { log.error("[COMPANY_INDEX_SAVE_FAILED] companyId={}", id, it) }
+        }
+        return AddedCompany(id, visible)
     }
 }
+
+data class AddedCompany(
+    val id: Long,
+    val visible: Boolean,
+)

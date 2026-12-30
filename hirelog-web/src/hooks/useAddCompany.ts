@@ -6,8 +6,8 @@ import { companyService } from "../services/companyService";
 import type { PensionWorkplace } from "../types/comparison";
 
 interface AddCompany {
-  wantedAddress: string;
-  workplace: PensionWorkplace;
+  wantedAddress?: string;
+  workplace?: PensionWorkplace;
 }
 
 /** 서버가 알려 준 거절 이유(주소 형식 등)가 있으면 그대로 */
@@ -21,10 +21,11 @@ export const useAddCompany = () => {
   const mutation = useMutation({
     mutationFn: ({ wantedAddress, workplace }: AddCompany) =>
       companyService.addCompany(wantedAddress, workplace),
-    onSuccess: ({ id }) => {
-      // 회사 화면들의 조회를 모두 새로 읽음
-      client.invalidateQueries();
-      navigate(`/companies/${id}`);
+    onSuccess: ({ id, visible }) => {
+      // 회사 화면들의 조회를 새로 읽음
+      client.invalidateQueries({ queryKey: ["company-profiles"] });
+      if (visible) navigate(`/companies/${id}`);
+      else toast.success("등록했어요. 다음 수집 때 목록에 나타나요.");
     },
     onError: (error) => {
       console.error("Failed to add company", error);

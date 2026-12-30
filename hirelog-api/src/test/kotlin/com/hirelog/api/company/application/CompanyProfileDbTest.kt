@@ -594,36 +594,25 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     fun addsCompany() {
         val workplace = ChosenWorkplace("주식회사 새회사", "123456", "서울특별시 관악구 관악로")
 
-        val id = addService.add("777", workplace)
+        val id = addService.add("777", workplace).id
 
-        assertThat(addService.add("777", workplace)).isEqualTo(id)
+        assertThat(addService.add("777", workplace).id).isEqualTo(id)
         assertThat(service.findPage("새회사", 0, 20).items.map { it.id }).containsExactly(id)
         assertThat(service.findDetail(id)!!.pension.status).isEqualTo(CompanySourceStatus.PENDING)
     }
 
     @Test
-    @DisplayName("원티드에서 사라진 회사와 잘못된 주소는 추가하지 않는다")
+    @DisplayName("잘못된 주소와, 원티드에서 사라진 회사의 주소만으로는 추가하지 않는다")
     fun rejectsBadCompany() {
-        val workplace = ChosenWorkplace("새회사", "123456", "서울")
-
-        assertThatThrownBy { addService.add("not-a-company", workplace) }.isInstanceOf(IllegalArgumentException::class.java)
-        val id = addService.add("888", workplace)
-        jdbc.update("INSERT INTO company_source_data (company_profile_id, source, status) VALUES (?, 'WANTED', 'GONE')", id)
-        assertThatThrownBy { addService.add("888", workplace) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThat(chosenCount(id)).isEqualTo(1)
-        assertThat(list(null, 0, 20).items).isEmpty()
-    }
-
-    @Test
-    @DisplayName("원티드에서 사라진 회사에는 고른 사업장을 남기지 않는다")
-    fun doesNotStoreWorkplaceForGoneCompany() {
         val id = insertProfile("999", "사라진 회사")
         jdbc.update("INSERT INTO company_source_data (company_profile_id, source, status) VALUES (?, 'WANTED', 'GONE')", id)
 
-        assertThatThrownBy { addService.add("999", ChosenWorkplace("새회사", "123456", "서울")) }
-            .isInstanceOf(IllegalArgumentException::class.java)
-
+        assertThatThrownBy { addService.add("not-a-company", null) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { addService.add("999", null) }.isInstanceOf(IllegalArgumentException::class.java)
         assertThat(chosenCount(id)).isZero()
+
+        // 국민연금 사업장이 있으면 원티드가 없어도 등록
+        assertThat(addService.add("999", ChosenWorkplace("새회사", "123456", "서울")).visible).isTrue()
     }
 
     @Test
@@ -659,4 +648,25 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
             Int::class.java,
             id,
         )!!
+
+    @Test
+    @DisplayName("원티드 없이 국민연금 사업장만 골라도 등록되고 검색된다")
+    fun addsByWorkplaceOnly() {
+        val workplace = ChosenWorkplace("주식회사 알로", "123456", "서울특별시 관악구")
+
+        val added = addService.add(null, workplace)
+
+        assertThat(added.visible).isTrue()
+        assertThat(addService.add(null, workplace).id).isEqualTo(added.id)
+        assertThat(list("알로", 0, 20).items.map { it.id }).containsExactly(added.id)
+    }
+
+    @Test
+    @DisplayName("원티드 주소만 넣으면 등록되고 모은 뒤에 보인다")
+    fun addsByWantedOnly() {
+        val added = addService.add("4321", null)
+
+        assertThat(added.visible).isFalse()
+        assertThatThrownBy { addService.add(null, null) }.isInstanceOf(IllegalArgumentException::class.java)
+    }
 }

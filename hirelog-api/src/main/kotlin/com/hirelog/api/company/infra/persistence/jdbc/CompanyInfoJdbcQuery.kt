@@ -17,17 +17,10 @@ class CompanyInfoJdbcQuery(
     private val jdbcTemplate: JdbcTemplate,
 ) : CompanyInfoQuery {
     companion object {
-        // 원티드를 모은 회사, 또는 목록에서 추가해 원티드를 기다리는 회사. 지금 회사로만 고른 사업장(platform NPS)은 제외
+        // 출처 하나라도 모은 회사. 국민연금에서 고른 사업장(CHOSEN)만 있어도 포함(사용자 결정 2026-12-30)
         private const val COLLECTED = """
-            (EXISTS (SELECT 1 FROM company_source_data data
-                      WHERE data.company_profile_id = profile.id
-                        AND data.source = 'WANTED' AND data.status = 'FETCHED')
-             OR (profile.platform = 'WANTED'
-                 AND EXISTS (SELECT 1 FROM company_source_data data
-                              WHERE data.company_profile_id = profile.id AND data.source = 'CHOSEN')
-                 AND NOT EXISTS (SELECT 1 FROM company_source_data data
-                                  WHERE data.company_profile_id = profile.id
-                                    AND data.source = 'WANTED' AND data.status = 'GONE')))
+            EXISTS (SELECT 1 FROM company_source_data data
+                     WHERE data.company_profile_id = profile.id AND data.status = 'FETCHED')
         """
         private const val FIND_BY_POSTING_SQL = """
             SELECT profile.id, profile.name

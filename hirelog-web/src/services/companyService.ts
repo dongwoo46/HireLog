@@ -33,9 +33,9 @@ export const companyService = {
   },
 
   addCompany: async (
-    wantedAddress: string,
-    workplace: PensionWorkplace,
-  ): Promise<{ id: number }> => {
+    wantedAddress?: string,
+    workplace?: PensionWorkplace,
+  ): Promise<{ id: number; visible: boolean }> => {
     const response = await apiClient.post("/company-profiles", {
       wantedAddress,
       workplace,
