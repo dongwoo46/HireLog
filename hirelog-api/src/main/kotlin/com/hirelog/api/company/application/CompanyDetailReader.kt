@@ -52,7 +52,10 @@ class CompanyDetailReader(
     private fun wantedStatus(company: CompanyRecord): CompanySourceStatus {
         val row = company.source(CompanyDataSource.WANTED)
         if (row == null && company.platform == PENSION_PLATFORM) return CompanySourceStatus.NO_MATCH
-        return wantedStatusOf(row?.status)
+        val status = wantedStatusOf(row?.status)
+        // 추가할 때 만드는 PENDING 행은 아직 읽기 전이라 오류 문구가 없음
+        val unread = status == CompanySourceStatus.FAILED && row?.reason == null
+        return if (unread) CompanySourceStatus.PENDING else status
     }
 
     private fun <T> sourceViewOf(
@@ -69,7 +72,7 @@ class CompanyDetailReader(
 
                 CompanySourceStatus.NO_MATCH.name -> CompanySourceStatus.NO_MATCH
 
-                // 수집기는 읽다가 실패했을 때만 PENDING 행을 만듦
+                // 정부 출처의 PENDING 행은 수집기가 읽다가 실패했을 때만 생김
                 else -> CompanySourceStatus.FAILED
             }
         // 정해진 이유 값만 내보냄. 내부 오류 문구일 수 있음

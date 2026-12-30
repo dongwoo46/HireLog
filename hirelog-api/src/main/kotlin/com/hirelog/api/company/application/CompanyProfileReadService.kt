@@ -58,7 +58,7 @@ class CompanyProfileReadService(
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key }
 
-    /** 목록에 없는 회사(회원이 지금 회사로만 고른 사업장)는 번호로도 열지 못함 */
+    /** 목록에 보이는 회사(출처 하나라도 모음)만 번호로 열림 */
     fun findDetail(id: Long): CompanyProfileDetailView? = query.findByIds(listOf(id)).firstOrNull()?.let(detailReader::read)
 
     private fun toListView(company: CompanyRecord) =

@@ -74,7 +74,7 @@ Cycle detected: Slice company.application -> \
     - Constructor <com.hirelog.api.company.application.CompanyWriteService.<init>(com.hirelog.api.company.application.port.CompanyCommand, com.hirelog.api.company.application.port.CompanyQuery)> has parameter of type <com.hirelog.api.company.application.port.CompanyQuery> in (CompanyWriteService.kt:0)\
     - Constructor <com.hirelog.api.company.application.PensionWorkplaceSearchService.<init>(com.hirelog.api.company.application.port.PensionWorkplaceClient, com.hirelog.api.company.application.PensionSearchQuota)> has parameter of type <com.hirelog.api.company.application.port.PensionWorkplaceClient> in (PensionWorkplaceSearchService.kt:0)\
     - Field <com.hirelog.api.company.application.CompanyAddService.port> has type <com.hirelog.api.company.application.port.CompanyProfileCommand> in (CompanyAddService.kt:0)\
-    (143 further dependencies have been omitted...)\
+    (144 further dependencies have been omitted...)\
   2. Dependencies of Slice company.application.port\
     - Method <com.hirelog.api.company.application.port.CompanyCandidateQuery.search(com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq, org.springframework.data.domain.Pageable)> has parameter of type <com.hirelog.api.company.presentation.controller.dto.CompanyCandidateSearchReq> in (CompanyCandidateQuery.kt:0)\
     - Method <com.hirelog.api.company.application.port.CompanyQuery.search(com.hirelog.api.company.presentation.controller.dto.CompanySearchReq, org.springframework.data.domain.Pageable)> has parameter of type <com.hirelog.api.company.presentation.controller.dto.CompanySearchReq> in (CompanyQuery.kt:0)\

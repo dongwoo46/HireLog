@@ -107,6 +107,21 @@ class RunGovSourceTest(unittest.TestCase):
         )
         self.assertEqual(metrics["no_match"], {"NO_EVIDENCE": 1})
 
+    def test_버린_고른_사업장은_자기_값을_저장한_뒤에_지운다(self):
+        self.targets.return_value = [target("가")]
+        self.lookup.return_value = Lookup(
+            {"months": {}}, also_withdrawn=("VENTURE",), rejects_chosen=True
+        )
+
+        self.run_source()
+
+        # 고른 사업장을 먼저 지우면 중간에 멈췄을 때 잘못 저장한 값을 다시 대조하지 못함
+        self.assertEqual(
+            [call.args[2] for call in self.withdraw.call_args_list],
+            ["VENTURE", "CHOSEN"],
+        )
+        self.save.assert_called_once()
+
     def test_앞_회차가_멈춰_있었으면_알린다(self):
         self.start.return_value = StartedRun(5, True, 0)
 

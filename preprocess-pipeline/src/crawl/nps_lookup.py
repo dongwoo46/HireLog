@@ -12,6 +12,7 @@ from crawl.gov_repository import (
     SOURCE_ESTIMATE,
     SOURCE_FSC,
     SOURCE_NPS,
+    SOURCE_VENTURE,
     GovTarget,
     Lookup,
 )
@@ -23,8 +24,9 @@ from crawl.salary_estimate import estimate_salary
 _MAX_SILENT_MONTHS = 3
 _MONTHS_TO_COMPARE = 3
 _MAX_SAME_NAMES = 5
-# 국민연금의 사업자번호로 계산하거나 대조해 모은 출처
-_BUILT_ON_NPS = (SOURCE_ESTIMATE, SOURCE_FSC, SOURCE_DART)
+# 국민연금의 사업자번호, 사업장 이름, 주소로 계산하거나 대조해 모은 출처
+_BUILT_ON_NPS = (SOURCE_ESTIMATE, SOURCE_FSC, SOURCE_DART, SOURCE_VENTURE)
+_NO_EVIDENCE = "NO_EVIDENCE"
 
 # 달마다 사업장 목록. 이름과 사업자번호 앞 6자리가 같은 곳이 여럿일 수 있음
 _Group = Dict[str, List[Workplace]]
@@ -43,6 +45,10 @@ def lookup_company(client: NpsClient, target: GovTarget, today: date) -> Lookup:
         # 원티드 값으로 확인 못 한 사업장은 버리고 이름으로 대조 (사용자 결정 2026-12-30)
         if found.payload is not None or SOURCE_WANTED not in target.payloads:
             return found
+        if found.reason == _NO_EVIDENCE:
+            return _match_names(client, reader, target, today)._replace(
+                also_withdrawn=(SOURCE_VENTURE,), rejects_chosen=True
+            )
     return _match_names(client, reader, target, today)
 
 
@@ -95,7 +101,10 @@ def _reread_chosen(
         evidence = _evidence_of(reader, group, target)
         if not evidence:
             return Lookup(
-                reason="NO_EVIDENCE", withdrawn=True, also_withdrawn=_BUILT_ON_NPS
+                reason=_NO_EVIDENCE,
+                withdrawn=True,
+                also_withdrawn=_BUILT_ON_NPS,
+                rejects_chosen=True,
             )
         stored = {**stored, "match": {**match, "evidence": [SOURCE_CHOSEN, *evidence]}}
     return _merge(reader, group, stored)
@@ -117,7 +126,7 @@ def _match_chosen(
     if SOURCE_WANTED in target.payloads:
         found = _evidence_of(reader, group, target)
         if not found:
-            return _unknown("NO_EVIDENCE")
+            return _unknown(_NO_EVIDENCE)
         evidence += found
     match = {"business_no": chosen["businessNo"], "evidence": evidence}
     return _merge(reader, group, {"match": match, "months": {}})

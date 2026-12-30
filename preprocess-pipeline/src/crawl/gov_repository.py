@@ -126,8 +126,10 @@ class Lookup(NamedTuple):
     derived: Dict[str, Dict[str, Any]] = {}
     # 앞서 저장한 값이 다른 회사의 것으로 드러나 지움. reason 과 함께 씀
     withdrawn: bool = False
-    # withdrawn 과 함께 지울, 그 값으로 모은 다른 출처
+    # 이번 조회로 다른 회사의 것으로 드러난 값으로 모은 다른 출처
     also_withdrawn: Tuple[str, ...] = ()
+    # 회원이 고른 사업장이 원티드와 안 맞음
+    rejects_chosen: bool = False
 
 
 def names_to_search(target: GovTarget) -> List[str]:

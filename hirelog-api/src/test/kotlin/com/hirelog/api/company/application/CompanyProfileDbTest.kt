@@ -625,6 +625,29 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("수집기가 버린 사업장 자리는 다시 고를 수 있고, 아직 안 읽은 원티드는 수집 중이다")
+    fun choosesAgainAfterRejection() {
+        val id = addService.add("778", null).id
+        jdbc.update(
+            "INSERT INTO company_source_data (company_profile_id, source, status, last_error)" +
+                " VALUES (?, 'CHOSEN', 'NO_MATCH', 'NO_EVIDENCE')",
+            id,
+        )
+
+        addService.add("778", ChosenWorkplace("주식회사 새회사", "123456", "서울"))
+
+        assertThat(chosenCount(id)).isEqualTo(1)
+        assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM company_source_data WHERE company_profile_id = ? AND source = 'CHOSEN'",
+                String::class.java,
+                id,
+            ),
+        ).isEqualTo("FETCHED")
+        assertThat(service.findDetail(id)!!.wantedStatus).isEqualTo(CompanySourceStatus.PENDING)
+    }
+
+    @Test
     @DisplayName("국민연금 사업장만으로 추가한 회사는 원티드를 기다리지 않는다")
     fun doesNotWaitForWanted() {
         val id = addService.add(null, ChosenWorkplace("주식회사 새회사", "123456", "서울특별시 관악구 관악로")).id

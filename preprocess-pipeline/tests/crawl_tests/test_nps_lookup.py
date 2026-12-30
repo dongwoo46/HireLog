@@ -325,6 +325,10 @@ class ChosenWithWantedTest(unittest.TestCase):
             _sure(found.payload)["match"],
             {"business_no": "111111", "evidence": ["ADDRESS"]},
         )
+        # 버린 사업장이 중복 확인, 검색 별칭, 벤처 대조에 남지 않게 함
+        self.assertEqual(
+            (found.rejects_chosen, found.also_withdrawn), (True, ("VENTURE",))
+        )
 
     def test_이름으로_대조해_저장한_값은_고른_사업장과_섞지_않고_이어_읽는다(self):
         found = self.lookup(self.OTHER, stored=self.stored("111111", ["ADDRESS"]))
@@ -348,7 +352,8 @@ class ChosenWithWantedTest(unittest.TestCase):
             (found.payload, found.reason, found.withdrawn),
             (None, "NO_EVIDENCE", True),
         )
-        self.assertEqual(found.also_withdrawn, ("ESTIMATE", "FSC", "DART"))
+        self.assertEqual(found.also_withdrawn, ("ESTIMATE", "FSC", "DART", "VENTURE"))
+        self.assertTrue(found.rejects_chosen)
 
 
 if __name__ == "__main__":

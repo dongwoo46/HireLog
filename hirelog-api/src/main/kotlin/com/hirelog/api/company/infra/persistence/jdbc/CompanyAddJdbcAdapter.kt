@@ -27,7 +27,9 @@ class CompanyAddJdbcAdapter(
             SELECT ?, 'CHOSEN', 'FETCHED', ?::jsonb, timezone('Asia/Seoul', now())
              WHERE NOT EXISTS (SELECT 1 FROM company_source_data
                                 WHERE company_profile_id = ? AND source = 'NPS' AND status = 'FETCHED')
-            ON CONFLICT (company_profile_id, source) DO NOTHING
+            ON CONFLICT (company_profile_id, source) DO UPDATE
+               SET status = 'FETCHED', payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at, last_error = NULL
+             WHERE company_source_data.status = 'NO_MATCH'
         """
 
         // 원티드 주소만 받은 회사를 수집기가 고르는 표시

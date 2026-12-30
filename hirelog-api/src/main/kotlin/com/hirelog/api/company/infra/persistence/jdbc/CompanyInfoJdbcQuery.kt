@@ -31,7 +31,7 @@ class CompanyInfoJdbcQuery(
              WHERE candidate.url = ? AND $COLLECTED
         """
 
-        // 국민연금에서 고른 우리 회사(CHOSEN)는 원티드가 없음. 목록과 검색에는 넣지 않음
+        // 지금 회사로 열 수 있는 회사. 원티드를 모았거나 사업장을 고름
         private const val FIND_BY_ID_SQL = """
             SELECT profile.id, profile.name, profile.platform FROM company_profile profile
              WHERE profile.id = ? AND EXISTS (SELECT 1 FROM company_source_data data
