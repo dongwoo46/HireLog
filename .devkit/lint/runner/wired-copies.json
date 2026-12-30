@@ -1,0 +1,31 @@
+{
+  "_generated": "devkit tools/lint-sync.js sync — 배선 사본 원본의 해시. 손으로 고치지 마세요.",
+  "files": {
+    "templates/query-reuse-runtime/jpa/DevkitQueryReuse.java": "c262d994d5ec5c5118c818babbd25462880f70dd57df96cea4fde76630a01619",
+    "templates/query-reuse-runtime/jpa/DevkitQueryReuseFilter.java": "74eb0509490e6103915fda25ceac80ad142d42342257256d392ca25d7e542a37",
+    "templates/query-reuse-runtime/jpa/DevkitQueryReuseListener.java": "4c8c3bd02b222b47d7029a6431c9257b8bd3485fad61f22a4aff32f5f39d9ab4",
+    "templates/query-reuse-runtime/node/devkit-query-reuse.cjs": "d4c59572f86827fd23d73c9a9894085de5ed5c91b2bd609aa0e52c7c11e1dae9",
+    "templates/query-reuse-runtime/sqlalchemy/devkit_query_reuse.py": "862460f345710f0974d851ce0caf3c971add42d0e85661241eb0407124c798f7",
+    "templates/test-measure/pytest/devkit_test_measure.py": "95ae6ebe6cb5464947005b23056f9f50e79d67afb0096846df40fee4dbdfe45d",
+    "templates/test-measure/vitest/devkit-test-measure.mjs": "b304258806aec1f9eaaedd0953352f9c133b263bd85c072ac187b33a9b84ea39",
+    "tools/api-errors-commit.js": "f6eb5b0e315f833dc86b79007493e55ccfda3c2eb8763381b33f353470d6125e",
+    "tools/check-api-errors.js": "847fb3a52f9e3f957ca0b399a6903cd6c8aeabb9de8623c4901e2ecbbfc0d641",
+    "tools/check-component-standard.js": "49276113a5fa2815c73c83b18578afdcbd94e806565bc24fac3ca75437d50283",
+    "tools/check-exit-only-tests.js": "f0c468a2bcfe6762699a60af763bd691c6d266c40147d5a4e57cbecbfef2489c",
+    "tools/ci-post-merge.js": "87b303133eefe74abf813c9abb168e2d166b5958510d3e9835c15a335a7e0b91",
+    "tools/db-migration-alembic.js": "72a4fe8f65d7c64eb37ec5e633f6c21fbb8b5ca07090204ca828fdc64ab7f0ff",
+    "tools/db-migration-sql.js": "13c76ef754a989212529184e35bfa48c580c454d60de5324e36d0cb0601bea96",
+    "tools/db-migration.js": "11cb514221b60cd17c404dedaff39a7e449f4a5deb0ff8a6d08a8d289223af03",
+    "tools/deploy-env.js": "ccd2730c2afe28c54ec87bf15b4af738de6167199c68c284e5d6a09f4e6cde02",
+    "tools/escape-markers.js": "bd32df39bff7613e3b3832b7bceb1fb0375219a27a99a10c76f33b50f94440ea",
+    "tools/file-lock.js": "27c264638eaae2987fe54218bde27fc5e8c18cdbc210d4cc629ff7edec83b946",
+    "tools/git.js": "4ea767f72873e3c25aa6050a4e240aa380c2c2d262455efea73cc0e8818d59bb",
+    "tools/kst-date.js": "061210fa46c991ec8a8e7e2d2bc4f77b582b9610f62850da206623462d0a5fb8",
+    "tools/pr-api-errors-check.js": "e5c1c5ad1f6fc2e2218305f085086a1aa365ad3200be634ee9ff368a0704b837",
+    "tools/query-reuse-runtime.js": "3f41a9da684ad02b5a4ab357855ef695d5657b64449882e0812588ae015ce393",
+    "tools/redact.js": "82090241d3faed51a783d22009ecb02a0051d774bac8bb2a5c2fc08524ffb047",
+    "tools/release-checklist.js": "519a49b732285b40ad2c3ccf103c86fd81bab761caeef4e5f53c125ee9ee6eb3",
+    "tools/stop-registry.js": "f84a5bd4cc7ffcb34261a903f56786ddd32ec542765242df265857645701936d",
+    "tools/test-measure.js": "4d27001dd1ec3340b0294e1fa6315230a2ac023107f26c9d19848b61b6551f1f"
+  }
+}
