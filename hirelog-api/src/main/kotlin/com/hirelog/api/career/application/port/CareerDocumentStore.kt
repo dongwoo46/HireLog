@@ -1,6 +1,7 @@
 package com.hirelog.api.career.application.port
 
 import com.hirelog.api.career.application.CareerKind
+import java.time.LocalDateTime
 
 data class CareerDocumentKey(
     val kind: CareerKind,
@@ -35,4 +36,13 @@ interface CareerDocumentStore {
         memberId: Long,
         keys: Collection<CareerDocumentKey>,
     )
+
+    fun markSynced(
+        memberId: Long,
+        syncedAt: LocalDateTime,
+    )
+
+    fun findSyncedAt(memberId: Long): LocalDateTime?
+
+    fun existsSyncedBefore(time: LocalDateTime): Boolean
 }

@@ -1,5 +1,6 @@
 package com.hirelog.api.recommend.presentation.controller
 
+import com.hirelog.api.career.application.CareerSyncService
 import com.hirelog.api.common.config.JacksonConfig
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.exception.GlobalExceptionHandler
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
 import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.bind.support.WebDataBinderFactory
@@ -25,6 +27,7 @@ import org.springframework.web.context.request.NativeWebRequest
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.method.support.ModelAndViewContainer
 import java.io.IOException
+import java.time.LocalDateTime
 
 @DisplayName("커리어 파일 올리기 API 테스트")
 class CareerProfileControllerTest {
@@ -41,9 +44,10 @@ class CareerProfileControllerTest {
 
     private val store = mockk<CareerProfileStore>(relaxed = true)
     private val service = CareerProfileService(store, CareerProfileParser(JacksonConfig().objectMapper()))
+    private val syncService = mockk<CareerSyncService>()
     private val mvc =
         MockMvcBuilders
-            .standaloneSetup(CareerProfileController(service))
+            .standaloneSetup(CareerProfileController(service, syncService))
             .setCustomArgumentResolvers(LoggedInMember)
             .setControllerAdvice(GlobalExceptionHandler(), UnreadableBodyExceptionHandler())
             .build()
@@ -64,6 +68,18 @@ class CareerProfileControllerTest {
     }
 
     @Test
+    @DisplayName("조회하면 마지막 동기화 시각을 함께 준다")
+    fun returnsLastSyncedAt() {
+        every { store.findStatus(7) } returns null
+        every { syncService.findSyncedAt(7) } returns LocalDateTime.of(2026, 12, 30, 19, 0)
+
+        mvc.get("/api/member-career-profile") { accept = MediaType.APPLICATION_JSON }.andExpect {
+            status { isOk() }
+            jsonPath("$.lastSyncedAt") { exists() }
+        }
+    }
+
+    @Test
     @DisplayName("null, 빈 본문, 깨진 JSON 은 500 이 아니라 400 을 준다")
     fun rejectsBrokenBody() {
         listOf("null", "", "{", "[]").forEach { body ->
@@ -76,7 +92,7 @@ class CareerProfileControllerTest {
     fun rejectsInterruptedUpload() {
         val request = mockk<HttpServletRequest> { every { inputStream } throws IOException("reset") }
 
-        assertThatThrownBy { CareerProfileController(service).save(request, AuthenticatedMember(7, MemberRole.USER)) }
+        assertThatThrownBy { CareerProfileController(service, syncService).save(request, AuthenticatedMember(7, MemberRole.USER)) }
             .isInstanceOf(IllegalArgumentException::class.java)
     }
 

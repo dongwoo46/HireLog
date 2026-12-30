@@ -1,5 +1,6 @@
 package com.hirelog.api.recommend.presentation.controller
 
+import com.hirelog.api.career.application.CareerSyncService
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
 import com.hirelog.api.common.exception.BusinessErrorCode
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/member-career-profile")
 class CareerProfileController(
     private val service: CareerProfileService,
+    private val syncService: CareerSyncService,
 ) {
     companion object {
         // 줄 하나가 1KB. 지금 파일은 2,130줄에 2.1MB(2026-12-27)
@@ -28,7 +30,10 @@ class CareerProfileController(
     @GetMapping
     fun getStatus(
         @CurrentUser member: AuthenticatedMember,
-    ): ResponseEntity<CareerProfileStatusView> = ResponseEntity.ok(service.getStatus(member.memberId))
+    ): ResponseEntity<CareerProfileStatusView> =
+        ResponseEntity.ok(
+            service.getStatus(member.memberId).copy(lastSyncedAt = syncService.findSyncedAt(member.memberId)),
+        )
 
     @PutMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun save(

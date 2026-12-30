@@ -7,11 +7,15 @@
     HIRELOG_CAREER_SYNC_URL=https://...
     HIRELOG_CAREER_SYNC_KEY=...
 
+관심 공고나 주제별 부족이 바뀌었으면 build_career_profile.py 로 커리어 파일을 만들어 올림
 파일 이름, 본문, 키는 출력하지 않음
 """
 
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,12 +23,30 @@ from typing import Dict, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from recommend.career_sync import Send, SyncError, collect, require_https, sync
+from recommend.career_sync import (
+    Send,
+    SyncError,
+    collect,
+    refresh_profile,
+    require_https,
+    sync,
+)
 
 CONFIG = Path.home() / ".config" / "hirelog" / "career-sync.env"
 CAREER_DIR = Path.home() / "career-log"
 PROBLEM_DIR = Path.home() / "problem-log"
 TIMEOUT_SECONDS = 60
+PROFILE_STATE = CONFIG.parent / "career-profile.sha256"
+BUILD_SCRIPT = Path(__file__).with_name("build_career_profile.py")
+BUILD_TIMEOUT_SECONDS = 1800
+# build_career_profile.py 머리의 실행 명령과 같은 의존성
+BUILD_PACKAGES = (
+    "sentence-transformers==3.4.1",
+    "transformers<5",
+    "scikit-learn",
+    "numpy==1.26.4",
+    "pyyaml",
+)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -73,6 +95,19 @@ def sender(url: str, key: str) -> Send:
     return send
 
 
+def build_profile_file() -> bytes:
+    # launchd 의 PATH 에는 ~/.local/bin 이 없음
+    uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "career-profile.json"
+        command = [uv, "run", "--no-project", "--python", "3.12"]
+        for package in BUILD_PACKAGES:
+            command += ["--with", package]
+        command += ["python", str(BUILD_SCRIPT), str(CAREER_DIR), str(output)]
+        subprocess.run(command, check=True, timeout=BUILD_TIMEOUT_SECONDS)
+        return output.read_bytes()
+
+
 def main() -> int:
     config = read_config(CONFIG)
     send = sender(
@@ -84,8 +119,11 @@ def main() -> int:
     print(
         f"커리어 동기화: 대상 {len(collected.files)}, 올림 {report.uploaded}, "
         f"삭제 {report.deleted}, 비밀값 모양이라 뺌 {collected.secrets}, "
-        f"1MB 초과라 뺌 {report.oversized}"
+        f"1MB 초과라 뺌 {report.oversized}",
+        flush=True,
     )
+    if refresh_profile(collected.files, PROFILE_STATE, build_profile_file, send):
+        print("커리어 파일을 새로 올림")
     return 1 if report.oversized else 0
 
 

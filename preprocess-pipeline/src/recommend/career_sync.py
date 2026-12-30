@@ -12,6 +12,9 @@ from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 MANIFEST_PATH = "/api/career-sync/manifest"
 DOCUMENTS_PATH = "/api/career-sync/documents"
+PROFILE_PATH = "/api/career-sync/profile"
+# 커리어 파일의 재료. 이 종류가 바뀔 때만 다시 만듦
+_PROFILE_KINDS = ("INTEREST_POSTING", "TOPIC_GAP")
 # CareerSyncController.MAX_BATCH_BYTES 와 같은 값
 MAX_BATCH_BYTES = 1024 * 1024
 
@@ -90,18 +93,44 @@ def collect(career_dir: Path, problem_dir: Path) -> Collected:
 
 def sync(files: List[LocalFile], send: Send) -> Report:
     """목록을 보내고 서버가 달라고 한 파일만 묶어 올림."""
-    listed = [
-        {"kind": f.kind, "path": f.path, "sha256": _sha256(f.content)} for f in files
-    ]
-    plan = send("POST", MANIFEST_PATH, _body(listed))
+    listed = _body(
+        [{"kind": f.kind, "path": f.path, "sha256": _sha256(f.content)} for f in files]
+    )
+    wanted, deleted = _plan(files, listed, send)
+    fitting = [f for f in wanted if len(_body([f._asdict()])) <= MAX_BATCH_BYTES]
+    for body in _batches(fitting):
+        send("PUT", DOCUMENTS_PATH, body)
+    oversized = len(wanted) - len(fitting)
+    # 서버는 올릴 것이 없다고 답한 때를 마지막 동기화 시각으로 기록
+    if fitting and len(_plan(files, listed, send)[0]) != oversized:
+        raise SyncError("올린 뒤에도 서버가 파일을 다시 요청")
+    return Report(len(fitting), deleted, oversized)
+
+
+def refresh_profile(
+    files: List[LocalFile], state: Path, build: Callable[[], bytes], send: Send
+) -> bool:
+    """커리어 파일 재료가 지난번에 올린 뒤로 바뀌었으면 만들어 올림."""
+    materials = [list(f) for f in files if f.kind in _PROFILE_KINDS]
+    digest = _sha256(json.dumps(materials, ensure_ascii=False))
+    if state.is_file() and state.read_text(encoding="utf-8") == digest:
+        return False
+    send("PUT", PROFILE_PATH, build())
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(digest, encoding="utf-8")
+    return True
+
+
+def _plan(
+    files: List[LocalFile], listed: bytes, send: Send
+) -> Tuple[List[LocalFile], int]:
+    """(올려야 할 파일, 서버가 지운 건수)"""
+    plan = send("POST", MANIFEST_PATH, listed)
     if plan is None:
         raise SyncError("목록 응답이 비어 있음")
     by_key: Dict[Tuple[str, str], LocalFile] = {(f.kind, f.path): f for f in files}
     wanted = [by_key[item["kind"], item["path"]] for item in plan["upload"]]
-    fitting = [f for f in wanted if len(_body([f._asdict()])) <= MAX_BATCH_BYTES]
-    for body in _batches(fitting):
-        send("PUT", DOCUMENTS_PATH, body)
-    return Report(len(fitting), plan["deleted"], len(wanted) - len(fitting))
+    return wanted, plan["deleted"]
 
 
 def _batches(files: List[LocalFile]) -> Iterator[bytes]:

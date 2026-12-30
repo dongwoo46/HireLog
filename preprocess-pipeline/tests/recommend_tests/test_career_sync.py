@@ -10,8 +10,10 @@ from pathlib import Path
 
 from recommend.career_sync import (
     MAX_BATCH_BYTES,
+    LocalFile,
     SyncError,
     collect,
+    refresh_profile,
     require_https,
     sync,
 )
@@ -163,6 +165,73 @@ class CareerSyncTest(unittest.TestCase):
         for url in ("http://example.com", "example.com", ""):
             with self.assertRaises(SyncError):
                 require_https(url)
+
+    def test_올린_뒤_목록을_다시_보내_남은_것이_없음을_확인한다(self):
+        self.run_sync()
+
+        last = json.loads(self.server.bodies[-1])["files"]
+        self.assertEqual(len(last), 4)
+        self.assertIn("sha256", last[0])
+
+    def test_올렸다는데_서버가_다시_달라고_하면_실패한다(self):
+        def send(method, path, body):
+            if method == "PUT":
+                return None
+            return {
+                "upload": [{"kind": "CAREER_LOG", "path": "entries/a.md"}],
+                "deleted": 0,
+            }
+
+        with self.assertRaises(SyncError):
+            sync(collect(self.career, self.problem).files, send)
+
+
+class RefreshProfileTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.state = Path(folder.name) / "profile.sha256"
+        self.sent = []
+        self.built = 0
+
+    def build(self):
+        self.built += 1
+        return b"{}"
+
+    def send(self, method, path, body):
+        self.sent.append((method, path, body))
+
+    def refresh(self, posting="예시 공고", log="예시 기록", send=None):
+        files = [
+            LocalFile("CAREER_LOG", "entries/a.md", log),
+            LocalFile("INTEREST_POSTING", "jds/alpha.md", posting),
+        ]
+        return refresh_profile(files, self.state, self.build, send or self.send)
+
+    def test_처음에는_만들어_올린다(self):
+        self.assertTrue(self.refresh())
+        self.assertEqual(self.sent, [("PUT", "/api/career-sync/profile", b"{}")])
+
+    def test_관심_공고가_그대로면_기록이_바뀌어도_만들지_않는다(self):
+        self.refresh()
+
+        self.assertFalse(self.refresh(log="고친 기록"))
+        self.assertEqual(self.built, 1)
+
+    def test_관심_공고가_바뀌면_다시_올린다(self):
+        self.refresh()
+
+        self.assertTrue(self.refresh(posting="고친 공고"))
+        self.assertEqual(self.built, 2)
+
+    def test_올리기에_실패하면_다음에_다시_시도한다(self):
+        def refuse(method, path, body):
+            raise SyncError("거절")
+
+        with self.assertRaises(SyncError):
+            self.refresh(send=refuse)
+
+        self.assertTrue(self.refresh())
 
 
 if __name__ == "__main__":

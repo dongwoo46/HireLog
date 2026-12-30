@@ -144,6 +144,33 @@ class CareerSyncDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("올릴 것이 없다고 답한 때만 동기화 시각을 남긴다")
+    fun recordsSyncOnlyWhenNothingToUpload() {
+        val memberId = member()
+        val files = listOf(file("a.md"))
+
+        service.plan(memberId, files.map(::hashOf))
+        assertThat(service.findSyncedAt(memberId)).isNull()
+
+        service.save(memberId, files)
+        service.plan(memberId, files.map(::hashOf))
+
+        assertThat(service.findSyncedAt(memberId)).isNotNull()
+    }
+
+    @Test
+    @DisplayName("마지막 동기화가 7일 넘게 지나면 멈춘 것으로 본다")
+    fun detectsStalledSync() {
+        val memberId = member()
+        service.plan(memberId, emptyList())
+        assertThat(service.isStalled()).isFalse()
+
+        jdbc.update("UPDATE career_sync_state SET synced_at = synced_at - interval '8 days' WHERE member_id = ?", memberId)
+
+        assertThat(service.isStalled()).isTrue()
+    }
+
+    @Test
     @DisplayName("키만 있고 계정이나 암호화 키가 없거나 키가 짧으면 거절한다")
     fun rejectsPartialConfiguration() {
         val encryption = Base64.getEncoder().encodeToString(ByteArray(32))

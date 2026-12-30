@@ -26,6 +26,12 @@ class CareerDocumentJdbcStore(
                SET name_cipher = EXCLUDED.name_cipher, content_cipher = EXCLUDED.content_cipher,
                    content_hash = EXCLUDED.content_hash, key_id = EXCLUDED.key_id, updated_at = EXCLUDED.updated_at
         """
+        private const val MARK_SYNCED_SQL = """
+            INSERT INTO career_sync_state (member_id, synced_at) VALUES (?, ?)
+            ON CONFLICT (member_id) DO UPDATE SET synced_at = EXCLUDED.synced_at
+        """
+        private const val FIND_SYNCED_SQL = "SELECT synced_at FROM career_sync_state WHERE member_id = ?"
+        private const val STALE_SQL = "SELECT EXISTS (SELECT 1 FROM career_sync_state WHERE synced_at < ?)"
     }
 
     override fun lock(memberId: Long) {
@@ -59,4 +65,19 @@ class CareerDocumentJdbcStore(
     ) {
         jdbcTemplate.batchUpdate(DELETE_SQL, keys.map { arrayOf<Any>(memberId, it.kind.name, it.nameHash) })
     }
+
+    override fun markSynced(
+        memberId: Long,
+        syncedAt: LocalDateTime,
+    ) {
+        jdbcTemplate.update(MARK_SYNCED_SQL, memberId, syncedAt)
+    }
+
+    override fun findSyncedAt(memberId: Long): LocalDateTime? =
+        jdbcTemplate
+            .query(FIND_SYNCED_SQL, { row, _ -> row.getObject("synced_at", LocalDateTime::class.java) }, memberId)
+            .firstOrNull()
+
+    override fun existsSyncedBefore(time: LocalDateTime): Boolean =
+        jdbcTemplate.queryForObject(STALE_SQL, Boolean::class.java, time) == true
 }

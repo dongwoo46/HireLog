@@ -6,10 +6,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 올린 날짜만 알려줌. 벡터와 점수는 응답에 싣지 않음 */
+/** 올린 날짜와 동기화 시각만 알려줌. 벡터와 점수는 응답에 싣지 않음 */
 data class CareerProfileStatusView(
     val createdOn: LocalDate? = null,
     val uploadedAt: LocalDateTime? = null,
+    val lastSyncedAt: LocalDateTime? = null,
 )
 
 @Service
