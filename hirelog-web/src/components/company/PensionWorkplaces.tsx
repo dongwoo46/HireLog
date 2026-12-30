@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { jobCardService } from "../../services/jobCardService";
 import type {
-  CurrentCompanyChoice,
+  PensionWorkplace,
   PensionWorkplaceSearch,
 } from "../../types/comparison";
 
@@ -16,7 +16,7 @@ const failureMessage = (error: unknown) =>
 interface Props {
   name: string;
   disabled: boolean;
-  onChoose: (choice: CurrentCompanyChoice) => void;
+  onChoose: (workplace: PensionWorkplace) => void;
 }
 
 const WorkplaceList = ({
@@ -26,7 +26,7 @@ const WorkplaceList = ({
 }: {
   result: PensionWorkplaceSearch;
   disabled: boolean;
-  onChoose: (choice: CurrentCompanyChoice) => void;
+  onChoose: (workplace: PensionWorkplace) => void;
 }) => {
   if (result.tooMany || result.workplaces.length === 0) {
     return (
@@ -46,7 +46,7 @@ const WorkplaceList = ({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChoose({ workplace })}
+            onClick={() => onChoose(workplace)}
             className="w-full rounded-lg border border-gray-200 px-3 py-2 text-left hover:border-[#3FB6B2] disabled:opacity-50"
           >
             <span className="block text-sm font-semibold text-gray-900">
@@ -62,7 +62,7 @@ const WorkplaceList = ({
   );
 };
 
-/** 모은 회사에 없을 때 국민연금 가입 사업장에서 고름. 하루 한도가 있어 눌렀을 때만 찾음 */
+/** 추가할 회사를 국민연금 가입 사업장에서 고름. 하루 한도가 있어 눌렀을 때만 찾음 */
 export const PensionWorkplaces = ({ name, disabled, onChoose }: Props) => {
   const search = useMutation({
     mutationFn: jobCardService.searchWorkplaces,

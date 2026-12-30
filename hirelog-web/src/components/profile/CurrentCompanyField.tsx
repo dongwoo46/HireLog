@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useCurrentCompany } from "../../hooks/useCurrentCompany";
 import { useSearchPicker } from "../../hooks/useSearchPickers";
 import { companyService } from "../../services/companyService";
 import type { CurrentCompanyChoice } from "../../types/comparison";
 import { ToggleChip } from "../common/ToggleChip";
 import { CurrentCompanyStatus } from "./CurrentCompanyStatus";
-import { PensionWorkplaces } from "./PensionWorkplaces";
 
 const MAX_OPTIONS = 8;
 const INPUT =
@@ -36,8 +35,11 @@ const CompanySearch = ({ disabled, onChoose }: PickerProps) => {
       />
       {query && !loading && options.length === 0 && (
         <p className="text-xs text-gray-500">
-          모은 회사 중에는 없어요. 국민연금에서 찾거나 원티드 주소로 등록해
-          주세요.
+          모은 회사 중에는 없어요.{" "}
+          <Link to="/companies" className="text-[#1f8a83] underline">
+            회사 목록에서 추가
+          </Link>
+          한 뒤 골라 주세요.
         </p>
       )}
       <div className="flex flex-wrap gap-1.5">
@@ -45,60 +47,14 @@ const CompanySearch = ({ disabled, onChoose }: PickerProps) => {
           <ToggleChip
             key={id}
             selected={false}
-            onClick={() => onChoose({ companyProfileId: id })}
+            // 저장 중 다시 누름 방지
+            onClick={() => disabled || onChoose({ companyProfileId: id })}
           >
             {name}
           </ToggleChip>
         ))}
       </div>
-      {query.trim() && (
-        <PensionWorkplaces
-          name={query.trim()}
-          disabled={disabled}
-          onChoose={onChoose}
-        />
-      )}
     </div>
-  );
-};
-
-const RegisterForm = ({ disabled, onChoose }: PickerProps) => {
-  const [wantedAddress, setWantedAddress] = useState("");
-  const [formerName, setFormerName] = useState("");
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onChoose({ wantedAddress, formerName: formerName || undefined });
-      }}
-    >
-      <p className="text-xs text-gray-500">
-        원티드에서 회사 페이지를 열고 주소를 붙여 주세요.
-      </p>
-      <input
-        aria-label="원티드 회사 주소"
-        placeholder="https://www.wanted.co.kr/company/번호"
-        value={wantedAddress}
-        onChange={(e) => setWantedAddress(e.target.value)}
-        className={INPUT}
-      />
-      <input
-        aria-label="옛 이름"
-        placeholder="옛 이름 (이름이 바뀐 회사만)"
-        maxLength={100}
-        value={formerName}
-        onChange={(e) => setFormerName(e.target.value)}
-        className={INPUT}
-      />
-      <button
-        type="submit"
-        disabled={disabled || !wantedAddress.trim()}
-        className="min-h-11 rounded-xl bg-[#4CDFD5] px-6 text-sm font-bold text-[#083a37] disabled:opacity-50"
-      >
-        등록
-      </button>
-    </form>
   );
 };
 
@@ -124,10 +80,5 @@ export const CurrentCompanyField = () => {
       />
     );
   }
-  return (
-    <div className="space-y-5">
-      <CompanySearch disabled={isSaving} onChoose={change} />
-      <RegisterForm disabled={isSaving} onChoose={change} />
-    </div>
-  );
+  return <CompanySearch disabled={isSaving} onChoose={change} />;
 };
