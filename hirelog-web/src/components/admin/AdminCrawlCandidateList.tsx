@@ -26,6 +26,7 @@ const REASON_LABELS: Record<string, string> = {
   NOT_DEVELOPMENT: "개발과 무관한 직무",
   UNINTERESTED_JOB: "관심 없는 개발 직무",
   FRONTEND_MOBILE_ONLY: "프론트엔드·모바일 전담",
+  SENIOR_CAREER: "최소 5년 이상 요구",
   LOCATION: "서울·경기 밖",
 };
 

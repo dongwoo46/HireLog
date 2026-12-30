@@ -62,6 +62,11 @@ class FilterReason(str, Enum):
     FRONTEND_MOBILE_ONLY = "FRONTEND_MOBILE_ONLY"
     LOCATION = "LOCATION"
     EXCLUDED_COMPANY = "EXCLUDED_COMPANY"
+    SENIOR_CAREER = "SENIOR_CAREER"
+
+
+# 최소 요구 연차 기준(사용자 결정 2026-12-30). 목록 URL 의 years 는 바꾸지 않음: 바꾸면 기준선 재생성
+SENIOR_MIN_YEARS = 5
 
 
 def first_filter(payload: Dict[str, Any]) -> Optional[FilterReason]:
@@ -77,7 +82,14 @@ def first_filter(payload: Dict[str, Any]) -> Optional[FilterReason]:
         return FilterReason.FRONTEND_MOBILE_ONLY
     if _is_far(payload):
         return FilterReason.LOCATION
+    if _is_senior(payload):
+        return FilterReason.SENIOR_CAREER
     return None
+
+
+def _is_senior(payload: Dict[str, Any]) -> bool:
+    min_years = (payload.get("career") or {}).get("annual_from")
+    return min_years is not None and min_years >= SENIOR_MIN_YEARS
 
 
 def _is_not_development(payload: Dict[str, Any], position: str) -> bool:
