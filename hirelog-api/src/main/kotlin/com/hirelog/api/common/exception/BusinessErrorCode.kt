@@ -22,6 +22,16 @@ enum class BusinessErrorCode(
         code = "CAREER_PROFILE_TOO_LARGE",
         defaultMessage = "커리어 파일이 6MB보다 커요.",
     ),
+    CAREER_SYNC_TOO_LARGE(
+        status = HttpStatus.PAYLOAD_TOO_LARGE,
+        code = "CAREER_SYNC_TOO_LARGE",
+        defaultMessage = "동기화 요청이 1MB보다 커요.",
+    ),
+    CAREER_SYNC_DELETE_LIMIT(
+        status = HttpStatus.CONFLICT,
+        code = "CAREER_SYNC_DELETE_LIMIT",
+        defaultMessage = "한 번에 20%를 넘게 지우는 목록이라 거절했어요.",
+    ),
     CAREER_PROFILE_REQUIRED(
         status = HttpStatus.CONFLICT,
         code = "CAREER_PROFILE_REQUIRED",

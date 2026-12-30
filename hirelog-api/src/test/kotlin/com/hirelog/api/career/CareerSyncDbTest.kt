@@ -1,0 +1,129 @@
+package com.hirelog.api.career
+
+import com.hirelog.api.career.application.CareerFile
+import com.hirelog.api.career.application.CareerFileHash
+import com.hirelog.api.career.application.CareerKind
+import com.hirelog.api.career.application.CareerSyncService
+import com.hirelog.api.career.infra.crypto.AesCareerCipher
+import com.hirelog.api.career.infra.persistence.jdbc.CareerDocumentJdbcStore
+import com.hirelog.api.common.config.properties.CareerSyncProperties
+import com.hirelog.api.common.exception.BusinessException
+import com.hirelog.api.job.application.crawl.CrawlCandidateStoreDbTest
+import com.hirelog.api.testinfra.PostgresJpaTestBase
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.UUID
+
+@DataJpaTest
+@Import(CrawlCandidateStoreDbTest.StoreConfig::class, CareerDocumentJdbcStore::class)
+@DisplayName("커리어 기록 저장 DB 테스트")
+class CareerSyncDbTest : PostgresJpaTestBase() {
+    @Autowired
+    private lateinit var store: CareerDocumentJdbcStore
+
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
+    private val cipher =
+        AesCareerCipher(CareerSyncProperties(encryptionKey = Base64.getEncoder().encodeToString(ByteArray(32) { 7 })))
+
+    private val service by lazy { CareerSyncService(store, cipher) }
+
+    private fun member(): Long {
+        val name = "career-${UUID.randomUUID()}"
+        return jdbc.queryForObject(
+            """
+            INSERT INTO member (email, username, role, status, created_at, updated_at)
+            VALUES (?, ?, 'USER', 'ACTIVE', now(), now()) RETURNING id
+            """,
+            Long::class.java,
+            "$name@example.com",
+            name,
+        )!!
+    }
+
+    private fun file(
+        path: String,
+        content: String = "본문 $path",
+    ) = CareerFile(CareerKind.CAREER_LOG, path, content)
+
+    private fun hashOf(file: CareerFile) =
+        CareerFileHash(
+            file.kind,
+            file.path,
+            MessageDigest.getInstance("SHA-256").digest(file.content.toByteArray()).joinToString("") { "%02x".format(it) },
+        )
+
+    private fun count(memberId: Long) =
+        jdbc.queryForObject("SELECT count(*) FROM career_document WHERE member_id = ?", Int::class.java, memberId)
+
+    @Test
+    @DisplayName("저장한 행에 본문과 파일 이름이 평문으로 없다")
+    fun storesNoPlaintext() {
+        val memberId = member()
+        service.save(memberId, listOf(file("entries/secret-project.md", "비밀 업무 내용")))
+
+        val row =
+            jdbc.queryForMap("SELECT name_cipher, content_cipher FROM career_document WHERE member_id = ?", memberId)
+        val stored = row.values.joinToString { String(it as ByteArray) }
+
+        assertThat(stored).doesNotContain("secret-project").doesNotContain("비밀 업무 내용")
+    }
+
+    @Test
+    @DisplayName("같은 묶음을 두 번 보내도 행이 늘지 않는다")
+    fun savingTwiceKeepsRowCount() {
+        val memberId = member()
+        val files = listOf(file("a.md"), file("b.md"))
+
+        service.save(memberId, files)
+        service.save(memberId, files)
+
+        assertThat(count(memberId)).isEqualTo(2)
+    }
+
+    @Test
+    @DisplayName("새 파일과 바뀐 파일만 달라고 답한다")
+    fun asksOnlyForChangedFiles() {
+        val memberId = member()
+        service.save(memberId, listOf(file("a.md"), file("b.md")))
+
+        val plan = service.plan(memberId, listOf(hashOf(file("a.md")), hashOf(file("b.md", "고침")), hashOf(file("c.md"))))
+
+        assertThat(plan.upload.map { it.path }).containsExactly("b.md", "c.md")
+        assertThat(plan.deleted).isZero()
+    }
+
+    @Test
+    @DisplayName("목록에 없는 파일은 지운다")
+    fun deletesMissingFiles() {
+        val memberId = member()
+        val files = (1..5).map { file("$it.md") }
+        service.save(memberId, files)
+
+        val plan = service.plan(memberId, files.drop(1).map(::hashOf))
+
+        assertThat(plan.deleted).isEqualTo(1)
+        assertThat(count(memberId)).isEqualTo(4)
+    }
+
+    @Test
+    @DisplayName("20%를 넘게 지우는 목록은 거절하고 아무것도 지우지 않는다")
+    fun rejectsMassDelete() {
+        val memberId = member()
+        val files = (1..5).map { file("$it.md") }
+        service.save(memberId, files)
+
+        assertThatThrownBy { service.plan(memberId, files.drop(2).map(::hashOf)) }
+            .isInstanceOf(BusinessException::class.java)
+        assertThat(count(memberId)).isEqualTo(5)
+    }
+}
