@@ -14,6 +14,7 @@ class CareerDocumentJdbcStore(
     private val jdbcTemplate: JdbcTemplate,
 ) : CareerDocumentStore {
     companion object {
+        private const val NOW = "timezone('Asia/Seoul', now())"
         private const val FIND_SQL = "SELECT kind, name_hash, content_hash, key_id FROM career_document WHERE member_id = ?"
         private const val LOCK_SQL =
             "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('career_document:' || ?, 0))) locked"
@@ -21,17 +22,17 @@ class CareerDocumentJdbcStore(
         private const val UPSERT_SQL = """
             INSERT INTO career_document
                 (member_id, kind, name_hash, name_cipher, content_cipher, content_hash, key_id, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, $NOW)
             ON CONFLICT (member_id, kind, name_hash) DO UPDATE
                SET name_cipher = EXCLUDED.name_cipher, content_cipher = EXCLUDED.content_cipher,
                    content_hash = EXCLUDED.content_hash, key_id = EXCLUDED.key_id, updated_at = EXCLUDED.updated_at
         """
         private const val MARK_SYNCED_SQL = """
-            INSERT INTO career_sync_state (member_id, synced_at) VALUES (?, ?)
+            INSERT INTO career_sync_state (member_id, synced_at) VALUES (?, $NOW)
             ON CONFLICT (member_id) DO UPDATE SET synced_at = EXCLUDED.synced_at
         """
         private const val FIND_SYNCED_SQL = "SELECT synced_at FROM career_sync_state WHERE member_id = ?"
-        private const val STALE_SQL = "SELECT EXISTS (SELECT 1 FROM career_sync_state WHERE synced_at < ?)"
+        private const val STALE_SQL = "SELECT EXISTS (SELECT 1 FROM career_sync_state WHERE synced_at < $NOW - make_interval(days => ?))"
     }
 
     override fun lock(memberId: Long) {
@@ -50,11 +51,10 @@ class CareerDocumentJdbcStore(
         memberId: Long,
         documents: List<EncryptedCareerDocument>,
     ) {
-        val now = LocalDateTime.now()
         jdbcTemplate.batchUpdate(
             UPSERT_SQL,
             documents.map {
-                arrayOf<Any>(memberId, it.key.kind.name, it.key.nameHash, it.nameCipher, it.contentCipher, it.contentHash, it.keyId, now)
+                arrayOf<Any>(memberId, it.key.kind.name, it.key.nameHash, it.nameCipher, it.contentCipher, it.contentHash, it.keyId)
             },
         )
     }
@@ -66,11 +66,8 @@ class CareerDocumentJdbcStore(
         jdbcTemplate.batchUpdate(DELETE_SQL, keys.map { arrayOf<Any>(memberId, it.kind.name, it.nameHash) })
     }
 
-    override fun markSynced(
-        memberId: Long,
-        syncedAt: LocalDateTime,
-    ) {
-        jdbcTemplate.update(MARK_SYNCED_SQL, memberId, syncedAt)
+    override fun markSynced(memberId: Long) {
+        jdbcTemplate.update(MARK_SYNCED_SQL, memberId)
     }
 
     override fun findSyncedAt(memberId: Long): LocalDateTime? =
@@ -78,6 +75,5 @@ class CareerDocumentJdbcStore(
             .query(FIND_SYNCED_SQL, { row, _ -> row.getObject("synced_at", LocalDateTime::class.java) }, memberId)
             .firstOrNull()
 
-    override fun existsSyncedBefore(time: LocalDateTime): Boolean =
-        jdbcTemplate.queryForObject(STALE_SQL, Boolean::class.java, time) == true
+    override fun existsSilentFor(days: Int): Boolean = jdbcTemplate.queryForObject(STALE_SQL, Boolean::class.java, days) == true
 }

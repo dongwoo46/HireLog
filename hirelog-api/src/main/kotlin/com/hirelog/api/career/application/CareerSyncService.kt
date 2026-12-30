@@ -23,7 +23,7 @@ class CareerSyncService(
         private const val PERCENT = 100
 
         // career-sync.md 7절
-        const val MAX_SILENT_DAYS = 7L
+        const val MAX_SILENT_DAYS = 7
     }
 
     /** 올려야 할 파일을 답하고 목록에 없는 것은 삭제 */
@@ -44,7 +44,7 @@ class CareerSyncService(
         store.delete(memberId, deleted)
         val upload = listed.filter { (key, file) -> saved[key] != cipher.hash(file.sha256) }
         // 올리다 실패한 날을 성공으로 남기지 않게 남은 것이 없을 때만
-        if (upload.isEmpty()) store.markSynced(memberId, LocalDateTime.now())
+        if (upload.isEmpty()) store.markSynced(memberId)
         log.info("[CAREER_SYNC_PLANNED] memberId={}, upload={}, deleted={}", memberId, upload.size, deleted.size)
         return CareerSyncPlan(upload.values.map { CareerFileRef(it.kind, it.path) }, deleted.size)
     }
@@ -63,7 +63,7 @@ class CareerSyncService(
 
     /** 한 번이라도 동기화한 뒤 멈춘 경우만. 설정하지 않은 상태는 제외 */
     @Transactional(readOnly = true)
-    fun isStalled(): Boolean = store.existsSyncedBefore(LocalDateTime.now().minusDays(MAX_SILENT_DAYS))
+    fun isStalled(): Boolean = store.existsSilentFor(MAX_SILENT_DAYS)
 
     private fun requireDeletable(
         saved: Int,

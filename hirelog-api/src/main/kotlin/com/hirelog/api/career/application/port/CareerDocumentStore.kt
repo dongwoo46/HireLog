@@ -37,12 +37,10 @@ interface CareerDocumentStore {
         keys: Collection<CareerDocumentKey>,
     )
 
-    fun markSynced(
-        memberId: Long,
-        syncedAt: LocalDateTime,
-    )
+    /** 시각은 DB 의 한국 시각. API 컨테이너의 JVM 은 UTC */
+    fun markSynced(memberId: Long)
 
     fun findSyncedAt(memberId: Long): LocalDateTime?
 
-    fun existsSyncedBefore(time: LocalDateTime): Boolean
+    fun existsSilentFor(days: Int): Boolean
 }

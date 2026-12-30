@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.TimeZone
 import java.util.UUID
 
 @DataJpaTest
@@ -169,6 +170,33 @@ class CareerSyncDbTest : PostgresJpaTestBase() {
 
         assertThat(service.isStalled()).isTrue()
     }
+
+    @Test
+    @DisplayName("JVM 시간대가 UTC 여도 저장하는 시각은 한국 시각이다")
+    fun recordsTimesInKst() {
+        val memberId = member()
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        try {
+            service.plan(memberId, emptyList())
+            service.save(memberId, listOf(file("entries/a.md")))
+        } finally {
+            TimeZone.setDefault(zone)
+        }
+
+        assertThat(secondsFromKstNow("career_sync_state", "synced_at", memberId)).isLessThan(60.0)
+        assertThat(secondsFromKstNow("career_document", "updated_at", memberId)).isLessThan(60.0)
+    }
+
+    private fun secondsFromKstNow(
+        table: String,
+        column: String,
+        memberId: Long,
+    ) = jdbc.queryForObject(
+        "SELECT abs(extract(epoch FROM $column - timezone('Asia/Seoul', now()))) FROM $table WHERE member_id = ?",
+        Double::class.java,
+        memberId,
+    )!!
 
     @Test
     @DisplayName("키만 있고 계정이나 암호화 키가 없거나 키가 짧으면 거절한다")
