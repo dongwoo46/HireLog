@@ -12,10 +12,19 @@ data class EncryptedCareerDocument(
     val nameCipher: ByteArray,
     val contentCipher: ByteArray,
     val contentHash: String,
+    val keyId: String,
+)
+
+data class SavedCareerDocument(
+    val contentHash: String,
+    val keyId: String,
 )
 
 interface CareerDocumentStore {
-    fun findContentHashes(memberId: Long): Map<CareerDocumentKey, String>
+    /** 같은 회원의 목록 비교와 저장을 한 번에 하나씩. 트랜잭션 끝까지 유지 */
+    fun lock(memberId: Long)
+
+    fun findSaved(memberId: Long): Map<CareerDocumentKey, SavedCareerDocument>
 
     fun upsert(
         memberId: Long,

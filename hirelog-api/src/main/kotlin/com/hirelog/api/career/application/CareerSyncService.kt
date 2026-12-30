@@ -7,9 +7,9 @@ import com.hirelog.api.career.application.port.EncryptedCareerDocument
 import com.hirelog.api.common.exception.BusinessErrorCode
 import com.hirelog.api.common.exception.BusinessException
 import com.hirelog.api.common.logging.log
+import com.hirelog.api.common.utils.Hasher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.security.MessageDigest
 
 @Service
 class CareerSyncService(
@@ -30,23 +30,39 @@ class CareerSyncService(
     ): CareerSyncPlan {
         val listed = files.associateBy { keyOf(it.kind, it.path) }
         require(listed.size == files.size) { "목록에 같은 파일이 두 번 있어요." }
-        val saved = store.findContentHashes(memberId)
+        store.lock(memberId)
+        // 옛 키 행은 되읽을 수 없어 삭제 비율 계산에서 뺌
+        val (current, stale) = store.findSaved(memberId).entries.partition { it.value.keyId == cipher.keyId }
+        val saved = current.associate { it.key to it.value.contentHash }
         val gone = saved.keys - listed.keys
-        if (gone.size * PERCENT > saved.size * MAX_DELETE_PERCENT) {
-            log.warn("[CAREER_SYNC_DELETE_REFUSED] memberId={}, saved={}, gone={}", memberId, saved.size, gone.size)
-            throw BusinessException(BusinessErrorCode.CAREER_SYNC_DELETE_LIMIT)
-        }
-        store.delete(memberId, gone)
+        requireDeletable(saved.size, gone.size)
+        val deleted = gone + stale.map { it.key }
+        store.delete(memberId, deleted)
         val upload = listed.filter { (key, file) -> saved[key] != cipher.hash(file.sha256) }
-        log.info("[CAREER_SYNC_PLANNED] memberId={}, upload={}, deleted={}", memberId, upload.size, gone.size)
-        return CareerSyncPlan(upload.values.map { CareerFileRef(it.kind, it.path) }, gone.size)
+        log.info("[CAREER_SYNC_PLANNED] memberId={}, upload={}, deleted={}", memberId, upload.size, deleted.size)
+        return CareerSyncPlan(upload.values.map { CareerFileRef(it.kind, it.path) }, deleted.size)
     }
 
     @Transactional
     fun save(
         memberId: Long,
         files: List<CareerFile>,
-    ) = store.upsert(memberId, files.map { encrypt(memberId, it) })
+    ) {
+        store.lock(memberId)
+        store.upsert(memberId, files.map { encrypt(memberId, it) })
+    }
+
+    private fun requireDeletable(
+        saved: Int,
+        gone: Int,
+    ) {
+        if (gone * PERCENT > saved * MAX_DELETE_PERCENT) {
+            throw BusinessException(
+                BusinessErrorCode.CAREER_SYNC_DELETE_LIMIT,
+                "한 번에 $MAX_DELETE_PERCENT%를 넘게 지우는 목록이라 거절했어요. (저장 $saved, 삭제 $gone)",
+            )
+        }
+    }
 
     private fun keyOf(
         kind: CareerKind,
@@ -60,12 +76,12 @@ class CareerSyncService(
         val key = keyOf(file.kind, file.path)
         // 다른 행의 암호문을 옮겨 붙이면 복호화가 실패하도록 행 위치를 묶음
         val context = "$memberId|${key.kind}|${key.nameHash}"
-        val sha256 = MessageDigest.getInstance("SHA-256").digest(file.content.toByteArray())
         return EncryptedCareerDocument(
             key = key,
-            nameCipher = cipher.encrypt(file.path, context),
-            contentCipher = cipher.encrypt(file.content, context),
-            contentHash = cipher.hash(sha256.joinToString("") { "%02x".format(it) }),
+            nameCipher = cipher.encrypt(file.path, "$context|name"),
+            contentCipher = cipher.encrypt(file.content, "$context|content"),
+            contentHash = cipher.hash(Hasher.hash(file.content)),
+            keyId = cipher.keyId,
         )
     }
 }

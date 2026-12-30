@@ -34,7 +34,7 @@ class CareerSyncSecurityConfigTest {
     @Import(CareerSyncSecurityConfig::class, StubController::class)
     class TestConfig {
         @Bean
-        fun properties() = CareerSyncProperties(7L, "right-key", Base64.getEncoder().encodeToString(ByteArray(32)))
+        fun properties() = CareerSyncProperties(7L, "0123456789abcdef0123456789abcdef", Base64.getEncoder().encodeToString(ByteArray(32)))
     }
 
     private fun send(key: String?): Int {
@@ -57,7 +57,7 @@ class CareerSyncSecurityConfigTest {
     @Test
     @DisplayName("맞는 키만 통과하고 키가 없거나 틀리면 401 이다")
     fun opensOnlyWithKey() {
-        assertThat(send("right-key")).isEqualTo(200)
+        assertThat(send("0123456789abcdef0123456789abcdef")).isEqualTo(200)
         assertThat(send(null)).isEqualTo(401)
         assertThat(send("wrong-key")).isEqualTo(401)
     }

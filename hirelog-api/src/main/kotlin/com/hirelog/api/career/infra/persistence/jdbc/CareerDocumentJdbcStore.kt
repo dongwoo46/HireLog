@@ -4,6 +4,7 @@ import com.hirelog.api.career.application.CareerKind
 import com.hirelog.api.career.application.port.CareerDocumentKey
 import com.hirelog.api.career.application.port.CareerDocumentStore
 import com.hirelog.api.career.application.port.EncryptedCareerDocument
+import com.hirelog.api.career.application.port.SavedCareerDocument
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -13,23 +14,29 @@ class CareerDocumentJdbcStore(
     private val jdbcTemplate: JdbcTemplate,
 ) : CareerDocumentStore {
     companion object {
-        private const val FIND_SQL = "SELECT kind, name_hash, content_hash FROM career_document WHERE member_id = ?"
+        private const val FIND_SQL = "SELECT kind, name_hash, content_hash, key_id FROM career_document WHERE member_id = ?"
+        private const val LOCK_SQL =
+            "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('career_document:' || ?, 0))) locked"
         private const val DELETE_SQL = "DELETE FROM career_document WHERE member_id = ? AND kind = ? AND name_hash = ?"
         private const val UPSERT_SQL = """
             INSERT INTO career_document
-                (member_id, kind, name_hash, name_cipher, content_cipher, content_hash, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                (member_id, kind, name_hash, name_cipher, content_cipher, content_hash, key_id, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (member_id, kind, name_hash) DO UPDATE
                SET name_cipher = EXCLUDED.name_cipher, content_cipher = EXCLUDED.content_cipher,
-                   content_hash = EXCLUDED.content_hash, updated_at = EXCLUDED.updated_at
+                   content_hash = EXCLUDED.content_hash, key_id = EXCLUDED.key_id, updated_at = EXCLUDED.updated_at
         """
     }
 
-    override fun findContentHashes(memberId: Long): Map<CareerDocumentKey, String> =
+    override fun lock(memberId: Long) {
+        jdbcTemplate.queryForObject(LOCK_SQL, Int::class.java, memberId)
+    }
+
+    override fun findSaved(memberId: Long): Map<CareerDocumentKey, SavedCareerDocument> =
         jdbcTemplate
             .query(FIND_SQL, { row, _ ->
                 val key = CareerDocumentKey(CareerKind.valueOf(row.getString("kind")), row.getString("name_hash"))
-                key to row.getString("content_hash")
+                key to SavedCareerDocument(row.getString("content_hash"), row.getString("key_id"))
             }, memberId)
             .toMap()
 
@@ -41,7 +48,7 @@ class CareerDocumentJdbcStore(
         jdbcTemplate.batchUpdate(
             UPSERT_SQL,
             documents.map {
-                arrayOf<Any>(memberId, it.key.kind.name, it.key.nameHash, it.nameCipher, it.contentCipher, it.contentHash, now)
+                arrayOf<Any>(memberId, it.key.kind.name, it.key.nameHash, it.nameCipher, it.contentCipher, it.contentHash, it.keyId, now)
             },
         )
     }

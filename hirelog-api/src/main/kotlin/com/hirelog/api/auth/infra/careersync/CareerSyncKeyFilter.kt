@@ -2,6 +2,7 @@ package com.hirelog.api.auth.infra.careersync
 
 import com.hirelog.api.common.config.properties.CareerSyncProperties
 import com.hirelog.api.common.config.security.AuthenticatedMember
+import com.hirelog.api.common.logging.log
 import com.hirelog.api.member.domain.MemberRole
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -46,6 +47,8 @@ class CareerSyncKeyFilter(
     private fun hasKey(request: HttpServletRequest): Boolean {
         val expected = properties.key?.takeIf { it.isNotBlank() }
         val given = request.getHeader(HEADER)
-        return expected != null && given != null && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
+        val matched = expected != null && given != null && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
+        if (!matched && given != null) log.warn("[CAREER_SYNC_KEY_REJECTED] path={}", request.requestURI)
+        return matched
     }
 }

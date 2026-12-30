@@ -3,7 +3,6 @@ package com.hirelog.api.recommend.presentation.controller
 import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
 import com.hirelog.api.common.exception.BusinessErrorCode
-import com.hirelog.api.common.exception.BusinessException
 import com.hirelog.api.common.presentation.readBodyUpTo
 import com.hirelog.api.recommend.application.profile.CareerProfileService
 import com.hirelog.api.recommend.application.profile.CareerProfileStatusView
@@ -36,8 +35,7 @@ class CareerProfileController(
         request: HttpServletRequest,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<Void> {
-        val file = request.readBodyUpTo(MAX_FILE_BYTES)
-        if (file.size > MAX_FILE_BYTES) throw BusinessException(BusinessErrorCode.CAREER_PROFILE_TOO_LARGE)
+        val file = request.readBodyUpTo(MAX_FILE_BYTES, BusinessErrorCode.CAREER_PROFILE_TOO_LARGE)
         service.save(member.memberId, file)
         return ResponseEntity.noContent().build()
     }

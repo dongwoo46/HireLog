@@ -32,8 +32,10 @@ class CareerSyncDbTest : PostgresJpaTestBase() {
     @Autowired
     private lateinit var jdbc: JdbcTemplate
 
-    private val cipher =
-        AesCareerCipher(CareerSyncProperties(encryptionKey = Base64.getEncoder().encodeToString(ByteArray(32) { 7 })))
+    private fun cipherOf(seed: Byte) =
+        AesCareerCipher(CareerSyncProperties(encryptionKey = Base64.getEncoder().encodeToString(ByteArray(32) { seed })))
+
+    private val cipher = cipherOf(7)
 
     private val service by lazy { CareerSyncService(store, cipher) }
 
@@ -125,5 +127,31 @@ class CareerSyncDbTest : PostgresJpaTestBase() {
         assertThatThrownBy { service.plan(memberId, files.drop(2).map(::hashOf)) }
             .isInstanceOf(BusinessException::class.java)
         assertThat(count(memberId)).isEqualTo(5)
+    }
+
+    @Test
+    @DisplayName("암호화 키를 바꾸면 옛 행을 지우고 전부 다시 올리게 한다")
+    fun replacesRowsAfterKeyChange() {
+        val memberId = member()
+        val files = (1..5).map { file("$it.md") }
+        service.save(memberId, files)
+
+        val plan = CareerSyncService(store, cipherOf(9)).plan(memberId, files.map(::hashOf))
+
+        assertThat(plan.upload).hasSize(5)
+        assertThat(plan.deleted).isEqualTo(5)
+        assertThat(count(memberId)).isZero()
+    }
+
+    @Test
+    @DisplayName("키만 있고 계정이나 암호화 키가 없거나 키가 짧으면 거절한다")
+    fun rejectsPartialConfiguration() {
+        val encryption = Base64.getEncoder().encodeToString(ByteArray(32))
+        listOf(
+            CareerSyncProperties(key = "k".repeat(32)),
+            CareerSyncProperties(memberId = 1, key = "k".repeat(32)),
+            CareerSyncProperties(memberId = 1, key = "short", encryptionKey = encryption),
+            CareerSyncProperties(encryptionKey = "c2hvcnQ="),
+        ).forEach { assertThatThrownBy { AesCareerCipher(it) }.isInstanceOf(IllegalStateException::class.java) }
     }
 }
