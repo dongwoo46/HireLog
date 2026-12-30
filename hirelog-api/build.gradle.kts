@@ -101,6 +101,8 @@ allOpen {
 tasks.withType<Test> {
     // -PtestTag=postgres: 실제 DB 를 쓰는 시험만
     useJUnitPlatform { findProperty("testTag")?.let { includeTags(it.toString()) } }
+    // 선언하지 않으면 계측을 켜도 앞 결과를 재사용해 시험을 건너뜀
+    inputs.property("queryReuse", System.getenv("DEVKIT_QUERY_REUSE_RUNTIME").orEmpty())
     // 기본 512MB 는 GC 뒤에도 511MB, ArchUnit 추가 뒤 CI 에서 OOM (2026-12-28)
     maxHeapSize = "2g"
 }

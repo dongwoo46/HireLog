@@ -13,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.io.File
 
 @Service
@@ -36,14 +37,26 @@ class QueryReuseOuterProbe(
     }
 }
 
+/** 이미 트랜잭션 프록시인 빈. 실제 서비스 대부분이 이 모양 */
+@Service
+class QueryReuseTransactionalProbe(
+    private val inner: QueryReuseInnerProbe,
+) {
+    @Transactional
+    fun findEach(ids: List<Long>) = ids.forEach(inner::find)
+}
+
 /** 계측이 고장 나면 기록은 남고 반복만 0건이 되어 CI 가 계속 통과함 */
 @DataJpaTest
-@Import(QueryReuseInnerProbe::class, QueryReuseOuterProbe::class)
+@Import(QueryReuseInnerProbe::class, QueryReuseOuterProbe::class, QueryReuseTransactionalProbe::class)
 @EnabledIfEnvironmentVariable(named = "DEVKIT_QUERY_REUSE_RUNTIME", matches = ".+")
 @DisplayName("같은 조회 반복 계측 DB 테스트")
 class QueryReuseInstrumentDbTest : PostgresJpaTestBase() {
     @Autowired
     private lateinit var outer: QueryReuseOuterProbe
+
+    @Autowired
+    private lateinit var transactional: QueryReuseTransactionalProbe
 
     private val mapper = jacksonObjectMapper()
 
@@ -67,6 +80,16 @@ class QueryReuseInstrumentDbTest : PostgresJpaTestBase() {
         assertThat(events.map { it["unit"].asText() }).containsOnly("QueryReuseOuterProbe.findEach")
         assertThat(events.map { it["scope"].asText() }.distinct()).hasSize(1)
         assertThat(events.groupingBy { it["key"].asText() }.eachCount().values).containsExactlyInAnyOrder(2, 1)
+    }
+
+    @Test
+    @DisplayName("트랜잭션 서비스의 호출도 하나로 묶는다")
+    fun countsTransactionalService() {
+        val events = recorded { transactional.findEach(listOf(1, 1)) }
+
+        assertThat(events.map { it["unit"].asText() }).containsOnly("QueryReuseTransactionalProbe.findEach")
+        assertThat(events.map { it["scope"].asText() }.distinct()).hasSize(1)
+        assertThat(events).hasSize(2)
     }
 
     @Test
