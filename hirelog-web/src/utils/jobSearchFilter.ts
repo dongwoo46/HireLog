@@ -115,6 +115,7 @@ export const parseSearchParams = (
     postingStatus: pick(params.get("postingStatus"), POSTING_STATUSES),
     deadline: pick(params.get("deadline"), DEADLINES),
     years: parseCount(params.get("years")),
+    yearsTo: parseCount(params.get("yearsTo")),
     jobGroup: pick(params.get("jobGroup"), JOB_GROUPS),
     regions: pickAll(params.get("regions"), REGIONS),
     matchesMySkills: params.get("matchesMySkills") === "true" || undefined,
@@ -176,6 +177,23 @@ export const withJobGroup = (
   req: JobSummarySearchReq,
   jobGroup?: JobGroup,
 ): JobSummarySearchReq => ({ ...req, jobGroup, positionNames: undefined });
+
+/** 하나만 고른 상태에서 다른 값을 누르면 구간, 같은 값은 해제, 구간이 있으면 새로 시작 */
+export const withPickedYears = (
+  req: JobSummarySearchReq,
+  picked: number,
+): JobSummarySearchReq => {
+  const { years, yearsTo } = req;
+  if (years === undefined || yearsTo !== undefined) {
+    return { ...req, years: picked, yearsTo: undefined };
+  }
+  if (picked === years) return { ...req, years: undefined };
+  return {
+    ...req,
+    years: Math.min(years, picked),
+    yearsTo: Math.max(years, picked),
+  };
+};
 
 /** 고른 값이 있으면 빼고 없으면 더함. 하나도 없으면 조건을 지움 */
 export const toggled = <T>(chosen: T[] = [], value: T): T[] | undefined => {

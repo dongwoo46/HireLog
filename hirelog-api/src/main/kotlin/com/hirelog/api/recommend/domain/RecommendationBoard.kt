@@ -26,7 +26,7 @@ enum class RecommendLevel { STRONG, RECOMMENDED }
 
 /** 줄 세우는 자리. 앞의 값부터 견주고 클수록 앞 */
 data class RankKey(
-    /** 견줄 점수가 있으면 2, 그 카테고리만 모르면 1, 아직 계산 전이면 0 */
+    /** 견줄 점수가 있으면 3, 그 카테고리만 모르면 2, 연차가 많이 모자라면 1, 아직 계산 전이면 0 */
     val tier: Int,
     val score: Double,
     val total: Double,
@@ -35,8 +35,9 @@ data class RankKey(
     override fun compareTo(other: RankKey): Int = ORDER.compare(this, other)
 
     companion object {
-        const val SCORED = 2
-        const val UNKNOWN = 1
+        const val SCORED = 3
+        const val UNKNOWN = 2
+        const val SHORT_OF_YEARS = 1
         const val NOT_COMPUTED = 0
         private val ORDER = compareBy(RankKey::tier, RankKey::score, RankKey::total, RankKey::jobSummaryId)
     }
@@ -46,6 +47,7 @@ data class RankKey(
  * 한 시각의 점수에 비중을 곱해 만든 순위표
  *
  * 종합은 가운데(0.5)에서 카테고리마다 벗어난 만큼을 비중대로 더한 값. 모르는 카테고리는 올리지도 내리지도 않음
+ * 연차가 많이 모자란 공고는 종합을 크게 낮추고 맨 뒤에 둠
  */
 class RecommendationBoard(
     /** 이 시각까지의 점수로 만듦. 계산한 적이 없으면 null */
@@ -62,16 +64,23 @@ class RecommendationBoard(
         private const val RECOMMENDED_SHARE = 0.2
         private const val STRONG_STARS = 4.0
 
+        // 연봉과 성장 점수는 요구 연차가 높을수록 올라, 지원하기 어려운 공고가 앞서는 것을 누름
+        private const val SHORT_YEARS_FACTOR = 0.2
+
         // 비중과 상관없이 낮으면 강추하지 않는 카테고리
         private val REQUIRED = listOf(RecommendCategory.GROWTH, RecommendCategory.DIRECTION)
     }
 
     private val postings = scored.associateBy { it.jobSummaryId }
-    private val totals = postings.mapValues { (_, posting) -> MIDDLE + effectsOf(posting).values.sum() }
+    private val totals =
+        postings.mapValues { (_, posting) ->
+            val total = MIDDLE + effectsOf(posting).values.sum()
+            if (posting.isShortOfYears) total * SHORT_YEARS_FACTOR else total
+        }
     private val levels =
         scored
             // 아는 것이 하나도 없으면 종합이 가운데일 뿐 추천할 근거가 없음
-            .filter { it.isOpen && it.scores.isNotEmpty() }
+            .filter { it.isOpen && it.scores.isNotEmpty() && !it.isShortOfYears }
             .groupBy { it.jobGroup }
             .values
             .flatMap(::levelsIn)
@@ -97,11 +106,13 @@ class RecommendationBoard(
         val posting = find(jobSummaryId) ?: return RankKey(RankKey.NOT_COMPUTED, 0.0, 0.0, jobSummaryId)
         val total = totalOf(jobSummaryId)
         val score = if (category == null) total else posting.scores[category]
-        return if (score == null) {
-            RankKey(RankKey.UNKNOWN, 0.0, total, jobSummaryId)
-        } else {
-            RankKey(RankKey.SCORED, score, total, jobSummaryId)
-        }
+        val tier =
+            when {
+                posting.isShortOfYears -> RankKey.SHORT_OF_YEARS
+                score == null -> RankKey.UNKNOWN
+                else -> RankKey.SCORED
+            }
+        return RankKey(tier, score ?: 0.0, total, jobSummaryId)
     }
 
     private fun levelsIn(group: List<PostingScore>): List<Pair<Long, RecommendLevel>> {
@@ -115,7 +126,7 @@ class RecommendationBoard(
 
     private fun isFitting(posting: PostingScore): Boolean {
         val known = REQUIRED.mapNotNull { posting.scores[it] }
-        return !posting.isShortOfYears && known.isNotEmpty() && known.none { it < MIDDLE }
+        return known.isNotEmpty() && known.none { it < MIDDLE }
     }
 
     private fun isLiked(posting: PostingScore): Boolean {

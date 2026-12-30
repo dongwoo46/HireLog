@@ -107,6 +107,7 @@
     }
   ],
   "internal": [
-    "^hirelog\\.kro\\.kr$"
+    "^hirelog\\.kro\\.kr$",
+    "^(VITE_)?API_BASE_URL$"
   ]
 }

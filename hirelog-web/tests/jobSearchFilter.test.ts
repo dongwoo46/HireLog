@@ -12,6 +12,7 @@ import {
   usedSort,
   withJobGroup,
   withKeyword,
+  withPickedYears,
   withSort,
 } from "../src/utils/jobSearchFilter.ts";
 
@@ -65,6 +66,44 @@ test("모르는 값과 숫자가 아닌 값은 버린다", () => {
   assert.equal(parsed.ratings, undefined);
   assert.equal(parsed.years, undefined);
   assert.equal(parsed.minSalary, undefined);
+});
+
+test("연차 구간을 주소에 담고 한 조건으로 보여 준다", () => {
+  const req = parseSearchParams(toSearchParams({ years: 1, yearsTo: 3 }));
+  const applied = appliedFilters(req).filter((item) => item.key === "years");
+
+  assert.equal(req.yearsTo, 3);
+  assert.deepEqual(
+    applied.map((item) => item.label),
+    ["연차 1년~3년"],
+  );
+  assert.equal(applied[0].next.years, undefined);
+  assert.equal(applied[0].next.yearsTo, undefined);
+});
+
+test("연차 구간의 한쪽만 고르면 그 방향만 보여 준다", () => {
+  const label = (query: string) =>
+    appliedFilters(parseSearchParams(new URLSearchParams(query))).find(
+      (item) => item.key === "years",
+    )?.label;
+
+  assert.equal(label("years=3"), "연차 3년");
+  assert.equal(label("years=0&yearsTo=2"), "연차 신입~2년");
+  assert.equal(label("yearsTo=4"), "연차 신입~4년");
+});
+
+test("연차를 하나 고른 뒤 다른 하나를 누르면 그 사이가 구간이다", () => {
+  const picked = (req: object, years: number) => {
+    const next = withPickedYears(req, years);
+    return [next.years, next.yearsTo];
+  };
+
+  assert.deepEqual(picked({}, 3), [3, undefined]);
+  assert.deepEqual(picked({ years: 3 }, 1), [1, 3]);
+  assert.deepEqual(picked({ years: 3 }, 5), [3, 5]);
+  assert.deepEqual(picked({ years: 3 }, 3), [undefined, undefined]);
+  assert.deepEqual(picked({ years: 1, yearsTo: 3 }, 5), [5, undefined]);
+  assert.deepEqual(picked({ yearsTo: 3 }, 2), [2, undefined]);
 });
 
 test("직무 목록은 고른 직군만, 고르지 않으면 개발과 기획만 보인다", () => {

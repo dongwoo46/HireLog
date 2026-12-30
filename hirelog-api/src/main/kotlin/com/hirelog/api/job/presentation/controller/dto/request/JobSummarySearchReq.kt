@@ -54,7 +54,9 @@ data class JobSummarySearchReq(
     val createdTo: LocalDate? = null,
     /** OPEN 은 모집 중, CLOSED 는 마감. 비우면 전체 */
     val postingStatus: PostingStatus? = null,
+    /** yearsTo 가 있으면 구간의 시작, 없으면 그 연차 하나 */
     val years: Int? = null,
+    val yearsTo: Int? = null,
     val jobGroup: JobGroup? = null,
     val regions: List<JobRegion>? = null,
     val deadline: DeadlineFilter? = null,
@@ -127,12 +129,20 @@ data class JobSummarySearchReq(
             createdFrom = createdFrom,
             createdTo = createdTo,
             postingStatus = postingStatus,
-            years = years?.let { if (it >= OPEN_YEARS) it..Int.MAX_VALUE else it..it },
+            years = yearRange(),
             jobGroup = jobGroup,
             regions = regions?.takeIf { it.isNotEmpty() },
             deadline = deadline,
             conditions = toConditions(),
         )
+    }
+
+    private fun yearRange(): IntRange? {
+        if (years == null && yearsTo == null) return null
+        val from = years ?: 0
+        val to = yearsTo ?: from
+        require(from <= to) { "years must be <= yearsTo" }
+        return from..(if (to >= OPEN_YEARS) Int.MAX_VALUE else to)
     }
 
     private fun resolveSort(): SortBy {

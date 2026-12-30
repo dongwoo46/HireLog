@@ -109,13 +109,23 @@ class RecommendationBoardTest {
     }
 
     @Test
-    @DisplayName("연차가 많이 모자란 공고는 순위를 지키되 강추 대신 추천으로 둔다")
-    fun keepsShortYearsOutOfStrong() {
+    @DisplayName("연차가 많이 모자란 공고는 점수를 크게 낮춰 맨 뒤에 두고 추천하지 않는다")
+    fun sinksShortYears() {
         val top = prediction(200, GROWTH to 1.0, DIRECTION to 1.0, PAY to 1.0).copy(isShortOfYears = true)
         val board = boardOf(line(100) + top)
 
-        assertThat(board.levelOf(200)).isEqualTo(RecommendLevel.RECOMMENDED)
-        assertThat((1L..100L).maxOf { board.keyOf(it, null) }).isLessThan(board.keyOf(200, null))
+        assertThat(board.levelOf(200)).isNull()
+        assertThat(board.totalOf(200)).isLessThan(0.2)
+        assertThat(board.keyOf(200, null)).isLessThan((1L..100L).minOf { board.keyOf(it, null) })
+    }
+
+    @Test
+    @DisplayName("카테고리로 줄 세워도 연차가 모자란 공고는 그 점수를 모르는 공고보다 뒤")
+    fun sinksShortYearsInCategory() {
+        val short = prediction(1, PAY to 1.0).copy(isShortOfYears = true)
+        val board = boardOf(listOf(short, prediction(2, PAY to 0.0), prediction(3, GROWTH to 0.5)))
+
+        assertThat(listOf(1L, 2L, 3L).sortedByDescending { board.keyOf(it, PAY) }).containsExactly(2L, 3L, 1L)
     }
 
     @Test

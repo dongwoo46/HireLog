@@ -9,7 +9,8 @@ rules:
       devkit-clauses: [DA1, DA7]
       limits: >-
         Same-function view only — a transaction opened by a dependency (DA2) or a call through another service layer is
-        not seen. The client may be an attribute (self.client · self._http). Repos widen the client-name list for their own clients.
+        not seen. The client may be an attribute (self.client · self._http). Names ending in _client are seen; repos add other
+        names (and drop false ones) in config/semgrep/external-calls.json, which lint-sync writes into this copy.
     patterns:
       - pattern-either:
           - pattern: |
@@ -34,6 +35,6 @@ rules:
                 $CLIENT.$M(...)
       - metavariable-regex:
           metavariable: $CLIENT
-          regex: ^(?:.*\.)?_?(?:httpx|requests|aiohttp|client|http_client|http|push|payment|pg|sms|mailer|slack)$
+          regex: ^(?:.*\.)?(?:_?(?:httpx|requests|aiohttp|client|http_client|http|push|payment|pg|sms|mailer|slack)|\w*_client)$
       # 보고 자리 = 외부 호출 줄 — 여러 줄 패턴은 기본으로 첫 줄(세션 실행)에 보고됨
       - focus-metavariable: $CLIENT

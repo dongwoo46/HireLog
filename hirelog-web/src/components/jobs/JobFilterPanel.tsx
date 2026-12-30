@@ -16,6 +16,7 @@ import {
   SALES_RANGES,
   toggled,
   withJobGroup,
+  withPickedYears,
 } from "../../utils/jobSearchFilter";
 import { LEVEL_LABELS } from "../../utils/recommendation";
 import { FilterGroup } from "../common/FilterGroup";
@@ -174,6 +175,28 @@ const JobGroupGroup = ({ req, onChange }: Props) => (
   </FilterGroup>
 );
 
+const inYears = ({ years, yearsTo }: JobSummarySearchReq, value: number) =>
+  yearsTo === undefined
+    ? years === value
+    : value >= (years ?? 0) && value <= yearsTo;
+
+const YearsGroup = ({ req, onChange }: Props) => (
+  <FilterGroup
+    title="내 연차"
+    note="두 개를 누르면 그 구간으로 찾아요. 연차를 모르는 공고도 함께 보여요."
+  >
+    {YEARS.map((years) => (
+      <ToggleChip
+        key={years}
+        selected={inYears(req, years)}
+        onClick={() => onChange(withPickedYears(req, years))}
+      >
+        {yearsLabel(years)}
+      </ToggleChip>
+    ))}
+  </FilterGroup>
+);
+
 const PostingGroups = ({ req, onChange }: Props) => {
   const { isAuthenticated } = useAuthStore();
   const { position, techStack } = useSearchPickers();
@@ -193,22 +216,7 @@ const PostingGroups = ({ req, onChange }: Props) => {
         />
         <PickerInput picker={position} label="직무 검색" />
       </FilterGroup>
-      <FilterGroup title="내 연차" note="연차를 모르는 공고도 함께 보여요.">
-        {YEARS.map((years) => (
-          <ToggleChip
-            key={years}
-            selected={req.years === years}
-            onClick={() =>
-              onChange({
-                ...req,
-                years: req.years === years ? undefined : years,
-              })
-            }
-          >
-            {yearsLabel(years)}
-          </ToggleChip>
-        ))}
-      </FilterGroup>
+      <YearsGroup {...list} />
       {isAuthenticated && (
         <FilterGroup title="나와 맞는지">
           <ToggleChip

@@ -33,7 +33,7 @@
  * 구조(kind arch · 커밋 훅만): `../arch/staged.cjs` 가 스테이징 diff 의 새 의존을 레포 구조 선언(rules/architecture.json)으로 판정 ·
  *   새 위반이면 exit 1 · 예외 주석·미판정·기존 위반 수는 증거의 `arch` 칸에 기록(설계 code-architecture-checks 계획 결정 7·9).
  *   사본이 없으면(옛 동기화) 판정 없음을 문구에 드러냄 — 실패로 막진 않음(lint-sync check 가 뒤처짐을 잡음).
- * 대상 아님: `.devkit/lint/**`(동기화한 규칙 시험 파일은 일부러 위반을 담음) · `.devkit/query-reuse/**`(배선 도구가 깐 계측·판정기 사본) · 심볼릭 링크(스테이징 내용이 링크 문자열).
+ * 대상 아님: `.devkit/lint/**`(동기화한 규칙 시험 파일은 일부러 위반을 담음) · `lint/semgrep/*.py`(그 원본 — ESLint 만 까는 devkit CI 가 «CI 에 없음: ruff» 로 빨강, PR #3923) · `templates/` 아래 파이썬 계측 원본 둘(같은 까닭 · PR #3938) · devkit 원본 그대로의 배선 사본(폴더 이름이 아니라 내용으로 판정 · wired-copy.cjs · #3929) · 심볼릭 링크(스테이징 내용이 링크 문자열).
  * 린터 찾기: ESLint = 레포 node_modules(파일 쪽부터) · Ruff = $DEVKIT_LINT_RUFF → .venv/bin/ruff → PATH ·
  *   semgrep = $DEVKIT_LINT_SEMGREP → PATH · prettier = 레포 node_modules(파일 쪽부터 · 폴더별 한 번) ·
  *   ktlint·google-java-format = ~/.devkit/cache/jvm-lint(jvm-tools.cjs · 받기는 devkit tools/lint-jvm-fetch.js · 실행기는 안 받음).
@@ -68,8 +68,11 @@ function langOf(rel) {
   return null;
 }
 
-/** 실행기 대상인가 — 린트 언어이고 devkit 이 깔아 주는 사본(`.devkit/lint/` · `.devkit/query-reuse/`) 아래가 아님. 사본은 devkit 이 시험하고 설치 도구가 내용을 대조함(#3840). */
-const isTarget = (rel) => !!langOf(rel) && !/^\.devkit\/(?:lint|query-reuse)\//.test(rel);
+/** 소비 레포에 까는 파이썬 계측의 devkit 원본 — 린트는 tests/wired-copies-gates.test.js(ruff 가 있을 때) · 소비 레포의 templates/ 파이썬은 그대로 대상 */
+const DEVKIT_PY_ORIGINAL = /^templates\/(?:test-measure\/pytest|query-reuse-runtime\/sqlalchemy)\/devkit_[a-z_]+\.py$/;
+
+/** 실행기 대상인가(경로만) — 린트 언어이고 lint-sync 사본(`.devkit/lint/`) 아래가 아님. 다른 배선 사본은 내용으로 뺌(splitWired). */
+const isTarget = (rel) => !!langOf(rel) && !/^\.devkit\/lint\/|^lint\/semgrep\/[^/]+\.py$/.test(rel) && !DEVKIT_PY_ORIGINAL.test(rel);
 
 // ── 해석된 설정·파일 읽기(순수) ────────────────────────────────────────────
 
@@ -862,11 +865,17 @@ function toolRewrites(root, rels) {
 }
 
 /** 뺀 파일의 증거 — 아무 규칙도 증명 안 함(ran 비움) · 왜 안 돌았는지 excluded 로(리뷰가 계속 봄). */
-function excludedEntries(root, rels) {
-  if (!rels.length) return {}; // 판정 모듈이 없는 옛 동기화에서도 돌게 — 뺀 파일이 있을 때만 부름
-  const EXCLUDED = require("./tool-edits.cjs").EXCLUDED;
-  return Object.fromEntries(rels.map((rel) => [rel, { blob: git(root, ["rev-parse", `:${rel}`]).trim(), lang: langOf(rel), ran: [], passed: true, missing: [], excluded: EXCLUDED }]));
+const excludedEntries = (root, rels, excluded) => Object.fromEntries(rels.map((rel) => [rel, { blob: git(root, ["rev-parse", `:${rel}`]).trim(), lang: langOf(rel), ran: [], passed: true, missing: [], excluded }]));
+
+/** devkit 원본 그대로의 배선 사본을 가름 → { wired, rest } · readText = 이 모드가 검사할 내용(스테이징 · 작업트리). 못 읽거나 판정 모듈이 없으면 검사하는 쪽. */
+function splitWired(rels, readText) {
+  const W = loadOptional("./wired-copy.cjs");
+  const list = W ? W.readList() : {};
+  const isWired = (rel) => { try { return W.isListed(readText(rel), list); } catch { return false; } };
+  const wired = Object.keys(list).length ? rels.filter(isWired) : [];
+  return { wired, rest: rels.filter((rel) => !wired.includes(rel)) };
 }
+const wiredLine = (rels) => `  ↳ devkit 이 깐 사본 ${rels.length}개는 린트에서 뺐습니다(원본과 내용이 같음 · 한 글자라도 고치면 다시 검사): ${rels.join(", ")}`;
 
 const rewritesLine = (rels) => `  ↳ 도구 경로 치환만 든 파일 ${rels.length}개는 린트에서 뺐습니다(doc-rename 기록과 앞뒤 내용이 같음 · 한 줄이라도 더 고치면 다시 검사): ${rels.join(", ")}`;
 
@@ -900,12 +909,42 @@ function editReport(files, entries, details, arch) {
 }
 
 function commitReport(files, entries, evPath, details, arch) {
-  const failed = files.filter((f) => !entries[f.rel].passed).map((f) => `${f.rel}${entries[f.rel].error ? `(${entries[f.rel].error})` : ""}`);
+  const failed = files.filter((f) => !entries[f.rel].passed).map((f) => `${f.rel}${entries[f.rel].error && !entries[f.rel].env ? `(${entries[f.rel].error})` : ""}`);
   const unproven = files.filter((f) => entries[f.rel].passed && entries[f.rel].missing.length).map((f) => `${f.rel}(${entries[f.rel].missing.join("·")} 없음)`);
   const note = (unproven.length ? ` · 증명 없음: ${unproven.join(", ")}` : "") + (arch.skipped ? ` · ${arch.skipped}` : " · 구조는 스테이징한 새 의존만 봄(전체 대조는 PR 전·CI)") + oldNote(entries);
   if (arch.exit) failed.push(`구조 판정(exit ${arch.exit} · 새 위반 ${(arch.violations || []).length}개)`);
   const allDetails = arch.skipped ? details : [...details, ...arch.lines];
   return { code: failed.length ? 1 : 0, message: failed.length ? `막는 린트 위반·실행 오류: ${failed.join(", ")}${note}` : `린트 통과 ${files.length}개 · 증거 기록${note}`, evPath, details: allDetails };
+}
+
+/**
+ * 판정에 쓸 사본 목록. CI 는 .devkit/lint 를 base 판으로 덮음(lint-gate.yml) — PR 이 새 언어를 sync 해 올렸으면 그 언어의 파일만
+ * HEAD 에서 꺼냄(base 에 없어 덮을 규칙이 없음 · 이미 있는 base 파일은 안 건드림).
+ */
+function copyManifest(root, since) {
+  const dir = path.join(root, ".devkit", "lint");
+  const manifest = readJson(path.join(dir, "manifest.json"));
+  if (!since || !manifest || !Array.isArray(manifest.languages)) return manifest;
+  let head;
+  try { head = JSON.parse(git(root, ["show", "HEAD:.devkit/lint/manifest.json"])); } catch { return manifest; } // 못 읽음 = base 판정 그대로(막는 쪽)
+  const added = (head.languages || []).filter((l) => !manifest.languages.includes(l));
+  if (!added.length) return manifest;
+  for (const rel of Object.keys(head.files || {})) {
+    const to = path.join(dir, rel);
+    if (rel.split("/").includes("..") || fs.lstatSync(to, { throwIfNoEntry: false })) continue;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, git(root, ["show", `HEAD:.devkit/lint/${rel}`]));
+  }
+  return { ...manifest, languages: [...manifest.languages, ...added] };
+}
+
+/** lint-sync 가 언어를 골라 깐 사본에서 안 깐 언어의 파일은 조용히 넘기지 않고 실패(#3948). 옛 목록(languages 없음)은 전부 깔린 것. */
+function failUncopied(manifest, files, entries) {
+  if (!manifest || !Array.isArray(manifest.languages)) return;
+  for (const f of files) {
+    if (/(^|\/)node_modules\//.test(f.rel)) continue; // lint-sync 도 언어로 안 셈 — 막으면 sync 로 못 풂
+    if (!manifest.languages.includes(f.lang)) Object.assign(entries[f.rel], { passed: false, error: `${f.lang} 규칙 사본이 없음 — devkit 의 lint-sync sync 를 다시 실행해 커밋` });
+  }
 }
 
 /**
@@ -924,9 +963,13 @@ async function run(cwd, opts = {}) {
   try { rels = targetFiles(root, opts, since); }
   catch (err) { return { code: 1, message: `바뀐 파일 목록을 못 구함${since ? `(${since})` : ""}: ${String((err && err.message) || err).split("\n")[0]}`, files: {} }; } // 못 구함 = 통과 아님
   const rewrites = editMode ? [] : toolRewrites(root, rels); // 커밋 훅만 — 편집 검사·CI 는 기록과 대조할 «사람 커밋 전» 판이 아님
-  const files = rels.filter((rel) => !rewrites.includes(rel)).map((rel) => ({ rel, lang: langOf(rel) }));
+  const inWork = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+  const { wired, rest } = splitWired(rels.filter((rel) => !rewrites.includes(rel)), editMode ? inWork : (rel) => git(root, ["cat-file", "blob", `:${rel}`]));
+  const files = rest.map((rel) => ({ rel, lang: langOf(rel) }));
+  const skippedLines = [...(rewrites.length ? [rewritesLine(rewrites)] : []), ...(wired.length ? [wiredLine(wired)] : [])];
+  const skippedEntries = () => ({ ...(rewrites.length ? excludedEntries(root, rewrites, require("./tool-edits.cjs").EXCLUDED) : {}), ...(wired.length ? excludedEntries(root, wired, require("./wired-copy.cjs").EXCLUDED) : {}) });
   const arch = editMode ? (since && opts.arch ? archStaged(root, since) : null) : archStaged(root); // PR 게이트(--with-arch)만 CI 꼴에도 구조 판정
-  if (!files.length && rewrites.length) return commitReport(files, excludedEntries(root, rewrites), writeEvidence(root, excludedEntries(root, rewrites), arch), [rewritesLine(rewrites), ...(arch.skipped ? [] : arch.lines)], arch);
+  if (!files.length && !editMode && skippedLines.length) return commitReport(files, skippedEntries(), writeEvidence(root, skippedEntries(), arch), [...skippedLines, ...(arch.skipped ? [] : arch.lines)], arch);
   if (!files.length) {
     if (arch && arch.exit) return { code: 1, message: `구조 판정 실패(exit ${arch.exit})`, files: {}, details: arch.lines };
     return { code: 0, message: editMode ? "린트 대상 없음" : "스테이징된 린트 대상 없음", files: {}, ...(arch && !arch.skipped && arch.lines.length ? { details: arch.lines } : {}) };
@@ -937,13 +980,15 @@ async function run(cwd, opts = {}) {
     f.text = editMode ? fs.readFileSync(path.join(root, f.rel), "utf8") : git(root, ["cat-file", "blob", f.blob]);
     entries[f.rel] = { blob: f.blob, lang: f.lang, ran: [], passed: true, missing: [], violations: [] };
   }
+  const manifest = copyManifest(root, since); // 판정 전 — 린터가 사본 설정을 읽음
   await judgeFiles(root, files, entries, editMode, since);
   await optionalAsync("./diff-violations.cjs", (D) => D.dropOld(root, files, entries, { editMode, since }, { git, changedLines: changedLinesFor, judge: judgeBaseFiles }));
   if (since) { judgeAddedHex(root, files, entries, since); markCiAbsent(entries); }
+  failUncopied(manifest, files, entries);
   const details = detailLines(entries);
+  details.push(...skippedLines);
   if (editMode) return editReport(files, entries, details, arch);
-  if (rewrites.length) details.push(rewritesLine(rewrites));
-  return commitReport(files, entries, writeEvidence(root, { ...entries, ...excludedEntries(root, rewrites) }, arch), details, arch);
+  return commitReport(files, entries, writeEvidence(root, { ...entries, ...skippedEntries() }, arch), details, arch);
 }
 
 /**
@@ -953,9 +998,11 @@ async function run(cwd, opts = {}) {
  */
 function detailLines(entries) {
   const out = [];
+  const envSeen = new Set(); // 환경 없음은 파일 수와 상관없이 한 줄
   for (const [rel, e] of Object.entries(entries)) {
     for (const v of e.violations || []) out.push(`  - ${rel}${v.line ? `:${v.line}` : ""} ${v.rule || v.tool} — ${v.message || ""}`.trimEnd());
-    if (e.error) out.push(`  - ${rel} — ${e.error}`);
+    if (e.error && !(e.env && envSeen.has(e.error))) out.push(`  - ${rel} — ${e.error}`);
+    if (e.env) envSeen.add(e.error);
     if (e.unchecked) out.push(`  - ${rel} — ${e.unchecked}`);
     if (e.unmeasured) out.push(`  - ${rel} — ${e.unmeasured}`);
     if (e.old) out.push(`  ↳ ${rel} — 이 파일의 옛 위반 ${e.old}건(이번 변경 밖 · 막지 않음)`);
@@ -997,7 +1044,7 @@ function parseSince(argv, at) {
 async function createBaselines(root, abs) {
   const rel = path.relative(root, abs).split(path.sep).join("/");
   const ls = spawnSync("git", ["-c", "core.quotePath=false", "ls-files", "-z", "--", rel || "."], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  const known = ls.status === 0 ? ls.stdout.split("\0").filter(Boolean) : [];
+  const known = splitWired(ls.status === 0 ? ls.stdout.split("\0").filter(Boolean) : [], (f) => (langOf(f) ? fs.readFileSync(path.join(root, f), "utf8") : "")).rest; // 배선 사본의 위반을 기준선에 담지 않음
   const py = known.filter((f) => f.endsWith(".py"));
   const js = known.filter((f) => langOf(f) === "js" && isTarget(f));
   const jvmHas = known.some((f) => /\.kts?$/.test(f));
