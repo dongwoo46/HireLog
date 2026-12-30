@@ -15,8 +15,9 @@ from crawl.gov_repository import (
     SOURCE_VENTURE,
     GovTarget,
     Lookup,
+    names_to_search,
 )
-from crawl.nps_match import clues_of, is_same_district, search_names
+from crawl.nps_match import clues_of, is_same_district
 from crawl.venture_client import VentureClient
 
 NOT_LISTED = "NOT_LISTED"
@@ -50,7 +51,7 @@ def lookup_certificate(
 
 def _match(client: VentureClient, target: GovTarget) -> Lookup:
     reason = NOT_LISTED
-    for name in search_names(target.name):
+    for name in names_to_search(target):
         rows = client.find_by_name(name)
         if not rows:
             continue

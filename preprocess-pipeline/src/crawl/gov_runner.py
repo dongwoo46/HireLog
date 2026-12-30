@@ -217,7 +217,9 @@ class _Round:
                 self._result.saved += 1
         elif found.reason:
             forget = withdraw_gov_data if found.withdrawn else save_no_match
-            forget(self._dsn, target.profile_id, code, found.reason)
+            # 중간에 멈춰도 다음 회차에 다시 대조하게 자기 출처를 마지막에 지움
+            for source in (*found.also_withdrawn, code):
+                forget(self._dsn, target.profile_id, source, found.reason)
             _count(self._result.no_match, found.reason)
             if target.was_unmatched and found.reason not in self._source.absent_reasons:
                 self._result.still_unmatched += 1

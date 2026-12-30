@@ -2,7 +2,7 @@
 #
 # 정부 출처에서 읽을 회사를 고르고 출처마다 따로 저장
 
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from crawl.company_repository import (
     EXCLUDED_COMPANY_IDS_SQL,
@@ -11,7 +11,7 @@ from crawl.company_repository import (
     save_source_data,
 )
 from crawl.database import connect
-from crawl.nps_match import with_former_name
+from crawl.nps_match import with_former_name, with_workplace_name
 
 SOURCE_NPS = "NPS"
 # 국민연금 값으로 계산한 추정값
@@ -126,6 +126,14 @@ class Lookup(NamedTuple):
     derived: Dict[str, Dict[str, Any]] = {}
     # 앞서 저장한 값이 다른 회사의 것으로 드러나 지움. reason 과 함께 씀
     withdrawn: bool = False
+    # withdrawn 과 함께 지울, 그 값으로 모은 다른 출처
+    also_withdrawn: Tuple[str, ...] = ()
+
+
+def names_to_search(target: GovTarget) -> List[str]:
+    """국민연금 다음 출처가 찾을 이름"""
+    workplace = target.payloads.get(SOURCE_NPS, {}).get("workplace") or {}
+    return with_workplace_name(target.name, workplace.get("name"))
 
 
 def seed_chosen_companies(dsn: str) -> None:

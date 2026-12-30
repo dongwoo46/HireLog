@@ -91,6 +91,13 @@ def search_names(name: str) -> List[str]:
     return list(dict.fromkeys(form for form in forms if form))
 
 
+def with_workplace_name(name: str, workplace_name: Optional[str]) -> List[str]:
+    """찾을 이름 뒤에 국민연금 사업장 이름을 더함. 원티드의 서비스 이름과 법인명이 다른 회사용"""
+    # 사업장 이름의 괄호 안은 «일용» 같은 구분이라 회사 이름이 아님
+    legal = _PARENTHESES.sub("", _without_form(workplace_name or ""))
+    return list(dict.fromkeys([*search_names(name), *search_names(legal)]))
+
+
 def with_former_name(name: str, former_name: Optional[str]) -> str:
     """search_names 가 지금 이름 다음에 옛 이름으로 찾게 괄호에 붙임. 겹친 괄호는 못 읽어 옛 이름의 것은 뺌"""
     former = _PARENTHESES.sub("", _without_form(former_name or "")).strip(" ()")

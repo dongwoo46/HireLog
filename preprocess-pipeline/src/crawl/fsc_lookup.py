@@ -7,8 +7,14 @@ from typing import Any, Dict, List, Tuple
 
 from crawl.fsc_client import FscClient
 from crawl.gov_client import GovApiError, Row
-from crawl.gov_repository import SOURCE_FSC, SOURCE_NPS, GovTarget, Lookup
-from crawl.nps_match import normalize_name, search_names
+from crawl.gov_repository import (
+    SOURCE_FSC,
+    SOURCE_NPS,
+    GovTarget,
+    Lookup,
+    names_to_search,
+)
+from crawl.nps_match import normalize_name
 
 # 국민연금이 공개하는 사업자번호 자릿수
 _PUBLIC_DIGITS = 6
@@ -21,7 +27,7 @@ def lookup_corporation(client: FscClient, target: GovTarget, _today: date) -> Lo
     if stored is not None:
         return _refresh(client, stored, number)
     reason = "NAME_NOT_FOUND"
-    for name in search_names(target.name):
+    for name in names_to_search(target):
         found = _match_name(client, name, number)
         if found.payload is not None or found.reason == "SEVERAL_MATCHED":
             return found

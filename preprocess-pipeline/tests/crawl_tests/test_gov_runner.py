@@ -92,6 +92,21 @@ class RunGovSourceTest(unittest.TestCase):
         self.no_match.assert_not_called()
         self.assertEqual(metrics["no_match"], {"NO_EVIDENCE": 2})
 
+    def test_드러난_값으로_모은_출처도_먼저_지운다(self):
+        self.targets.return_value = [target("가")]
+        self.lookup.return_value = Lookup(
+            reason="NO_EVIDENCE", withdrawn=True, also_withdrawn=("ESTIMATE", "FSC")
+        )
+
+        _, metrics, _ = self.run_source()
+
+        # 중간에 멈춰도 다음 회차에 다시 대조하게 자기 출처를 마지막에 지움
+        self.assertEqual(
+            [call.args[2] for call in self.withdraw.call_args_list],
+            ["ESTIMATE", "FSC", "NPS"],
+        )
+        self.assertEqual(metrics["no_match"], {"NO_EVIDENCE": 1})
+
     def test_앞_회차가_멈춰_있었으면_알린다(self):
         self.start.return_value = StartedRun(5, True, 0)
 

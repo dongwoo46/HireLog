@@ -273,5 +273,83 @@ class ChosenWorkplaceTest(unittest.TestCase):
         self.assertEqual((found.payload, found.reason), (None, "SEVERAL_MATCHED"))
 
 
+class ChosenWithWantedTest(unittest.TestCase):
+    """목록에서 추가한 회사는 원티드와 고른 사업장을 모두 가짐"""
+
+    # 원티드 주소와 다른 곳을 고른 경우
+    OTHER = {
+        "name": "(주)다라",
+        "businessNo": "222222",
+        "address": "부산광역시 중구 중앙로",
+    }
+
+    def setUp(self):
+        self.client = mock.Mock()
+        self.client.read_month.side_effect = lambda place: (
+            NpsMonth(30, 9_500_000, 1, 2),
+            DETAIL,
+        )
+        self.places = {
+            "(주)가나": [workplace()],
+            "가나": [workplace()],
+            "(주)다라": [
+                workplace(name="(주)다라", no="222222", address=self.OTHER["address"])
+            ],
+        }
+        self.client.find_workplaces.side_effect = lambda name: WorkplaceSearch(
+            self.places.get(name, []), complete=True
+        )
+
+    def lookup(self, chosen, stored=None):
+        payloads = {"WANTED": WANTED, "CHOSEN": chosen}
+        if stored is not None:
+            payloads["NPS"] = stored
+        return lookup_company(self.client, GovTarget(1, "가나", payloads), TODAY)
+
+    def stored(self, number, evidence):
+        match = {"business_no": number, "evidence": evidence}
+        return {"match": match, "workplace": {"name": "(주)가나"}, "months": {}}
+
+    def test_원티드_근거가_있는_고른_사업장은_채택한다(self):
+        found = self.lookup(CHOSEN)
+
+        self.assertEqual(
+            _sure(found.payload)["match"],
+            {"business_no": "111111", "evidence": ["CHOSEN", "ADDRESS"]},
+        )
+
+    def test_원티드_근거가_없는_고른_사업장은_버리고_이름으로_대조한다(self):
+        found = self.lookup(self.OTHER)
+
+        self.assertEqual(
+            _sure(found.payload)["match"],
+            {"business_no": "111111", "evidence": ["ADDRESS"]},
+        )
+
+    def test_이름으로_대조해_저장한_값은_고른_사업장과_섞지_않고_이어_읽는다(self):
+        found = self.lookup(self.OTHER, stored=self.stored("111111", ["ADDRESS"]))
+
+        self.assertEqual(
+            _sure(found.payload)["workplace"]["address"], "서울특별시 관악구 관악로"
+        )
+        self.client.find_workplaces.assert_called_once_with("가나")
+
+    def test_원티드를_모으기_전에_저장한_값은_한_번_대조해_근거를_남긴다(self):
+        found = self.lookup(CHOSEN, stored=self.stored("111111", ["CHOSEN"]))
+
+        self.assertEqual(
+            _sure(found.payload)["match"]["evidence"], ["CHOSEN", "ADDRESS"]
+        )
+
+    def test_대조해_근거가_없으면_저장한_값과_그_값으로_모은_출처를_거둔다(self):
+        found = self.lookup(self.OTHER, stored=self.stored("222222", ["CHOSEN"]))
+
+        self.assertEqual(
+            (found.payload, found.reason, found.withdrawn),
+            (None, "NO_EVIDENCE", True),
+        )
+        self.assertEqual(found.also_withdrawn, ("ESTIMATE", "FSC", "DART"))
+
+
 if __name__ == "__main__":
     unittest.main()
