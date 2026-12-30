@@ -150,6 +150,10 @@ services:
     environment:
       # 우리 회사를 국민연금 이름 검색으로 고를 때 씀. 비우면 검색만 503
       DATA_GO_KR_KEY: ${DATA_GO_KR_KEY:-}
+      # 커리어 동기화. API 에만 전달(.env.prod 는 다른 컨테이너도 읽음), 비우면 동기화만 거절
+      HIRELOG_CAREER_SYNC_MEMBER_ID: ${HIRELOG_CAREER_SYNC_MEMBER_ID:-}
+      HIRELOG_CAREER_SYNC_KEY: ${HIRELOG_CAREER_SYNC_KEY:-}
+      HIRELOG_CAREER_SYNC_ENCRYPTION_KEY: ${HIRELOG_CAREER_SYNC_ENCRYPTION_KEY:-}
     ports:
       - '127.0.0.1:8080:8080'
     depends_on:
@@ -178,6 +182,9 @@ services:
       - .env.prod
     environment:
       DATA_GO_KR_KEY: ${DATA_GO_KR_KEY:-}
+      HIRELOG_CAREER_SYNC_MEMBER_ID: ${HIRELOG_CAREER_SYNC_MEMBER_ID:-}
+      HIRELOG_CAREER_SYNC_KEY: ${HIRELOG_CAREER_SYNC_KEY:-}
+      HIRELOG_CAREER_SYNC_ENCRYPTION_KEY: ${HIRELOG_CAREER_SYNC_ENCRYPTION_KEY:-}
     ports:
       - '127.0.0.1:8081:8080'
     depends_on:
