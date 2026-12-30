@@ -1,0 +1,79 @@
+# devkit query-reuse-runtime v1.14.0
+# 조항 CS34(요청 하나 안 같은 조회는 한 번)의 실행 중 판정. 소비 레포의 .github/workflows/ 로 복사해서 씀(tools/query-reuse-runtime-init.js 가 깔아 줌).
+# 레포의 기존 시험을 계측을 켠 채 돌려 기록(JSONL)을 만들고, 도장 사본 판정기가 기준선 대비 «같은 조회 중복이 늘었나»만 봄.
+#
+# 막는 것:
+#   기준선·판정기 사본 삭제 — 배선된 레포에서 지운 PR 은 실패(--require-baseline 도 종료 3).
+#   PR 이 기준선을 올려 통과 — base 커밋의 기준선으로 판정. head 것을 쓰는 건 base 에 이 워크플로가 없을 때(처음 들이는 PR)뿐.
+#   PR 이 판정기 사본을 고쳐 통과 — base 커밋의 판정기로 실행(같은 규칙).
+#   계측이 빠져 기록 0 — 판정 못 함(종료 2)도 실패로 침(기준선이 있다는 건 계측이 한 번은 붙었다는 뜻).
+# 못 막는 것: 이 워크플로 파일·시험 설정을 고친 PR — 사람 리뷰 몫(CODEOWNERS 권장).
+# 시험 준비(DB 서비스·의존성)는 레포의 기존 시험 워크플로와 같게 맞춰야 함 — 아래 «시험 준비» 단계는 스택 기본값.
+# 근거: devkit docs/proposals/2026-12-17-query-reuse-runtime-wiring/why.md D5·D7 · 기준선 갱신은 로컬에서 runtime --baseline-write(줄이기만)
+name: query-reuse-runtime
+on:
+  pull_request:
+permissions:
+  contents: read
+# GI20 — 같은 PR 에 새 push 가 오면 앞 실행을 끊음(결과가 버려질 실행이 러너를 붙잡지 않게)
+#   묶음 키는 PR 번호(없는 사건 = ref) · 끊기는 pull_request 사건만
+concurrency:
+  group: query-reuse-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  query-reuse-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      # 없으면: PR head 코드와 base 커밋(판정기·기준선)이 없어 계측 시험과 기준선 대조를 못 함
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # 없으면: 러너에 깔린 Node 판에 기대지 않고 도구가 요구하는 판으로 고정함 — 없으면 러너 이미지가 바뀔 때 Node 판 차이로 검사가 깨질 수 있음
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 없으면: 러너 기본 Java 판으로 Gradle 이 돌아 JDK 21 도구 체인을 못 찾을 수 있음
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # 없으면: 조회 중복을 세는 계측 기록(query-reuse-events.jsonl)이 만들어지지 않아 판정할 재료가 없음
+      - name: 시험 실행(계측 켬)
+        env:
+          DEVKIT_QUERY_REUSE_RUNTIME: ${{ runner.temp }}/query-reuse-events.jsonl
+          TZ: Asia/Seoul
+        working-directory: hirelog-api
+        # 조회를 기록하는 시험은 PostgresJpaTestBase 를 쓰는 *DbTest 뿐
+        run: sh ./gradlew test --tests '*DbTest'
+      # devkit:owned:start — 이 아래 판정 단계는 devkit 몫: 고치면 query-reuse-runtime-init 이 되돌림(위 시험 준비·명령은 레포 몫)
+      # 없으면: PR 이 판정기·기준선을 고치거나 지워 스스로 통과하는 길(래칫 비켜 가기)이 열림
+      - name: base 커밋의 판정기·기준선 꺼내기
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/qr-base"
+          # 처음 들이는 PR = base 에 이 워크플로가 없음 · 파일마다 따로 가르면 기준선만 지운 PR 다음 PR 이 임의 기준선으로 래칫을 비켜 감(리뷰 #3513 막음 1)
+          if ! wired="$(git ls-tree "${BASE_SHA}" -- .github/workflows/query-reuse-runtime.yml)"; then
+            echo "::error::base 커밋 트리를 읽지 못함 — 처음 들이는 PR 로 보지 않고 실패"; exit 1
+          fi
+          for f in query-reuse-runtime.js runtime-baseline.json; do
+            if [ -z "$wired" ]; then
+              echo "::warning::처음 들이는 PR — head 의 .devkit/query-reuse/$f 로 판정"
+              cp ".devkit/query-reuse/$f" "$RUNNER_TEMP/qr-base/$f" || { echo "::error::head 에 .devkit/query-reuse/$f 가 없음 — 배선 PR 이 같이 실어야 함"; exit 1; }
+              continue
+            fi
+            if [ ! -f ".devkit/query-reuse/$f" ]; then
+              echo "::error::이 PR 이 .devkit/query-reuse/$f 를 지웠음 — 판정기·기준선은 지울 수 없음(줄이기는 --baseline-write)"; exit 1
+            fi
+            if git show "${BASE_SHA}:.devkit/query-reuse/$f" > "$RUNNER_TEMP/qr-base/$f.tmp"; then
+              mv "$RUNNER_TEMP/qr-base/$f.tmp" "$RUNNER_TEMP/qr-base/$f"
+            else
+              echo "::error::배선된 base 에 .devkit/query-reuse/$f 가 없음 — 판정 못 함(사람이 base 에 되살림)"; exit 1
+            fi
+          done
+      # 없으면: 같은 조회의 중복이 기준선보다 늘어도 머지됨(이 잡의 본체)
+      - name: 판정(같은 조회 중복이 늘었나)
+        run: node "$RUNNER_TEMP/qr-base/query-reuse-runtime.js" --file "$RUNNER_TEMP/query-reuse-events.jsonl" --baseline "$RUNNER_TEMP/qr-base/runtime-baseline.json" --require-baseline
+      # devkit:owned:end

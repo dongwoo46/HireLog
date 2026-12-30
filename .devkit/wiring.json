@@ -10,6 +10,31 @@
       "status": "done",
       "checkedVersion": "1.14.0",
       "checkedAt": "2026-12-30"
+    },
+    "mutation": {
+      "status": "waived",
+      "checkedVersion": "1.14.0",
+      "checkedAt": "2026-12-31",
+      "waiver": {
+        "reason": "본체가 Kotlin 이라 mutmut·Stryker 대상이 아니고 Python 쪽은 pyproject.toml 이 없음",
+        "approvedBy": "dongwoo406",
+        "date": "2026-12-31"
+      }
+    },
+    "prTemplate": {
+      "status": "done",
+      "checkedVersion": "1.14.0",
+      "checkedAt": "2026-12-31"
+    },
+    "queryReuseRuntime": {
+      "status": "done",
+      "checkedVersion": "1.14.0",
+      "checkedAt": "2026-12-31"
+    },
+    "vendoredCopy": {
+      "status": "done",
+      "checkedVersion": "1.14.0",
+      "checkedAt": "2026-12-31"
     }
   }
 }

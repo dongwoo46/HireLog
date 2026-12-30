@@ -28,6 +28,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import javax.sql.DataSource
 
 /** 시험을 감싸는 트랜잭션이 있으면 커밋 누락이 안 보여 끔 */
 @DataJpaTest
@@ -52,7 +53,7 @@ class RecommendFeatureCommitDbTest : PostgresJpaTestBase() {
     private lateinit var transactions: PlatformTransactionManager
 
     @Autowired
-    private lateinit var dataSource: HikariDataSource
+    private lateinit var dataSource: DataSource
 
     private fun <T : Any> committed(block: () -> T): T = TransactionTemplate(transactions).execute { block() }!!
 
@@ -70,7 +71,7 @@ class RecommendFeatureCommitDbTest : PostgresJpaTestBase() {
     @Test
     @DisplayName("저장한 값은 다른 연결에서도 보인다")
     fun commits() {
-        assertThat(dataSource.isAutoCommit).describedAs("운영과 같은 연결 설정").isFalse()
+        assertThat(dataSource.unwrap(HikariDataSource::class.java).isAutoCommit).describedAs("운영과 같은 연결 설정").isFalse()
         committed {
             submitService.submit(
                 idOf(

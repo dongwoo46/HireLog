@@ -76,6 +76,13 @@ dependencies {
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+    // 같은 조회 반복 계측(CS34). 바인딩 값까지 봐야 해 StatementInspector 대신 사용
+    testImplementation("net.ttddyy:datasource-proxy:1.10")
+}
+
+// devkit 이 까는 계측 사본을 복사하지 않고 그대로 컴파일
+sourceSets.test {
+    java.srcDir("../.devkit/query-reuse/instrument")
 }
 
 kotlin {
