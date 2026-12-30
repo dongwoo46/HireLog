@@ -15,6 +15,8 @@ import com.hirelog.api.recommend.application.profile.port.CareerProfileStore
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
@@ -73,6 +75,17 @@ class CareerSyncControllerTest {
 
         batchApis.forEach { (method, path) ->
             bodies.forEach { send(method, path, it).andExpect { status { isBadRequest() } } }
+        }
+    }
+
+    @Test
+    @DisplayName("목록에 null 이 섞여 거절해도 응답에 파일 이름이 없다")
+    fun hidesPathsOnNullItem() {
+        val body = """{"files":[{"kind":"CAREER_LOG","path":"entries/hidden-name.md","sha256":"abc"},null]}"""
+
+        send(HttpMethod.POST, "manifest", body.toByteArray()).andExpect {
+            status { isBadRequest() }
+            content { string(not(containsString("hidden-name"))) }
         }
     }
 

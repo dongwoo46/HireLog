@@ -49,7 +49,7 @@ class CareerSyncController(
         request: HttpServletRequest,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<CareerSyncPlan> {
-        val files = read(request, CareerManifestReq::class.java).files.requireNoNulls()
+        val files = read(request, CareerManifestReq::class.java).files.withoutNulls()
         require(files.all { it.path.isNotBlank() && SHA256.matches(it.sha256) }) { "파일 목록이 올바르지 않아요." }
         return ResponseEntity.ok(service.plan(member.memberId, files))
     }
@@ -59,7 +59,7 @@ class CareerSyncController(
         request: HttpServletRequest,
         @CurrentUser member: AuthenticatedMember,
     ): ResponseEntity<Void> {
-        val files = read(request, CareerDocumentsReq::class.java).files.requireNoNulls()
+        val files = read(request, CareerDocumentsReq::class.java).files.withoutNulls()
         require(files.all { it.path.isNotBlank() }) { "파일 이름이 비었어요." }
         service.save(member.memberId, files)
         return ResponseEntity.noContent().build()
@@ -74,6 +74,12 @@ class CareerSyncController(
             request.readBodyUpTo(CareerProfileController.MAX_FILE_BYTES, BusinessErrorCode.CAREER_PROFILE_TOO_LARGE)
         profileService.save(member.memberId, file)
         return ResponseEntity.noContent().build()
+    }
+
+    // requireNoNulls 의 예외 문구에는 목록 전체(파일 경로 포함)가 실림
+    private fun <T : Any> List<T?>.withoutNulls(): List<T> {
+        require(all { it != null }) { "파일 목록에 빈 항목이 있어요." }
+        return filterNotNull()
     }
 
     private fun <T : Any> read(

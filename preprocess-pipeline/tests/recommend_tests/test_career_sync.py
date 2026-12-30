@@ -122,8 +122,50 @@ class CareerSyncTest(unittest.TestCase):
         self.assertEqual(collected.secrets, len(samples))
         self.assertNotIn("secret", " ".join(self.server.uploaded))
 
+    def test_마크다운과_흔한_표기의_비밀값도_뺀다(self):
+        word = "q1w2" + "e3r4t5"
+        samples = [
+            f"password: `{word}`",
+            f"**password**: {word}",
+            f"| 비밀번호 | {word} |",
+            f"password={word}.",
+            f"password={word}로 접속",
+            f"비밀번호는 {word}",
+            f"AWS_SECRET_ACCESS_KEY={word}",
+            f"SECRET_KEY={word}",
+            f"HIRELOG_CAREER_SYNC_KEY={word}",
+            f"ENCRYPTION_KEY={word}",
+            f"pwd={word}",
+            "password: Ab1$cd.ef2gh",
+            "Authorization: Bearer " + "abc123" * 5,
+            "redis://:" + word + "@cache:6379",
+            "ASIA" + "ABCDEFGHIJKLMNOP",
+            "sk_live_" + "a1" * 12,
+            "glpat-" + "a1" * 12,
+            "GOCSPX-" + "a1" * 12,
+            "npm_" + "a1" * 18,
+            "https://hooks.slack.com/services/" + "T000/B000/XXXXXXXXXXXXXXXX",
+            "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
+        ]
+        for index, sample in enumerate(samples):
+            self.write(f"entries/form{index}.md", f"앞 {sample}\n뒤")
+
+        collected = collect(self.career, self.problem)
+        missed = [
+            samples[int(Path(f.path).stem[4:])]
+            for f in collected.files
+            if "form" in f.path
+        ]
+
+        self.assertEqual(missed, [])
+
     def test_설정_이름만_말하는_글은_비밀값이_아니다(self):
-        self.write("entries/a.md", "password: 해시로 저장. token = request.token")
+        self.write(
+            "entries/a.md",
+            "password: 해시로 저장. token = request.token\n"
+            "token = issueToken2(member) 뒤 idempotency-key: order-2024-001\n"
+            "| 토큰 | 만료 30분 | Bearer 방식 |\n",
+        )
 
         self.assertEqual(collect(self.career, self.problem).secrets, 0)
 

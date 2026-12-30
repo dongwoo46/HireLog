@@ -26,20 +26,35 @@ _CAREER_SOURCES = (
 )
 _PROBLEM_SOURCES = (("PROBLEM", "entries", "*.md"),)
 
-# 설정 이름만 말하는 글이 걸리지 않게, 대입 꼴은 글자와 숫자가 섞인 8자 이상만
-_SECRET = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----"
-    r"|\bAKIA[0-9A-Z]{16}\b"
-    r"|\bgh[pousr]_[A-Za-z0-9]{30,}"
-    r"|\bgithub_pat_[A-Za-z0-9_]{30,}"
-    r"|\bxox[abprs]-[A-Za-z0-9-]{10,}"
-    r"|\bsk-[A-Za-z0-9_-]{32,}"
+# 모양만으로 비밀값인 것. 반복 길이를 묶어 큰 파일에서 제곱 시간이 되지 않게 함
+_TOKEN = re.compile(
+    r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----"
+    r"|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"
+    r"|\bgh[pousr]_[A-Za-z0-9]{30}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{30}"
+    r"|\bxox[abprs]-[A-Za-z0-9-]{10}"
+    r"|\bsk-[A-Za-z0-9_-]{32}"
+    r"|\bsk_(?:live|test)_[A-Za-z0-9]{16}"
+    r"|\bglpat-[A-Za-z0-9_-]{20}"
+    r"|\bGOCSPX-[A-Za-z0-9_-]{20}"
+    r"|\bnpm_[A-Za-z0-9]{36}"
     r"|\bAIza[0-9A-Za-z_-]{35}"
-    r"|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"
-    r"|://[^\s/:@]+:[^\s/@${<*]{4,}@"
-    r"|(?i:password|passwd|secret|token|api[_-]?key|비밀번호)[\"']?\s*[:=]\s*[\"']?"
-    r"(?=[^\s\"']*[A-Za-z])(?=[^\s\"']*\d)[A-Za-z0-9!@#%^&*+/=_-]{8,}(?![\w.(\[])"
+    r"|\beyJ[\w-]{10,500}\.eyJ[\w-]{10,2000}\.[\w-]{10}"
+    r"|hooks\.slack\.com/services/[A-Za-z0-9/]{20}"
+    r"|\bBearer\s{1,3}(?=[A-Za-z._~+/=-]{0,200}\d)[A-Za-z0-9._~+/=-]{20}"
+    r"|://[^\s/:@]{0,100}:[^\s/@${<*]{4,200}@"
 )
+# 이름과 값이 붙은 꼴. 마크다운의 백틱, 굵게, 표 칸과 한글 조사를 사이에 허용
+_ASSIGNMENT = re.compile(
+    r"(?:(?i:password|passwd|passphrase|pwd|secret|token|api[_-]?key|비밀번호"
+    r"|(?:access|secret|private|encryption|sync)[_-]key)|(?<=[A-Z0-9])_KEY)"
+    r"[A-Za-z0-9_-]{0,40}"
+    r"(?:[ \t*`'\"]{0,8}[:=|]|[은는])"
+    r"[ \t*`'\"]{0,8}"
+    r"(?P<value>[A-Za-z0-9!@#$%^&+/=_.~-]{8,200})"
+)
+# request.token 처럼 코드를 가리키는 값
+_REFERENCE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 
 Send = Callable[[str, str, bytes], Optional[dict]]
 
@@ -84,11 +99,29 @@ def collect(career_dir: Path, problem_dir: Path) -> Collected:
                 raise SyncError(f"읽을 파일 없음: {kind}")
             for path in paths:
                 content = _read(path, kind)
-                if _SECRET.search(content):
+                if _has_secret(content):
                     secrets += 1
                 else:
                     files.append(LocalFile(kind, f"{folder}/{path.name}", content))
     return Collected(files, secrets)
+
+
+def _has_secret(content: str) -> bool:
+    if _TOKEN.search(content):
+        return True
+    return any(
+        _is_secret_value(found.group("value"), content[found.end() : found.end() + 1])
+        for found in _ASSIGNMENT.finditer(content)
+    )
+
+
+def _is_secret_value(raw: str, following: str) -> bool:
+    """글자와 숫자가 섞인 8자 이상. 함수 호출과 코드 참조는 제외."""
+    value = raw.rstrip(".")
+    if following in ("(", "[") or _REFERENCE.fullmatch(value):
+        return False
+    mixed = re.search("[A-Za-z]", value) and re.search("[0-9]", value)
+    return len(value) >= 8 and mixed is not None
 
 
 def sync(files: List[LocalFile], send: Send) -> Report:
