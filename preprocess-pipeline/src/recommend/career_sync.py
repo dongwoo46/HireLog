@@ -44,13 +44,18 @@ _TOKEN = re.compile(
     r"|\bBearer\s{1,3}(?=[A-Za-z._~+/=-]{0,200}\d)[A-Za-z0-9._~+/=-]{20}"
     r"|://[^\s/:@]{0,100}:[^\s/@${<*]{4,200}@"
 )
-# 이름과 값이 붙은 꼴. 마크다운의 백틱, 굵게, 표 칸과 한글 조사를 사이에 허용
+# 이름과 값이 붙은 꼴. 잡는 범위는 career-sync.md 7절
 _ASSIGNMENT = re.compile(
-    r"(?:(?i:password|passwd|passphrase|pwd|secret|token|api[_-]?key|비밀번호"
-    r"|(?:access|secret|private|encryption|sync)[_-]key)|(?<=[A-Z0-9])_KEY)"
+    # 값 이름이 아닌 tokens, tokenizer, CACHE_KEY, 암호화는 제외
+    r"(?:(?i:password|passwd|passphrase|pwd|secret|credentials?|api[_-]?key"
+    r"|token(?!s|iz|_bucket|_count|_limit|_type)|(?<=[_-])pass(?![a-z_-])"
+    r"|(?:access|secret|private|encryption|sync|auth|signing|master|jwt)[_-]?key)"
+    r"|비밀번호|비번|암호(?!화)|토큰)"
     r"[A-Za-z0-9_-]{0,40}"
-    r"(?:[ \t*`'\"]{0,8}[:=|]|[은는])"
-    r"[ \t*`'\"]{0,8}"
+    # 명령 인자 꼴(--password 값)은 구분 기호 없이 공백만
+    r"(?:[ \t*`'\"]{0,8}(?:[:=|]|[은는])|(?<=--password)[ \t]|(?<=--token)[ \t])"
+    # 값이 다음 줄이나 코드 블록 안에 있는 꼴
+    r"[\s*`'\"<]{0,40}(?:```[A-Za-z]{0,20}\s{1,40})?"
     r"(?P<value>[A-Za-z0-9!@#$%^&+/=_.~-]{8,200})"
 )
 # request.token 처럼 코드를 가리키는 값
@@ -110,7 +115,7 @@ def _has_secret(content: str) -> bool:
     if _TOKEN.search(content):
         return True
     return any(
-        _is_secret_value(found.group("value"), content[found.end() : found.end() + 1])
+        _is_secret_value(found.group("value"), content[found.end() : found.end() + 2])
         for found in _ASSIGNMENT.finditer(content)
     )
 
@@ -118,7 +123,8 @@ def _has_secret(content: str) -> bool:
 def _is_secret_value(raw: str, following: str) -> bool:
     """글자와 숫자가 섞인 8자 이상. 함수 호출과 코드 참조는 제외."""
     value = raw.rstrip(".")
-    if following in ("(", "[") or _REFERENCE.fullmatch(value):
+    called = following[:1] in ("(", "[") and following[1:].isascii()
+    if called or _REFERENCE.fullmatch(value):
         return False
     mixed = re.search("[A-Za-z]", value) and re.search("[0-9]", value)
     return len(value) >= 8 and mixed is not None

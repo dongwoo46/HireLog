@@ -136,6 +136,20 @@ class CareerSyncTest(unittest.TestCase):
             f"HIRELOG_CAREER_SYNC_KEY={word}",
             f"ENCRYPTION_KEY={word}",
             f"pwd={word}",
+            f"password:\n  {word}",
+            f"token =\n```\n{word}",
+            f"DB_PASS={word}",
+            f"accessKey={word}",
+            f"privateKey: {word}",
+            f"credentials: {word}",
+            f"비번: {word}",
+            f"암호: {word}",
+            f"토큰: {word}",
+            f"`password` 는 {word}",
+            f"비밀번호 는 {word}",
+            f"password: <{word}>",
+            f"password: {word}(운영)",
+            f"--password {word}",
             "password: Ab1$cd.ef2gh",
             "Authorization: Bearer " + "abc123" * 5,
             "redis://:" + word + "@cache:6379",
@@ -164,7 +178,11 @@ class CareerSyncTest(unittest.TestCase):
             "entries/a.md",
             "password: 해시로 저장. token = request.token\n"
             "token = issueToken2(member) 뒤 idempotency-key: order-2024-001\n"
-            "| 토큰 | 만료 30분 | Bearer 방식 |\n",
+            "| 토큰 | 만료 30분 | Bearer 방식 |\n"
+            "CACHE_KEY=job_v2_list\nPRIMARY_KEY: idx_user_v2\n"
+            "| tokens | gpt-4o-mini |\ntokenizer: bge-m3-korean\n"
+            "암호화: AES-256-GCM\ncompass_pass_rate: v2-beta-01\n"
+            "token = getToken2()\n",
         )
 
         self.assertEqual(collect(self.career, self.problem).secrets, 0)
