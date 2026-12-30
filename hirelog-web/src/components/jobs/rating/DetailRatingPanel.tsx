@@ -4,6 +4,7 @@ import { useJobRating } from "../../../hooks/useJobRating";
 import type { JobRating } from "../../../types/jobCard";
 import type { JobSummaryDetailView } from "../../../types/jobSummary";
 import { Modal } from "../../common/Modal";
+import { hasSameRating, saveLabel } from "../../../utils/jobRating";
 import { CompareButton } from "../comparison/CompareButton";
 import { InterestLevels } from "./InterestLevels";
 import { RatingForm } from "./RatingForm";
@@ -58,11 +59,11 @@ const RatingBody = ({
       </button>
       <button
         type="button"
-        disabled={isSaving || draft.total === 0}
+        disabled={isSaving || draft.total === 0 || hasSameRating(draft, rating)}
         onClick={() => void save(draft)}
         className="min-h-11 rounded-xl bg-[#4CDFD5] px-6 text-sm font-bold text-[#083a37] disabled:opacity-50"
       >
-        {isSaving ? "저장하는 중" : "저장"}
+        {saveLabel(isSaving, rating)}
       </button>
     </div>
   </>

@@ -24,6 +24,11 @@ export const useJobRating = (
         await (next
           ? jobCardService.rate(jobSummaryId, next)
           : jobCardService.clearRating(jobSummaryId));
+        // 별을 연달아 눌러도 알림은 하나
+        toast.success(next ? "평점을 저장했어요." : "평점을 지웠어요.", {
+          toastId: `job-rating-${next ? "saved" : "cleared"}-${jobSummaryId}`,
+          autoClose: 1500,
+        });
         return true;
       } catch (error) {
         console.error("Failed to save rating", error);
