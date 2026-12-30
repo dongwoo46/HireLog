@@ -45,8 +45,8 @@ jobs:
           DEVKIT_QUERY_REUSE_RUNTIME: ${{ runner.temp }}/query-reuse-events.jsonl
           TZ: Asia/Seoul
         working-directory: hirelog-api
-        # 조회를 기록하는 시험은 PostgresJpaTestBase 를 쓰는 *DbTest 뿐
-        run: sh ./gradlew test --tests '*DbTest'
+        # 조회를 기록하는 시험은 PostgresJpaTestBase 를 쓰는 것뿐이고 그 태그가 postgres
+        run: sh ./gradlew test -PtestTag=postgres
       # devkit:owned:start — 이 아래 판정 단계는 devkit 몫: 고치면 query-reuse-runtime-init 이 되돌림(위 시험 준비·명령은 레포 몫)
       # 없으면: PR 이 판정기·기준선을 고치거나 지워 스스로 통과하는 길(래칫 비켜 가기)이 열림
       - name: base 커밋의 판정기·기준선 꺼내기

@@ -16,6 +16,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import java.security.MessageDigest
@@ -24,7 +26,7 @@ import java.util.TimeZone
 import java.util.UUID
 
 @DataJpaTest
-@Import(CrawlCandidateStoreDbTest.StoreConfig::class, CareerDocumentJdbcStore::class)
+@Import(CrawlCandidateStoreDbTest.StoreConfig::class, CareerDocumentJdbcStore::class, CareerSyncService::class)
 @DisplayName("커리어 기록 저장 DB 테스트")
 class CareerSyncDbTest : PostgresJpaTestBase() {
     @Autowired
@@ -33,12 +35,20 @@ class CareerSyncDbTest : PostgresJpaTestBase() {
     @Autowired
     private lateinit var jdbc: JdbcTemplate
 
-    private fun cipherOf(seed: Byte) =
-        AesCareerCipher(CareerSyncProperties(encryptionKey = Base64.getEncoder().encodeToString(ByteArray(32) { seed })))
+    // 직접 만들면 조회 반복 계측(QueryReuseInstrument)에서 빠짐
+    @Autowired
+    private lateinit var service: CareerSyncService
 
-    private val cipher = cipherOf(7)
+    @TestConfiguration
+    class CipherConfig {
+        @Bean
+        fun careerCipher() = cipherOf(7)
+    }
 
-    private val service by lazy { CareerSyncService(store, cipher) }
+    private companion object {
+        fun cipherOf(seed: Byte) =
+            AesCareerCipher(CareerSyncProperties(encryptionKey = Base64.getEncoder().encodeToString(ByteArray(32) { seed })))
+    }
 
     private fun member(): Long {
         val name = "career-${UUID.randomUUID()}"

@@ -99,7 +99,8 @@ allOpen {
 }
 
 tasks.withType<Test> {
-    useJUnitPlatform()
+    // -PtestTag=postgres: 실제 DB 를 쓰는 시험만
+    useJUnitPlatform { findProperty("testTag")?.let { includeTags(it.toString()) } }
     // 기본 512MB 는 GC 뒤에도 511MB, ArchUnit 추가 뒤 CI 에서 OOM (2026-12-28)
     maxHeapSize = "2g"
 }
