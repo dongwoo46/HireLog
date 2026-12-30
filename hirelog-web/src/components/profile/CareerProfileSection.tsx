@@ -3,6 +3,12 @@ import { useCareerProfile } from "../../hooks/useCareerProfile";
 import type { CareerProfileStatus } from "../../services/careerProfileService";
 
 const DATE_LENGTH = 10;
+const MINUTE_LENGTH = 16;
+
+const syncText = (status: CareerProfileStatus | undefined): string | null =>
+  status?.lastSyncedAt
+    ? `맥북과 마지막으로 동기화: ${status.lastSyncedAt.slice(0, MINUTE_LENGTH).replace("T", " ")}`
+    : null;
 
 const statusText = (
   status: CareerProfileStatus | undefined,
@@ -18,6 +24,8 @@ const statusText = (
 /** 맥북에서 만든 커리어 파일 올리기. 나만 씀 */
 export const CareerProfileSection = () => {
   const { status, hasFailed, isUploading, uploadFile } = useCareerProfile();
+
+  const synced = syncText(status);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -38,6 +46,7 @@ export const CareerProfileSection = () => {
       <p className="text-sm text-gray-700" role="status">
         {statusText(status, hasFailed)}
       </p>
+      {synced && <p className="text-sm text-gray-500">{synced}</p>}
       <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-[#4CDFD5] px-6 text-sm font-bold text-[#083a37] focus-within:ring-4 focus-within:ring-[#4CDFD5]/30 has-disabled:cursor-default has-disabled:opacity-60">
         {isUploading ? "올리는 중" : "파일 고르기"}
         <input

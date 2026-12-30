@@ -1,9 +1,10 @@
 import { apiClient } from "../utils/apiClient";
 
-/** 올린 적이 없으면 둘 다 null */
+/** 올리거나 동기화한 적이 없으면 null */
 export interface CareerProfileStatus {
   createdOn: string | null;
   uploadedAt: string | null;
+  lastSyncedAt: string | null;
 }
 
 export const careerProfileService = {

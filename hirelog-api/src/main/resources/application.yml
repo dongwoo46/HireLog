@@ -123,6 +123,10 @@ hirelog:
   # MCP 서버가 로그인 없이 쓰는 계정. 비우면 꺼짐
   mcp:
     member-id: ${HIRELOG_MCP_MEMBER_ID:}
+  career-sync:
+    member-id: ${HIRELOG_CAREER_SYNC_MEMBER_ID:}
+    key: ${HIRELOG_CAREER_SYNC_KEY:}
+    encryption-key: ${HIRELOG_CAREER_SYNC_ENCRYPTION_KEY:}
 
 # 우리 회사를 국민연금 이름 검색으로 고를 때 씀. 비우면 검색이 503
 data-go-kr:

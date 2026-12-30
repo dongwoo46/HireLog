@@ -145,14 +145,20 @@ jobs:
         uses: appleboy/ssh-action@v1.0.3
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          HIRELOG_CAREER_SYNC_MEMBER_ID: ${{ secrets.HIRELOG_CAREER_SYNC_MEMBER_ID }}
+          HIRELOG_CAREER_SYNC_KEY: ${{ secrets.HIRELOG_CAREER_SYNC_KEY }}
+          HIRELOG_CAREER_SYNC_ENCRYPTION_KEY: ${{ secrets.HIRELOG_CAREER_SYNC_ENCRYPTION_KEY }}
         with:
           host: ${{ secrets.SERVER_API_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: DATA_GO_KR_KEY
+          envs: DATA_GO_KR_KEY,HIRELOG_CAREER_SYNC_MEMBER_ID,HIRELOG_CAREER_SYNC_KEY,HIRELOG_CAREER_SYNC_ENCRYPTION_KEY
           script: |
             set -e
             export DATA_GO_KR_KEY
+            export HIRELOG_CAREER_SYNC_MEMBER_ID
+            export HIRELOG_CAREER_SYNC_KEY
+            export HIRELOG_CAREER_SYNC_ENCRYPTION_KEY
 
             # start_from=deploy이면 latest, 아니면 build output 사용
             if [ "${{ github.event.inputs.start_from }}" = "deploy" ]; then

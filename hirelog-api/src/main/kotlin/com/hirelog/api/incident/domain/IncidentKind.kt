@@ -25,4 +25,7 @@ enum class IncidentKind(
 
     /** «지금 계산» 을 수집기가 집어 가지 않거나 끝내지 못함. 밀린 요청이 없어지면 닫음 */
     RECOMMEND_REQUEST_DELAYED("recommend-request"),
+
+    /** 맥북의 커리어 동기화가 7일 넘게 끝까지 되지 않음. 다시 되면 닫음 */
+    CAREER_SYNC_STALLED("career-sync"),
 }
