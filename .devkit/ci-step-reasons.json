@@ -1,0 +1,12 @@
+{
+  "files": {
+    ".github/workflows/deploy-api-monitoring.yml": 4,
+    ".github/workflows/deploy-api.yml": 19,
+    ".github/workflows/deploy-mcp.yml": 9,
+    ".github/workflows/deploy-preprocess.yml": 8,
+    ".github/workflows/deploy-release.yml": 2,
+    ".github/workflows/deploy-web.yml": 7,
+    ".github/workflows/infra.yml": 10,
+    ".github/workflows/reset-grafana-password.yml": 1
+  }
+}

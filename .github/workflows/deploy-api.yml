@@ -36,6 +36,7 @@ jobs:
           ./gradlew test
         working-directory: hirelog-api
 
+      # devkit:ci-waste-skip failure-step 실패한 시험의 보고서 보관용, 뒤 배포는 needs 로 멈춤
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4

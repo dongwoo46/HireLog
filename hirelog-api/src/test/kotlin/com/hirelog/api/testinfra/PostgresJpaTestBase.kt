@@ -1,6 +1,8 @@
 package com.hirelog.api.testinfra
 
+import org.junit.jupiter.api.Tag
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.context.annotation.Import
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.PostgreSQLContainer
@@ -18,12 +20,12 @@ import org.testcontainers.junit.jupiter.Testcontainers
  * - 비즈니스 로직 테스트 ❌
  * - 서비스 계층 테스트 ❌
  */
+@Tag("postgres")
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(QueryReuseInstrument::class)
 abstract class PostgresJpaTestBase {
-
     companion object {
-
         @Container
         @JvmStatic
         val postgres: PostgreSQLContainer<*> =

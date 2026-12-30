@@ -76,6 +76,13 @@ dependencies {
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+    // 같은 조회 반복 계측(CS34). 바인딩 값까지 봐야 해 StatementInspector 대신 사용
+    testImplementation("net.ttddyy:datasource-proxy:1.10")
+}
+
+// devkit 이 까는 계측 사본을 복사하지 않고 그대로 컴파일
+sourceSets.test {
+    java.srcDir("../.devkit/query-reuse/instrument")
 }
 
 kotlin {
@@ -92,7 +99,10 @@ allOpen {
 }
 
 tasks.withType<Test> {
-    useJUnitPlatform()
+    // -PtestTag=postgres: 실제 DB 를 쓰는 시험만
+    useJUnitPlatform { findProperty("testTag")?.let { includeTags(it.toString()) } }
+    // 선언하지 않으면 계측을 켜도 앞 결과를 재사용해 시험을 건너뜀
+    inputs.property("queryReuse", System.getenv("DEVKIT_QUERY_REUSE_RUNTIME").orEmpty())
     // 기본 512MB 는 GC 뒤에도 511MB, ArchUnit 추가 뒤 CI 에서 OOM (2026-12-28)
     maxHeapSize = "2g"
 }

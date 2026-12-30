@@ -1,5 +1,6 @@
 name: Deploy MCP
 
+# devkit:ci-waste-skip pr-paths-filter 머지 뒤 배포 전용, 필수 체크 아님
 on:
   pull_request:
     types: [closed]
