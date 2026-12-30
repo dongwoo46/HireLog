@@ -1,7 +1,7 @@
 package com.hirelog.api.company.infra.persistence.jdbc
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.hirelog.api.company.application.port.CompanyAddPort
+import com.hirelog.api.company.application.port.CompanyProfileCommand
 import com.hirelog.api.company.domain.ChosenWorkplace
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional
 class CompanyAddJdbcAdapter(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
-) : CompanyAddPort {
+) : CompanyProfileCommand {
     companion object {
         // 이미 있는 회사의 번호도 받으려고 UPDATE. 수집 실패로 이름이 빈 프로필만 고른 이름으로 채움
         private const val UPSERT_PROFILE_SQL = """

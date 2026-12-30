@@ -5,6 +5,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.hirelog.api.common.application.port.PagedResult
 import com.hirelog.api.common.infra.opensearch.OpenSearchConfig
 import com.hirelog.api.company.application.port.CompanyInfoQuery
+import com.hirelog.api.company.application.port.CompanySearchPort
 import com.hirelog.api.company.application.view.CompanyFinanceView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
@@ -19,6 +20,8 @@ import com.hirelog.api.company.infra.persistence.jdbc.CompanyAddJdbcAdapter
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
 import com.hirelog.api.company.infra.persistence.opensearch.CompanyOpenSearchAdapter
 import com.hirelog.api.testinfra.PostgresJpaTestBase
+import com.ninjasquad.springmockk.SpykBean
+import io.mockk.every
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
@@ -32,6 +35,9 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.testcontainers.containers.GenericContainer
 import java.time.Duration
 import java.time.LocalDate
@@ -99,6 +105,9 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
 
     @Autowired
     private lateinit var service: CompanyProfileReadService
+
+    @SpykBean
+    private lateinit var searchPort: CompanySearchPort
 
     @Autowired
     private lateinit var indexService: CompanyIndexService
@@ -508,6 +517,19 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     }
 
     @Test
+    @DisplayName("원티드 이름과 다른 국민연금 사업장 이름과 고른 사업장 이름으로도 찾는다")
+    fun searchesByWorkplaceName() {
+        val pensioned = insertCompany("11", "서비스하나")
+        insertSource(pensioned, "NPS", pension)
+        val chosen = insertCompany("12", "서비스둘")
+        insertSource(chosen, "CHOSEN", """{"name": "주식회사 고른법인", "businessNo": "111111", "address": "서울"}""")
+
+        assertThat(list("주식회사예시", 0, 20).items.map { it.id }).containsExactly(pensioned)
+        assertThat(list("고른법인", 0, 20).items.map { it.id }).containsExactly(chosen)
+    }
+
+    // devkit:test-change 목록 검색이 DB 부분 일치에서 색인 검색으로 바뀌어 기호를 빼고 견줌. 이전 기대는 기호도 글자로 비교
+    @Test
     @DisplayName("이름으로 찾고 기호는 빼고 비교한다")
     fun searchesByName() {
         insertCompany("1", "예시Tech")
@@ -599,6 +621,15 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         assertThat(addService.add("777", workplace).id).isEqualTo(id)
         assertThat(service.findPage("새회사", 0, 20).items.map { it.id }).containsExactly(id)
         assertThat(service.findDetail(id)!!.pension.status).isEqualTo(CompanySourceStatus.PENDING)
+        assertThat(service.findDetail(id)!!.wantedStatus).isEqualTo(CompanySourceStatus.PENDING)
+    }
+
+    @Test
+    @DisplayName("국민연금 사업장만으로 추가한 회사는 원티드를 기다리지 않는다")
+    fun doesNotWaitForWanted() {
+        val id = addService.add(null, ChosenWorkplace("주식회사 새회사", "123456", "서울특별시 관악구 관악로")).id
+
+        assertThat(service.findDetail(id)!!.wantedStatus).isEqualTo(CompanySourceStatus.NO_MATCH)
     }
 
     @Test
@@ -623,6 +654,22 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         addService.add("1000", ChosenWorkplace("주식회사 새회사", "123456", "서울"))
 
         assertThat(service.findDetail(id)!!.name).isEqualTo("주식회사 새회사")
+    }
+
+    // 시험 트랜잭션을 끄고 컨트롤러처럼 트랜잭션 없이 부름
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("목록 검색은 DB 트랜잭션을 연 채 외부 검색을 부르지 않는다")
+    fun searchesOutsideTransaction() {
+        var inTransaction: Boolean? = null
+        every { searchPort.search(any(), any(), any(), any()) } answers {
+            inTransaction = TransactionSynchronizationManager.isActualTransactionActive()
+            callOriginal()
+        }
+
+        service.findPage("없는회사", 0, 20)
+
+        assertThat(inTransaction).isFalse()
     }
 
     @Test

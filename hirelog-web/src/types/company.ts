@@ -120,6 +120,8 @@ export interface CompanyProfileDetailView {
   id: number;
   name: string;
   wanted?: CompanyInfoView | null;
+  /** 웹이 API 보다 먼저 배포되면 없음 */
+  wantedStatus?: CompanySourceStatus;
   pension: CompanySourceView<CompanyPensionView>;
   corporation: CompanySourceView<CompanyCorporationView>;
   /** 웹이 API 보다 먼저 배포되면 없음 */

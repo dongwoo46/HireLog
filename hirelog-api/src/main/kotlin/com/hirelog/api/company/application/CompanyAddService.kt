@@ -1,15 +1,15 @@
 package com.hirelog.api.company.application
 
 import com.hirelog.api.common.logging.log
-import com.hirelog.api.company.application.port.CompanyAddPort
 import com.hirelog.api.company.application.port.CompanyInfoQuery
+import com.hirelog.api.company.application.port.CompanyProfileCommand
 import com.hirelog.api.company.domain.ChosenWorkplace
 import org.springframework.stereotype.Service
 
 /** 목록에서 회사 추가. 출처의 값은 수집기가 다음 회차에 채움 */
 @Service
 class CompanyAddService(
-    private val port: CompanyAddPort,
+    private val port: CompanyProfileCommand,
     private val query: CompanyInfoQuery,
     private val indexService: CompanyIndexService,
 ) {

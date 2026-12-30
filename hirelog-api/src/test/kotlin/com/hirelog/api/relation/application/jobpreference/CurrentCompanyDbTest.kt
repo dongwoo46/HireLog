@@ -147,6 +147,23 @@ class CurrentCompanyDbTest : PostgresJpaTestBase() {
         assertThat(statuses().values).containsExactlyElementsOf(List(5) { CompanySourceStatus.NO_MATCH })
     }
 
+    private fun pick(companyId: Long) = companies.change(memberId, CurrentCompanyChoice.of(companyId, null, null))
+
+    @Test
+    @DisplayName("목록에서 추가해 아직 원티드를 못 모은 회사는 행의 상태를 그대로 보인다")
+    fun showsAddedCompanyWantedStatus() {
+        val companyId = insertCompany("8")
+        addSource(companyId, "CHOSEN", "FETCHED")
+        pick(companyId)
+        assertThat(statuses()).containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.PENDING)
+
+        addSource(companyId, "WANTED", "PENDING", "timeout")
+        assertThat(statuses()).containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.FAILED)
+
+        jdbc.update("UPDATE company_source_data SET status = 'GONE' WHERE source = 'WANTED'")
+        assertThat(statuses()).containsEntry(CompanyDataSource.WANTED, CompanySourceStatus.NO_MATCH)
+    }
+
     @Test
     @DisplayName("모은 회사를 고르면 등록을 비우고, 등록하면 고른 회사를 비운다")
     fun keepsOneOfTwo() {

@@ -22,7 +22,12 @@ class CompanyBriefReaderTest {
 
     private fun read(vararg payloads: Pair<String, String>): CompanyBriefView =
         reader.read(
-            CompanyRecord(1, "예시회사", payloads.map { CompanySourceRecord(it.first, "FETCHED", it.second, null, LocalDateTime.now()) }),
+            CompanyRecord(
+                1,
+                "예시회사",
+                payloads.map { CompanySourceRecord(it.first, "FETCHED", it.second, null, LocalDateTime.now()) },
+                "WANTED",
+            ),
         )
 
     private fun finance(

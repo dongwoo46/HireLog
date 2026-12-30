@@ -22,7 +22,7 @@ class CompanyFeatureReaderTest {
     private val reader = CompanyFeatureReader(wanted, pension, corporation, disclosure, CompanyVentureReader(mapper))
 
     private fun read(vararg sources: CompanySourceRecord): CompanyFeatureView =
-        CompanyRecord(1, "예시회사", sources.toList()).let { reader.read(it, brief.read(it)) }
+        CompanyRecord(1, "예시회사", sources.toList(), "WANTED").let { reader.read(it, brief.read(it)) }
 
     private fun fetched(
         source: String,

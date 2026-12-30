@@ -8,6 +8,18 @@ import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.CompanySourceView
 import org.springframework.stereotype.Component
 
+/** 원티드 행의 상태. 행이 없으면 아직 안 읽음, GONE 은 원티드에서 사라진 회사 */
+fun wantedStatusOf(rowStatus: String?): CompanySourceStatus =
+    when (rowStatus) {
+        null -> CompanySourceStatus.PENDING
+        CompanySourceStatus.FETCHED.name -> CompanySourceStatus.FETCHED
+        WANTED_GONE -> CompanySourceStatus.NO_MATCH
+        else -> CompanySourceStatus.FAILED
+    }
+
+private const val WANTED_GONE = "GONE"
+private const val PENSION_PLATFORM = "NPS"
+
 /** 출처마다 따로 읽은 값을 회사 상세 하나로 모음 */
 @Component
 class CompanyDetailReader(
@@ -25,6 +37,7 @@ class CompanyDetailReader(
             id = company.id,
             name = company.name,
             wanted = wantedReader.read(company),
+            wantedStatus = wantedStatus(company),
             pension = pension,
             corporation = corporation,
             disclosure =
@@ -33,6 +46,13 @@ class CompanyDetailReader(
             venture = sourceViewOf(company, CompanyDataSource.VENTURE, ventureReader.read(company)),
             estimate = pensionReader.estimate(company),
         )
+    }
+
+    /** 국민연금으로만 등록한 회사는 원티드를 찾지 않아 기다릴 것이 없음 */
+    private fun wantedStatus(company: CompanyRecord): CompanySourceStatus {
+        val row = company.source(CompanyDataSource.WANTED)
+        if (row == null && company.platform == PENSION_PLATFORM) return CompanySourceStatus.NO_MATCH
+        return wantedStatusOf(row?.status)
     }
 
     private fun <T> sourceViewOf(

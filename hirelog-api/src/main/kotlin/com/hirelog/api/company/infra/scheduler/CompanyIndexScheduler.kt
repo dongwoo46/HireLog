@@ -2,9 +2,13 @@ package com.hirelog.api.company.infra.scheduler
 
 import com.hirelog.api.common.logging.log
 import com.hirelog.api.company.application.CompanyIndexService
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.SmartLifecycle
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * 회사 색인 갱신
@@ -14,14 +18,18 @@ import org.springframework.stereotype.Component
 @Component
 class CompanyIndexScheduler(
     private val service: CompanyIndexService,
+    private val interval: Duration,
 ) : SmartLifecycle {
-    private var started = false
+    @Autowired
+    constructor(service: CompanyIndexService) : this(service, INTERVAL)
+
+    // 공용 @Scheduled 스레드는 1개. 멈춘 검색 서버를 기다리며 다른 주기 작업을 막지 않게 따로 둠
+    private var executor: ScheduledExecutorService? = null
 
     companion object {
-        private const val INTERVAL_MILLIS = 300_000L
+        private val INTERVAL = Duration.ofMinutes(5)
     }
 
-    @Scheduled(initialDelay = INTERVAL_MILLIS, fixedDelay = INTERVAL_MILLIS)
     fun sync() {
         runCatching { service.syncAll() }
             .onFailure { log.error("[COMPANY_INDEX_SYNC_FAILED]", it) }
@@ -30,14 +38,18 @@ class CompanyIndexScheduler(
     // 첫 색인 전에 요청을 받으면 색인이 없어 목록이 오류
     override fun start() {
         sync()
-        started = true
+        executor =
+            Executors.newSingleThreadScheduledExecutor { Thread(it, "company-index").apply { isDaemon = true } }.apply {
+                scheduleWithFixedDelay(::sync, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS)
+            }
     }
 
     override fun stop() {
-        started = false
+        executor?.shutdown()
+        executor = null
     }
 
-    override fun isRunning(): Boolean = started
+    override fun isRunning(): Boolean = executor != null
 
     // 웹 서버가 요청을 받기 전 단계
     override fun getPhase(): Int = 0

@@ -38,7 +38,7 @@ class RecommendFeatureServiceTest {
     private val service =
         RecommendFeatureService(store, RecommendFeatureWriteService(store), companyQuery, briefReader, featureReader, judgeReader)
 
-    private val company = CompanyRecord(5, "예시회사", emptyList())
+    private val company = CompanyRecord(5, "예시회사", emptyList(), "WANTED")
     private val salary = CompanyMetricView(CompanyMetricType.AVERAGE_SALARY, 70, null, null)
     private val brief = CompanyBriefView(5, "예시회사", null, CompanyDomain.FINTECH, listOf(salary), null, null)
     private val feature = CompanyFeatureView(companyId = 5, domain = CompanyDomain.FINTECH, averageSalary = 70)

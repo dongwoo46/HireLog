@@ -7,6 +7,7 @@ import com.hirelog.api.company.application.port.CompanySearchPort
 import com.hirelog.api.company.application.view.CompanyProfileDetailView
 import com.hirelog.api.company.application.view.CompanyProfileListView
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
 /** 저장한 회사의 목록과 출처별 상세 */
@@ -27,6 +28,8 @@ class CompanyProfileReadService(
         private const val MAX_KEYWORD_LENGTH = 100
     }
 
+    // 검색 서버를 기다리는 동안 DB 연결을 잡지 않음. NOT_SUPPORTED 는 호출자의 트랜잭션 자료를 못 읽음
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     fun findPage(
         name: String?,
         page: Int,

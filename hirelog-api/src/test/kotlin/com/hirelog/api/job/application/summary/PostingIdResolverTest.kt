@@ -43,7 +43,7 @@ class PostingIdResolverTest {
                 company(2, CompanyDomain.GAME, CompanyMetricType.EMPLOYEES to 50, CompanyMetricType.ESTIMATED_SALARY to 60_000_000),
                 company(3, null),
             )
-        every { companyQuery.findAll() } returns companies.map { CompanyRecord(it.id, it.name, emptyList()) }
+        every { companyQuery.findAll() } returns companies.map { CompanyRecord(it.id, it.name, emptyList(), "WANTED") }
         every { briefReader.read(any()) } answers { companies.single { it.id == firstArg<CompanyRecord>().id } }
         every { companyQuery.findPostingIds(any()) } answers {
             firstArg<Collection<Long>>().flatMap { mapOf(1L to listOf(10L, 11L), 2L to listOf(20L), 3L to listOf(30L)).getValue(it) }

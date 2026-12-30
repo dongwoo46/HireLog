@@ -8,14 +8,21 @@ import { SalaryEstimateSection } from "../components/company/SalaryEstimateSecti
 import { WantedCompanySection } from "../components/company/WantedCompanySection";
 import { useCompany } from "../hooks/useCompanies";
 import type { CompanyProfileDetailView } from "../types/company";
+import { wantedWaitingMessage } from "../utils/companyInfo";
 
 function CompanyDetail({ company }: { company: CompanyProfileDetailView }) {
+  const wantedWaiting = wantedWaitingMessage(company.wantedStatus);
   return (
     <>
       <h1 className="break-words text-2xl font-bold text-gray-900">
         {company.name}
       </h1>
       {company.wanted && <WantedCompanySection company={company.wanted} />}
+      {wantedWaiting && (
+        <CompanySection title="원티드">
+          <p className="text-[15px] text-gray-600">{wantedWaiting}</p>
+        </CompanySection>
+      )}
       <CompanyPensionSection source={company.pension} />
       <CompanyCorporationSection source={company.corporation} />
       {company.disclosure && (

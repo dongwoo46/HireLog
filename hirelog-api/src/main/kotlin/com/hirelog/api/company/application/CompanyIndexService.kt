@@ -13,6 +13,7 @@ class CompanyIndexService(
     private val query: CompanyInfoQuery,
     private val briefReader: CompanyBriefReader,
     private val wantedReader: WantedCompanyReader,
+    private val pensionReader: CompanyPensionReader,
     private val searchPort: CompanySearchPort,
 ) {
     fun syncAll() = searchPort.replaceAll { query.findAll().map(::documentOf) }
@@ -25,7 +26,7 @@ class CompanyIndexService(
         return CompanyDocument(
             id = company.id,
             name = company.name,
-            aliases = listOfNotNull(wanted?.name?.takeIf(String::isNotBlank)),
+            aliases = listOfNotNull(wanted?.name?.takeIf(String::isNotBlank)) + pensionReader.workplaceNames(company),
             industry = brief.industry,
             texts = listOfNotNull(wanted?.description, wanted?.address) + wanted?.tags.orEmpty(),
             employees = brief.valueOf(CompanyMetricType.EMPLOYEES),

@@ -25,6 +25,8 @@ data class CompanyRecord(
     val id: Long,
     val name: String,
     val sources: List<CompanySourceRecord>,
+    /** company_profile.platform. NPS 는 국민연금 사업장만으로 등록한 회사 */
+    val platform: String,
 ) {
     fun source(source: CompanyDataSource): CompanySourceRecord? = sources.find { it.source == source.name }
 }
@@ -39,4 +41,4 @@ data class CompanySourceRecord(
 )
 
 /** 수집기의 SOURCE_* 값과 같음 */
-enum class CompanyDataSource { WANTED, NPS, ESTIMATE, FSC, DART, VENTURE }
+enum class CompanyDataSource { WANTED, NPS, ESTIMATE, FSC, DART, VENTURE, CHOSEN }

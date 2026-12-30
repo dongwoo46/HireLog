@@ -46,6 +46,17 @@ class CompanyPensionReader(
         )
     }
 
+    /** 국민연금에서 확인했거나 회원이 고른 사업장의 이름. 서비스 이름과 다른 법인명으로도 찾게 함 */
+    fun workplaceNames(company: CompanyRecord): List<String> =
+        listOfNotNull(
+            pension(company)?.workplaceName,
+            objectMapper
+                .readPayload(company, CompanyDataSource.CHOSEN)
+                ?.json
+                ?.path("name")
+                ?.textOrNull(),
+        )
+
     fun estimate(company: CompanyRecord): CompanySalaryEstimateView? {
         val json = objectMapper.readPayload(company, CompanyDataSource.ESTIMATE)?.json
         val month = json?.path("month")?.asText()?.let(::monthOf)

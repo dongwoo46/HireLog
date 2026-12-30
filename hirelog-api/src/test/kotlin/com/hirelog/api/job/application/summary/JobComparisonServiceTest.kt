@@ -87,8 +87,9 @@ class JobComparisonServiceTest {
         """,
     )
 
-    private val mine = CompanyRecord(1, "지금회사", listOf(wantedSource(salary = 50_000_000, employees = 45, sales = 6_000_000_000)))
-    private val theirs = CompanyRecord(2, "공고회사", listOf(wantedSource(salary = 60_000_000, employees = 270, sales = 48_000_000_000)))
+    private val mine = CompanyRecord(1, "지금회사", listOf(wantedSource(salary = 50_000_000, employees = 45, sales = 6_000_000_000)), "WANTED")
+    private val theirs =
+        CompanyRecord(2, "공고회사", listOf(wantedSource(salary = 60_000_000, employees = 270, sales = 48_000_000_000)), "WANTED")
 
     @BeforeEach
     fun setUp() {
