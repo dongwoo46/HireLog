@@ -2,7 +2,7 @@ package com.hirelog.api.relation.infra.persistence.jdbc
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
-import com.hirelog.api.relation.application.jobpreference.ChosenWorkplace
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyChoice
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 import com.hirelog.api.relation.application.jobpreference.port.CurrentCompanyRecord

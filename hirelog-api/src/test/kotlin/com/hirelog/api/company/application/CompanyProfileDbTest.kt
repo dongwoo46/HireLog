@@ -2,16 +2,22 @@ package com.hirelog.api.company.application
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.hirelog.api.common.application.port.PagedResult
+import com.hirelog.api.common.infra.opensearch.OpenSearchConfig
 import com.hirelog.api.company.application.port.CompanyInfoQuery
 import com.hirelog.api.company.application.view.CompanyFinanceView
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanyMetricView
 import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanyPensionMonthView
+import com.hirelog.api.company.application.view.CompanyProfileListView
 import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.CompanySourceView
 import com.hirelog.api.company.application.view.CompanyVentureCertificateView
+import com.hirelog.api.company.domain.ChosenWorkplace
+import com.hirelog.api.company.infra.persistence.jdbc.CompanyAddJdbcAdapter
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
+import com.hirelog.api.company.infra.persistence.opensearch.CompanyOpenSearchAdapter
 import com.hirelog.api.testinfra.PostgresJpaTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -24,6 +30,9 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.GenericContainer
 import java.time.Duration
 import java.time.LocalDate
 
@@ -44,6 +53,11 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         CompanySummaryReader::class,
         CompanyInfoJdbcQuery::class,
         CompanyBriefReader::class,
+        CompanyIndexService::class,
+        CompanyAddService::class,
+        CompanyAddJdbcAdapter::class,
+        CompanyOpenSearchAdapter::class,
+        OpenSearchConfig::class,
     )
     class QueryConfig {
         private var now = 0L
@@ -62,8 +76,46 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         }
     }
 
+    companion object {
+        @JvmStatic
+        val opensearch =
+            GenericContainer("opensearchproject/opensearch:2.11.0")
+                .withExposedPorts(9200)
+                .withEnv("discovery.type", "single-node")
+                .withEnv("DISABLE_SECURITY_PLUGIN", "true")
+                .withStartupTimeout(Duration.ofMinutes(3))
+                .apply { start() }
+
+        @DynamicPropertySource
+        @JvmStatic
+        fun openSearchProperties(registry: DynamicPropertyRegistry) {
+            registry.add("opensearch.host") { opensearch.host }
+            registry.add("opensearch.port") { opensearch.getMappedPort(9200) }
+            registry.add("opensearch.scheme") { "http" }
+            registry.add("opensearch.username") { "" }
+            registry.add("opensearch.password") { "" }
+        }
+    }
+
     @Autowired
     private lateinit var service: CompanyProfileReadService
+
+    @Autowired
+    private lateinit var indexService: CompanyIndexService
+
+    @Autowired
+    private lateinit var addService: CompanyAddService
+
+    /** 목록은 색인을 읽으므로 저장한 값을 먼저 옮김 */
+    private fun list(
+        name: String?,
+        page: Int,
+        size: Int,
+        filter: CompanyListFilter = CompanyListFilter(),
+    ): PagedResult<CompanyProfileListView> {
+        indexService.syncAll()
+        return service.findPage(name, page, size, filter)
+    }
 
     @Autowired
     private lateinit var jdbc: JdbcTemplate
@@ -186,7 +238,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         insertSource(first, "ESTIMATE", estimate)
         insertCompany("3", "나다")
 
-        val page = service.findPage(null, 0, 2)
+        val page = list(null, 0, 2)
 
         assertThat(page.totalElements).isEqualTo(3)
         assertThat(page.items.map { it.name }).containsExactly("가나", "나다")
@@ -199,7 +251,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
             CompanyMetricView(CompanyMetricType.ESTIMATED_SALARY, 48653196, "NPS", LocalDate.of(2026, 11, 30)),
         )
         assertThat(page.items[1].summary).isEmpty()
-        assertThat(service.findPage(null, 1, 2).items.map { it.name }).containsExactly("다라")
+        assertThat(list(null, 1, 2).items.map { it.name }).containsExactly("다라")
     }
 
     @Test
@@ -209,8 +261,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         insertSource(id, "ESTIMATE", estimate)
 
         assertThat(
-            service
-                .findPage(null, 0, 20)
+            list(null, 0, 20)
                 .items
                 .single()
                 .summary,
@@ -229,7 +280,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         val unknown = insertCompany("3", "마바")
         insertSource(unknown, "NPS", null, status = "NO_MATCH", reason = "GovApiError: HTTP 500")
 
-        assertThat(service.findPage(null, 0, 20).items).hasSize(3)
+        assertThat(list(null, 0, 20).items).hasSize(3)
         val detail = service.findDetail(id)!!
         assertThat(
             detail.pension.data!!
@@ -306,8 +357,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
                 .sales,
         ).isZero()
         val summary =
-            service
-                .findPage(null, 0, 20)
+            list(null, 0, 20)
                 .items
                 .single()
                 .summary
@@ -336,7 +386,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         val same = insertCompany("2", "나", wantedSample())
         insertSource(same, "FSC", corporation(finance(2024, "120", "1", "2"), finance(2024, "110", "3", "4")))
 
-        val summaries = service.findPage(null, 0, 20).items.map { it.summary.take(2) }
+        val summaries = list(null, 0, 20).items.map { it.summary.take(2) }
 
         assertThat(summaries).containsExactly(
             listOf(
@@ -376,7 +426,7 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
                 .single()
                 .employees,
         ).isEqualTo(10)
-        val summaries = service.findPage(null, 0, 20).items.map { it.summary }
+        val summaries = list(null, 0, 20).items.map { it.summary }
         assertThat(summaries[0]).contains(
             CompanyMetricView(CompanyMetricType.SALES, 7000, "DART", LocalDate.of(2024, 12, 31)),
             CompanyMetricView(CompanyMetricType.OPERATING_PROFIT, 4, "FSC", LocalDate.of(2024, 12, 31)),
@@ -458,21 +508,22 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     }
 
     @Test
-    @DisplayName("이름으로 찾고 와일드카드 글자는 그대로 비교한다")
+    @DisplayName("이름으로 찾고 기호는 빼고 비교한다")
     fun searchesByName() {
         insertCompany("1", "예시Tech")
         insertCompany("2", "100%회사")
 
-        assertThat(service.findPage(" tech ", 0, 20).items.map { it.name }).containsExactly("예시Tech")
-        assertThat(service.findPage("%", 0, 20).items.map { it.name }).containsExactly("100%회사")
-        assertThat(service.findPage("없는", 0, 20).items).isEmpty()
-        assertThatThrownBy { service.findPage(null, 0, 101) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(list(" tech ", 0, 20).items.map { it.name }).containsExactly("예시Tech")
+        assertThat(list("100%", 0, 20).items.map { it.name }).containsExactly("100%회사")
+        assertThat(list("%", 0, 20).items).isEmpty()
+        assertThat(list("없는", 0, 20).items).isEmpty()
+        assertThatThrownBy { list(null, 0, 101) }.isInstanceOf(IllegalArgumentException::class.java)
     }
 
     private fun namesBy(
         filter: CompanyListFilter,
         query: String? = null,
-    ) = service.findPage(query, 0, 20, filter).items.map { it.name }
+    ) = list(query, 0, 20, filter).items.map { it.name }
 
     private fun byMetrics(condition: CompanyMetricCondition) = namesBy(CompanyListFilter(metrics = condition))
 
@@ -513,10 +564,10 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
         assertThat(namesBy(CompanyListFilter(industry = "IT, 컨텐츠"), query = "가")).containsExactly("가나")
         assertThat(namesBy(CompanyListFilter(industry = "제조"), query = "가")).isEmpty()
 
-        val second = service.findPage(null, 1, 1, CompanyListFilter(metrics = CompanyMetricCondition(minSalary = 1)))
+        val second = list(null, 1, 1, CompanyListFilter(metrics = CompanyMetricCondition(minSalary = 1)))
         assertThat(second.totalElements).isEqualTo(2)
         assertThat(second.items.map { it.name }).containsExactly("나다")
-        assertThat(service.findPage(null, Int.MAX_VALUE, 100, CompanyListFilter(industry = "IT")).items).isEmpty()
+        assertThat(list(null, Int.MAX_VALUE, 100, CompanyListFilter(industry = "IT")).items).isEmpty()
     }
 
     @Test
@@ -535,6 +586,77 @@ class CompanyProfileDbTest : PostgresJpaTestBase() {
     fun hidesUncollectedCompany() {
         jdbc.update("INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', '1', '가나')")
 
-        assertThat(service.findPage(null, 0, 20).totalElements).isZero()
+        assertThat(list(null, 0, 20).totalElements).isZero()
     }
+
+    @Test
+    @DisplayName("추가한 회사는 원티드를 모으기 전에도 목록과 상세에 보이고 다시 추가해도 한 곳이다")
+    fun addsCompany() {
+        val workplace = ChosenWorkplace("주식회사 새회사", "123456", "서울특별시 관악구 관악로")
+
+        val id = addService.add("777", workplace)
+
+        assertThat(addService.add("777", workplace)).isEqualTo(id)
+        assertThat(service.findPage("새회사", 0, 20).items.map { it.id }).containsExactly(id)
+        assertThat(service.findDetail(id)!!.pension.status).isEqualTo(CompanySourceStatus.PENDING)
+    }
+
+    @Test
+    @DisplayName("원티드에서 사라진 회사와 잘못된 주소는 추가하지 않는다")
+    fun rejectsBadCompany() {
+        val workplace = ChosenWorkplace("새회사", "123456", "서울")
+
+        assertThatThrownBy { addService.add("not-a-company", workplace) }.isInstanceOf(IllegalArgumentException::class.java)
+        val id = addService.add("888", workplace)
+        jdbc.update("INSERT INTO company_source_data (company_profile_id, source, status) VALUES (?, 'WANTED', 'GONE')", id)
+        assertThatThrownBy { addService.add("888", workplace) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(chosenCount(id)).isEqualTo(1)
+        assertThat(list(null, 0, 20).items).isEmpty()
+    }
+
+    @Test
+    @DisplayName("원티드에서 사라진 회사에는 고른 사업장을 남기지 않는다")
+    fun doesNotStoreWorkplaceForGoneCompany() {
+        val id = insertProfile("999", "사라진 회사")
+        jdbc.update("INSERT INTO company_source_data (company_profile_id, source, status) VALUES (?, 'WANTED', 'GONE')", id)
+
+        assertThatThrownBy { addService.add("999", ChosenWorkplace("새회사", "123456", "서울")) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+
+        assertThat(chosenCount(id)).isZero()
+    }
+
+    @Test
+    @DisplayName("이름 없이 남아 있던 회사는 고른 사업장 이름을 받는다")
+    fun namesNamelessProfile() {
+        val id = insertProfile("1000", "")
+
+        addService.add("1000", ChosenWorkplace("주식회사 새회사", "123456", "서울"))
+
+        assertThat(service.findDetail(id)!!.name).isEqualTo("주식회사 새회사")
+    }
+
+    @Test
+    @DisplayName("검색어가 100자를 넘으면 받지 않는다")
+    fun rejectsLongKeyword() {
+        assertThatThrownBy { list("가".repeat(101), 0, 20) }.isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    private fun insertProfile(
+        externalId: String,
+        name: String,
+    ): Long =
+        jdbc.queryForObject(
+            "INSERT INTO company_profile (platform, external_id, name) VALUES ('WANTED', ?, ?) RETURNING id",
+            Long::class.java,
+            externalId,
+            name,
+        )!!
+
+    private fun chosenCount(id: Long): Int =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM company_source_data WHERE company_profile_id = ? AND source = 'CHOSEN'",
+            Int::class.java,
+            id,
+        )!!
 }

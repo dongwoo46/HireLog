@@ -12,6 +12,7 @@ import com.hirelog.api.company.application.WantedCompanyReader
 import com.hirelog.api.company.application.port.CompanyDataSource
 import com.hirelog.api.company.application.view.CompanyNoMatchReason
 import com.hirelog.api.company.application.view.CompanySourceStatus
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.company.infra.persistence.jdbc.CompanyInfoJdbcQuery
 import com.hirelog.api.relation.infra.persistence.jdbc.JobPreferenceJdbcStore
 import com.hirelog.api.testinfra.PostgresJpaTestBase

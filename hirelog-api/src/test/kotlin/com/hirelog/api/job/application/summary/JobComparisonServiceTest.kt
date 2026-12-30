@@ -18,6 +18,7 @@ import com.hirelog.api.company.application.port.CompanySourceRecord
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.VentureMark
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.job.domain.type.TechPractice

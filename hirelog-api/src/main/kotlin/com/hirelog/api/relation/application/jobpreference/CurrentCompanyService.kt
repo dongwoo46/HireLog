@@ -54,7 +54,7 @@ class CurrentCompanyService(
         val wanted =
             when {
                 record?.source(CompanyDataSource.WANTED) != null -> CompanySourceStatus.FETCHED
-                record != null || workplace != null -> CompanySourceStatus.NO_MATCH
+                workplace != null -> CompanySourceStatus.NO_MATCH
                 else -> waitingWanted(current.wantedStatus)
             }
         return CurrentCompanyView(

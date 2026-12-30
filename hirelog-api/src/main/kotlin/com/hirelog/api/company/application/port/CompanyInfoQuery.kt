@@ -9,19 +9,10 @@ interface CompanyInfoQuery {
     /** 원티드 정보를 모았거나 국민연금에서 고른 회사 */
     fun findById(id: Long): CompanyRecord?
 
-    /** 원티드 정보를 모은 회사. 이름 순서 */
-    fun findPage(
-        name: String?,
-        page: Int,
-        size: Int,
-    ): List<CompanyRecord>
-
-    fun count(name: String?): Long
-
-    /** 원티드 정보를 모은 회사. 이름 순서 */
+    /** 목록에 보이는 회사. 이름 순서 */
     fun findByIds(ids: Collection<Long>): List<CompanyRecord>
 
-    /** 원티드 정보를 모은 회사 전부. 이름 순서 */
+    /** 목록에 보이는 회사 전부. 이름 순서 */
     fun findAll(): List<CompanyRecord>
 
     /** 공고 번호마다 그 회사. 회사를 모르는 공고는 빠짐 */

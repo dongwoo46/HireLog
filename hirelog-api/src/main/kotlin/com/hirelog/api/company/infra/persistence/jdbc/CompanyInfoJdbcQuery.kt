@@ -17,10 +17,17 @@ class CompanyInfoJdbcQuery(
     private val jdbcTemplate: JdbcTemplate,
 ) : CompanyInfoQuery {
     companion object {
+        // 원티드를 모은 회사, 또는 목록에서 추가해 원티드를 기다리는 회사. 지금 회사로만 고른 사업장(platform NPS)은 제외
         private const val COLLECTED = """
-            EXISTS (SELECT 1 FROM company_source_data data
-                     WHERE data.company_profile_id = profile.id
-                       AND data.source = 'WANTED' AND data.status = 'FETCHED')
+            (EXISTS (SELECT 1 FROM company_source_data data
+                      WHERE data.company_profile_id = profile.id
+                        AND data.source = 'WANTED' AND data.status = 'FETCHED')
+             OR (profile.platform = 'WANTED'
+                 AND EXISTS (SELECT 1 FROM company_source_data data
+                              WHERE data.company_profile_id = profile.id AND data.source = 'CHOSEN')
+                 AND NOT EXISTS (SELECT 1 FROM company_source_data data
+                                  WHERE data.company_profile_id = profile.id
+                                    AND data.source = 'WANTED' AND data.status = 'GONE')))
         """
         private const val FIND_BY_POSTING_SQL = """
             SELECT profile.id, profile.name
@@ -39,16 +46,6 @@ class CompanyInfoJdbcQuery(
                        AND data.source IN ('WANTED', 'CHOSEN') AND data.status = 'FETCHED')
         """
 
-        // 검색어의 % 와 _ 도 글자 그대로 비교하려고 LIKE 대신 position 사용
-        private const val NAME_FILTER = "position(lower(?) IN lower(profile.name)) > 0 AND $COLLECTED"
-        private const val FIND_PAGE_SQL = """
-            SELECT profile.id, profile.name FROM company_profile profile
-             WHERE $NAME_FILTER
-             ORDER BY profile.name, profile.id LIMIT ? OFFSET ?
-        """
-        private const val COUNT_SQL = "SELECT count(*) FROM company_profile profile WHERE $NAME_FILTER"
-
-        // 거른 목록도 거르지 않은 목록과 같은 순서(DB 정렬 규칙)
         private const val FIND_ALL_SQL = """
             SELECT profile.id, profile.name FROM company_profile profile
              WHERE $COLLECTED ORDER BY profile.name, profile.id
@@ -72,14 +69,6 @@ class CompanyInfoJdbcQuery(
     override fun findByPostingUrl(postingUrl: String): CompanyRecord? = findRecords(FIND_BY_POSTING_SQL, postingUrl).singleOrNull()
 
     override fun findById(id: Long): CompanyRecord? = findRecords(FIND_BY_ID_SQL, id).singleOrNull()
-
-    override fun findPage(
-        name: String?,
-        page: Int,
-        size: Int,
-    ): List<CompanyRecord> = findRecords(FIND_PAGE_SQL, name.orEmpty(), size, page.toLong() * size)
-
-    override fun count(name: String?): Long = jdbcTemplate.queryForObject(COUNT_SQL, Long::class.java, name.orEmpty()) ?: 0
 
     override fun findByIds(ids: Collection<Long>): List<CompanyRecord> =
         if (ids.isEmpty()) {
