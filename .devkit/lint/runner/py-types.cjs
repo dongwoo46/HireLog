@@ -56,9 +56,78 @@ function parseModules(stderr) {
   return m ? Number(m[1].replace(/,/g, "")) : null;
 }
 
+const VENVS = [".venv", "venv"];
+const ENV_MAKERS = [["uv.lock", "uv sync"], ["poetry.lock", "poetry install"]];
+
+/** 링크된 작업트리면 메인 체크아웃 — 아니면(메인·CI·서브모듈) null. */
+function mainCheckoutOf(root) {
+  try { if (!fs.statSync(path.join(root, ".git")).isFile()) return null; } catch { return null; }
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  return r.status === 0 && path.basename(r.stdout.trim()) === ".git" ? path.dirname(r.stdout.trim()) : null;
+}
+
+const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+
+/** 프로젝트 폴더 → 레포 루트("")까지의 조상 목록. */
+function ancestorsOf(dir) {
+  const chain = [dir];
+  while (chain[chain.length - 1]) { const up = path.posix.dirname(chain[chain.length - 1]); chain.push(up === "." ? "" : up); }
+  return chain;
+}
+
+/** 폴더 top 의 d 에 있는 가상환경 경로 — 없으면 undefined. */
+const venvIn = (top, d) => VENVS.map((v) => path.join(top, d, v)).find((p) => fs.existsSync(p));
+
+/**
+ * VIRTUAL_ENV 가 같은 레포의 다른 체크아웃 것인지(#3949 — 메인에서 연 세션이 작업트리에서 커밋). 작업트리에서만 참.
+ * 가장 깊은 체크아웃이 임자(작업트리가 메인 폴더 아래 있어서). 마지막 조각은 안 풂 — 가상환경이 레포 밖 링크여도 임자는 놓인 자리.
+ */
+function inheritedVenv(root) {
+  const value = process.env.VIRTUAL_ENV;
+  if (!value || !mainCheckoutOf(root)) return false;
+  const r = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8" });
+  if (r.status !== 0) return false;
+  const at = path.join(real(path.dirname(value)), path.basename(value));
+  const owner = r.stdout.split("\n").filter((l) => l.startsWith("worktree ")).map((l) => real(l.slice("worktree ".length)))
+    .filter((top) => at.startsWith(top + path.sep)).sort((a, b) => b.length - a.length)[0];
+  return !!owner && owner !== real(root);
+}
+
+/** 검사기에 줄 환경 — 물려받은 값이면 작업트리 것으로 바꿈. PATH 는 앞에 붙이기만(실행 파일을 PATH 로 찾은 경우). */
+function toolEnv(root, dir, inherited) {
+  if (!inherited) return process.env;
+  const env = { ...process.env };
+  const own = ancestorsOf(dir).map((d) => venvIn(root, d)).find(Boolean);
+  if (!own) { delete env.VIRTUAL_ENV; return env; }
+  env.VIRTUAL_ENV = own;
+  env.PATH = [path.join(own, "bin"), env.PATH].filter(Boolean).join(path.delimiter);
+  return env;
+}
+
+/**
+ * 메인엔 있는 가상환경이 이 작업트리에 없으면 안내 한 줄 — 그대로 돌리면 메인의 옛 코드를 읽어 «없는 속성» 가짜 오류 수십 건(#3912 F1 재현).
+ * VIRTUAL_ENV 를 켠 셸은 사람이 고른 환경이라 판정 안 함 — 같은 레포의 다른 체크아웃 값은 예외(#3949). @returns {string|null}
+ */
+function missingEnv(root, dir, inherited) {
+  const main = process.env.VIRTUAL_ENV && !inherited ? null : mainCheckoutOf(root);
+  if (!main) return null;
+  const chain = ancestorsOf(dir);
+  if (chain.some((d) => venvIn(root, d))) return null;
+  // 물려받은 값이면 메인에 같은 자리가 없어도 안내 — 조용히 돌면 검사기가 조상 폴더의 남의 환경을 고름(리뷰 C-01 실측)
+  const at = chain.find((d) => venvIn(main, d)) ?? (inherited ? dir : undefined);
+  if (at === undefined) return null;
+  const maker = ENV_MAKERS.find(([lock]) => exists(path.join(root, at, lock)));
+  return `파이썬 환경 없음 — 이 작업트리에 가상환경이 없어 타입을 재지 못함. 만들기: ${maker ? `\`${maker[1]}\`` : "가상환경 설치"}${at ? ` (실행 폴더 ${at})` : ""}`;
+}
+
+/** 환경이 없는 프로젝트 — 파일마다 같은 이유를 싣고 `env` 표지로 한 줄만 찍게 함. */
+function markNoEnv(group, entries, message) {
+  for (const f of group) Object.assign(entries[f.rel], { passed: false, error: message, env: true });
+}
+
 /** pyrefly 한 번 — cwd = 프로젝트 폴더 · files 앞에 `--`(대시로 시작하는 파일명이 옵션으로 읽히지 않게) · error 등급만. */
-function run(bin, cwd, extra, files) {
-  const r = spawnSync(bin, ["check", "--output-format", "json", "--summary=full", ...extra, ...(files.length ? ["--", ...files] : [])], { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+function run(bin, cwd, extra, files, env) {
+  const r = spawnSync(bin, ["check", "--output-format", "json", "--summary=full", ...extra, ...(files.length ? ["--", ...files] : [])], { cwd, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (r.error) return { error: `실행 실패(${r.error.code || r.error.message})` };
   if (r.signal) return { error: `중단됨(${r.signal})` };
   if (r.status !== 0 && r.status !== 1) return { error: `exit ${r.status} · ${firstLine(r.stderr || r.stdout)}` };
@@ -98,13 +167,13 @@ function newErrors(errors, budget) {
 }
 
 /** files 중 pyrefly 가 실제로 검사한 파일 — 모듈 수가 같으면 전부 · 다르면 하나씩(상한 안에서) · 그 밖은 없음. */
-function checkedSet(bin, cwd, args, rels, first) {
+function checkedSet(bin, cwd, args, rels, first, env) {
   if (first.modules === 0) return new Set(); // 전부 제외 — 파일마다 다시 불러도 같은 빈 출력(제안 판정 수정 1)
   if (first.modules === rels.length) return new Set(rels);
   if (first.modules === null || rels.length > MAX_ONE_BY_ONE) return new Set();
   const out = new Set();
   for (const rel of rels) {
-    const one = run(bin, cwd, [...args, "--force-exclude"], [rel]);
+    const one = run(bin, cwd, [...args, "--force-exclude"], [rel], env);
     if (!one.error && one.modules === 1) out.add(rel);
   }
   return out;
@@ -113,17 +182,17 @@ function checkedSet(bin, cwd, args, rels, first) {
 /** 오류 경로(프로젝트 폴더 기준)를 레포 기준으로. */
 const repoRel = (dir, p) => path.posix.normalize(path.posix.join(dir, String(p).split(path.sep).join("/")));
 
-function judgeProject(base, bin, dir, group, entries, proof) {
+function judgeProject({ base, bin, proof, env }, dir, group, entries) {
   const args = presetArgs(base, dir);
   const budget = readBaseline(base, dir);
   if (budget && budget.error) { for (const f of group) { entries[f.rel].passed = false; entries[f.rel].error = budget.error; } return; }
   const baseline = !!budget;
   const cwd = path.join(base, dir);
   const rels = group.map((f) => path.posix.relative(dir || ".", f.rel));
-  const res = run(bin, cwd, [...args, "--force-exclude"], rels);
+  const res = run(bin, cwd, [...args, "--force-exclude"], rels, env);
   const byRel = new Map();
   if (!res.error) for (const x of newErrors(res.errors, budget)) { const k = repoRel(dir, x.path); byRel.set(k, [...(byRel.get(k) || []), x]); }
-  const checked = res.error || !proof ? new Set() : new Set([...checkedSet(bin, cwd, args, rels, res)].map((r) => repoRel(dir, r)));
+  const checked = res.error || !proof ? new Set() : new Set([...checkedSet(bin, cwd, args, rels, res, env)].map((r) => repoRel(dir, r)));
   for (const f of group) {
     const e = entries[f.rel];
     if (res.error) { e.passed = false; e.error = `pyrefly ${res.error}`; continue; }
@@ -202,12 +271,17 @@ const enabledRepo = (root, files) => files.some((f) => { const d = projectDirOf(
 function typesPy(root, files, entries, mode, bin) {
   if (!files.length) return;
   if (!bin) { if (mode.report) for (const f of files) entries[f.rel].missing.push(enabledRepo(root, files) ? MISSING_ENABLED : "pyrefly"); return; }
+  const inherited = inheritedVenv(root);
   const mirror = mode.staged && worktreeDiffers(root) ? stagedMirror(root, files.map((f) => f.rel)) : null;
   const base = mirror || root;
   try {
     const groups = new Map();
     for (const f of files) { const d = projectDirOf(base, f.rel); groups.set(d, [...(groups.get(d) || []), f]); }
-    for (const [dir, group] of groups) judgeProject(base, bin, dir, group, entries, mode.proof);
+    for (const [dir, group] of groups) {
+      const missing = missingEnv(root, dir, inherited); // 임시 복사본이 아니라 원래 작업트리를 봄
+      if (missing) markNoEnv(group, entries, missing);
+      else judgeProject({ base, bin, proof: mode.proof, env: toolEnv(root, dir, inherited) }, dir, group, entries);
+    }
   } finally {
     if (mirror) fs.rmSync(mirror, { recursive: true, force: true });
   }
@@ -225,11 +299,14 @@ function createPyBaseline(root, dir, knownPy, bin) {
   const projOf = (rel) => deeper(projectDirOf(root, rel), dir);
   const dirs = [...new Set(knownPy.map(projOf))].sort();
   const lines = [], errors = [];
+  const inherited = inheritedVenv(root);
   for (const d of dirs) {
     const target = path.posix.join(d, BASELINE);
     if (exists(path.join(root, target))) { lines.push(`  - ${target} 이미 있음 — 그대로 둠(다시 만들려면 지우고 다시 실행)`); continue; }
     if (!bin) { errors.push(`  - pyrefly: 없음(${target})`); continue; }
-    const made = writeBaseline(root, bin, d, (p) => projOf(repoRel(d, p)) === d);
+    const missing = missingEnv(root, d, inherited); // 남의 환경으로 만든 기준선은 가짜 오류를 굳혀 진짜 오류를 가림(리뷰 C-02)
+    if (missing) { errors.push(`  - pyrefly: ${missing}(${target})`); continue; }
+    const made = writeBaseline({ root, bin, env: toolEnv(root, d, inherited) }, d, (p) => projOf(repoRel(d, p)) === d);
     if (made.error) errors.push(`  - pyrefly: ${made.error}`);
     else lines.push(`  - ${target} 만듦(기존 오류 ${made.count}건 · pyrefly 기준선은 문서상 실험 기능)`);
   }
@@ -237,10 +314,10 @@ function createPyBaseline(root, dir, knownPy, bin) {
 }
 
 /** 폴더 d 에서 pyrefly 기준선을 임시 파일로 만들어 owns(경로)인 오류만 골라 기준선 자리에 씀. */
-function writeBaseline(root, bin, d, owns) {
+function writeBaseline({ root, bin, env }, d, owns) {
   const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "devkit-pybase-")), "baseline.json");
   try {
-    const r = spawnSync(bin, ["check", "--summary=none", ...presetArgs(root, d), "--baseline", tmp, "--update-baseline"], { cwd: path.join(root, d), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    const r = spawnSync(bin, ["check", "--summary=none", ...presetArgs(root, d), "--baseline", tmp, "--update-baseline"], { cwd: path.join(root, d), env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
     if (r.error || (r.status !== 0 && r.status !== 1)) return { error: `실행 실패(${r.error ? r.error.code || r.error.message : `exit ${r.status} · ${firstLine(r.stderr || r.stdout)}`})` };
     let errors;
     try { errors = JSON.parse(fs.readFileSync(tmp, "utf8")).errors; } catch { return { error: "기준선 출력을 못 읽음" }; }
