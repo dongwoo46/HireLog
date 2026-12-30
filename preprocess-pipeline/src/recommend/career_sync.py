@@ -1,0 +1,139 @@
+# src/recommend/career_sync.py
+#
+# 맥북의 커리어 기록을 서버에 올림. 서버에서는 쓰지 않음
+# 표준 라이브러리만 사용(일일 작업이 의존성 설치 없이 실행)
+# 파일 이름과 본문은 출력하지 않음
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple
+
+MANIFEST_PATH = "/api/career-sync/manifest"
+DOCUMENTS_PATH = "/api/career-sync/documents"
+# CareerSyncController.MAX_BATCH_BYTES 와 같은 값
+MAX_BATCH_BYTES = 1024 * 1024
+
+# 허용 목록. 이력서, 면접 준비, 대화 원본, 계정 목록은 대상 밖 (career-sync.md 7절)
+_CAREER_SOURCES = (
+    ("CAREER_LOG", "entries", "*.md"),
+    ("INTEREST_POSTING", "jds", "*.md"),
+    ("TOPIC_GAP", "priorities", "common-map.json"),
+)
+_PROBLEM_SOURCES = (("PROBLEM", "entries", "*.md"),)
+
+# 설정 이름만 말하는 글이 걸리지 않게, 대입 꼴은 글자와 숫자가 섞인 8자 이상만
+_SECRET = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|\bAKIA[0-9A-Z]{16}\b"
+    r"|\bgh[pousr]_[A-Za-z0-9]{30,}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{30,}"
+    r"|\bxox[abprs]-[A-Za-z0-9-]{10,}"
+    r"|\bsk-[A-Za-z0-9_-]{32,}"
+    r"|\bAIza[0-9A-Za-z_-]{35}"
+    r"|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"
+    r"|://[^\s/:@]+:[^\s/@${<*]{4,}@"
+    r"|(?i:password|passwd|secret|token|api[_-]?key|비밀번호)[\"']?\s*[:=]\s*[\"']?"
+    r"(?=[^\s\"']*[A-Za-z])(?=[^\s\"']*\d)[A-Za-z0-9!@#%^&*+/=_-]{8,}(?![\w.(\[])"
+)
+
+Send = Callable[[str, str, bytes], Optional[dict]]
+
+
+class SyncError(Exception):
+    """메시지에 파일 이름과 본문을 싣지 않음."""
+
+
+class LocalFile(NamedTuple):
+    kind: str
+    path: str
+    content: str
+
+
+class Collected(NamedTuple):
+    files: List[LocalFile]
+    secrets: int
+
+
+class Report(NamedTuple):
+    uploaded: int
+    deleted: int
+    oversized: int
+
+
+def require_https(url: str) -> str:
+    if not url.startswith("https://"):
+        raise SyncError("https 주소만 사용")
+    return url.rstrip("/")
+
+
+def collect(career_dir: Path, problem_dir: Path) -> Collected:
+    """허용한 파일을 읽음. 폴더나 파일이 통째로 없으면 실패(서버 기록 삭제 방지)."""
+    files, secrets = [], 0
+    for base, sources in (
+        (career_dir, _CAREER_SOURCES),
+        (problem_dir, _PROBLEM_SOURCES),
+    ):
+        for kind, folder, pattern in sources:
+            paths = sorted((base / folder).glob(pattern))
+            if not paths:
+                raise SyncError(f"읽을 파일 없음: {kind}")
+            for path in paths:
+                content = _read(path, kind)
+                if _SECRET.search(content):
+                    secrets += 1
+                else:
+                    files.append(LocalFile(kind, f"{folder}/{path.name}", content))
+    return Collected(files, secrets)
+
+
+def sync(files: List[LocalFile], send: Send) -> Report:
+    """목록을 보내고 서버가 달라고 한 파일만 묶어 올림."""
+    listed = [
+        {"kind": f.kind, "path": f.path, "sha256": _sha256(f.content)} for f in files
+    ]
+    plan = send("POST", MANIFEST_PATH, _body(listed))
+    if plan is None:
+        raise SyncError("목록 응답이 비어 있음")
+    by_key: Dict[Tuple[str, str], LocalFile] = {(f.kind, f.path): f for f in files}
+    wanted = [by_key[item["kind"], item["path"]] for item in plan["upload"]]
+    fitting = [f for f in wanted if len(_body([f._asdict()])) <= MAX_BATCH_BYTES]
+    for body in _batches(fitting):
+        send("PUT", DOCUMENTS_PATH, body)
+    return Report(len(fitting), plan["deleted"], len(wanted) - len(fitting))
+
+
+def _batches(files: List[LocalFile]) -> Iterator[bytes]:
+    empty = len(_body([]))
+    batch: List[dict] = []
+    size = empty
+    for file in files:
+        item = file._asdict()
+        added = len(_body([item])) - empty
+        if batch and size + added + 1 > MAX_BATCH_BYTES:
+            yield _body(batch)
+            batch, size = [], empty
+        size += added + bool(batch)
+        batch.append(item)
+    if batch:
+        yield _body(batch)
+
+
+def _body(files: List[dict]) -> bytes:
+    # 한글을 \uXXXX 로 늘리지 않음
+    return json.dumps(
+        {"files": files}, ensure_ascii=False, separators=(",", ":")
+    ).encode()
+
+
+def _read(path: Path, kind: str) -> str:
+    try:
+        # read_text 는 줄바꿈을 바꿔 서버 해시와 어긋남
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        raise SyncError(f"UTF-8 이 아닌 파일: {kind}") from None
+
+
+def _sha256(content: str) -> str:
+    return hashlib.sha256(content.encode()).hexdigest()
