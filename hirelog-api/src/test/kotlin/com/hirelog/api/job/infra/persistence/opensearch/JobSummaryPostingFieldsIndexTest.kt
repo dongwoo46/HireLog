@@ -191,6 +191,36 @@ class JobSummaryPostingFieldsIndexTest {
         assertThat(idsOf(PostingStatus.OPEN)).containsExactly(3)
     }
 
+    // nori 없는 이미지라 본문 필드는 기본 분석기. 이름 필드의 keyword 하위 필드만 운영 매핑과 같게 둠
+    private fun createNameIndex() {
+        client.indices().delete { it.index(INDEX_NAME) }
+        client.indices().create { request ->
+            request.index(INDEX_NAME).mappings { m ->
+                listOf("brandName", "companyName", "positionName", "brandPositionName").forEach { name ->
+                    m.properties(name) { p -> p.text { t -> t.fields("keyword") { f -> f.keyword { it } } } }
+                }
+                m.properties("id") { p -> p.long_ { it } }.properties("createdAt") { p -> p.date { it } }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("회사명과 직무명의 일부 글자로 찾고 이름 일치가 본문 일치보다 위에 온다")
+    fun searchesByPartialName() {
+        createNameIndex()
+        putDocument(1, mapOf("brandName" to "카카오페이", "positionName" to "Backend Engineer"))
+        putDocument(2, mapOf("brandName" to "다른 곳", "summaryText" to "카카오"))
+
+        fun ids(keyword: String) =
+            find(JobSummarySearchQuery(keyword = keyword, sortBy = JobSummarySearchQuery.SortBy.RELEVANCE)).items.map { it.id }
+
+        assertThat(ids("카카오")).containsExactly(1, 2)
+        assertThat(ids("카오 페")).containsExactly(1)
+        assertThat(ids("back")).containsExactly(1)
+        assertThat(ids("*")).isEmpty()
+        assertThat(ids("a".repeat(1000))).isEmpty()
+    }
+
     @Test
     @DisplayName("조건에 맞는 번호를 모두 준다")
     fun findsIds() {
