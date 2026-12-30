@@ -57,6 +57,22 @@ class CompanyRepositoryDbTest(unittest.TestCase):
         with psycopg.connect(DSN) as connection:
             connection.execute(sql)
 
+    def add_chosen_company(self, external_id):
+        self.execute(
+            "WITH added AS (INSERT INTO company_profile (platform, external_id, name)"
+            f" VALUES ('WANTED', '{external_id}', '추가 회사') RETURNING id)"
+            " INSERT INTO company_source_data"
+            " (company_profile_id, source, status, payload, fetched_at)"
+            " SELECT id, 'CHOSEN', 'FETCHED', '{}'::jsonb, now() FROM added"
+        )
+
+    def test_목록에서_추가한_회사는_공고가_없어도_모을_때까지_고른다(self):
+        self.add_chosen_company(30)
+
+        self.assertEqual(self.ids(), ["30"])
+        repo.save_company(DSN, CompanyTarget("30", ""), PAYLOAD)
+        self.assertEqual(self.ids(), [])
+
     def test_최근_공고의_회사부터_한_번씩만_고른다(self):
         self.add_posting(1, 10)
         self.add_posting(2, 20)

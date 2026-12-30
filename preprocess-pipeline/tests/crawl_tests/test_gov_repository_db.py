@@ -83,6 +83,16 @@ class GovRepositoryDbTest(unittest.TestCase):
         target = self.targets(limit=1)[0]
         self.assertEqual((target.name, target.payloads), ("회사", {"WANTED": WANTED}))
 
+    def test_원티드와_고른_사업장을_모두_가진_회사는_한_번만_고른다(self):
+        first, second = self.add("1"), self.add("2")
+        self.execute(
+            "INSERT INTO company_source_data"
+            " (company_profile_id, source, status, payload, fetched_at)"
+            f" VALUES ({second}, 'CHOSEN', 'FETCHED', '{{}}'::jsonb, now())"
+        )
+
+        self.assertEqual(self.ids(), [second, first])
+
     def test_관리자가_제외한_회사만_건너뛴다(self):
         first, second, third = self.add("1"), self.add("2"), self.add("3")
         for profile_id, role, level in (

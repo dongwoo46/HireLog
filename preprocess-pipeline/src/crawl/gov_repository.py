@@ -61,9 +61,10 @@ SELECT profile.id, profile.name, mine.former_name,
          WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED'),
        COALESCE(own.status = 'NO_MATCH', FALSE)
   FROM company_profile profile
-  JOIN company_source_data basis
+  -- 원티드와 고른 사업장을 함께 가진 회사가 두 줄이 되지 않게 DISTINCT
+  JOIN (SELECT DISTINCT company_profile_id FROM company_source_data
+         WHERE source = ANY(%s) AND status = 'FETCHED') basis
     ON basis.company_profile_id = profile.id
-   AND basis.source = ANY(%s) AND basis.status = 'FETCHED'
   LEFT JOIN company_source_data own
     ON own.company_profile_id = profile.id AND own.source = %s
   LEFT JOIN current_company mine ON mine.profile_id = profile.id
@@ -135,7 +136,7 @@ def seed_chosen_companies(dsn: str) -> None:
 
 def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[GovTarget]:
     """아직 읽지 않은 회사 먼저, 실패한 회사는 뒤로."""
-    # 원티드 값을 대조하는 출처는 고른 사업장도 읽음. 한 회사는 둘 중 하나만 가짐
+    # 원티드 값을 대조하는 출처는 고른 사업장도 읽음. 목록에서 추가한 회사는 둘 다 가짐
     bases = [basis, SOURCE_CHOSEN] if basis == SOURCE_WANTED else [basis]
     with connect(dsn) as connection:
         rows = connection.execute(
