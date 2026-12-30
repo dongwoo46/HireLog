@@ -18,8 +18,10 @@ import {
 export const LATEST_SORT = "CREATED_AT_DESC";
 export const DEADLINE_SORT = "DEADLINE_ASC";
 export const RECOMMENDED_SORT = "RECOMMENDED";
-/** 목록은 로그인해야 열려 추천순으로 시작. 점수가 없으면 서버가 새 공고부터 줌 */
-const DEFAULT_SORT = RECOMMENDED_SORT;
+export const RELEVANCE_SORT = "RELEVANCE";
+/** 목록은 로그인해야 열려 추천순으로 시작(점수가 없으면 서버가 새 공고부터 줌). 검색어가 있으면 관련도순 */
+export const defaultSort = (keyword?: string): string =>
+  keyword?.trim() ? RELEVANCE_SORT : RECOMMENDED_SORT;
 
 const splitCsv = (raw: string | null): string[] | undefined => {
   const items = (raw || "")
@@ -123,7 +125,7 @@ export const parseSearchParams = (
     employees: pickAll(params.get("employees"), EMPLOYEE_RANGES),
     sales: pickAll(params.get("sales"), SALES_RANGES),
     minSalary: parseCount(params.get("minSalary")),
-    sortBy: text("sortBy") || DEFAULT_SORT,
+    sortBy: text("sortBy") || defaultSort(text("keyword")),
     recommendCategory: pick(
       params.get("recommendCategory"),
       RECOMMEND_CATEGORIES,
@@ -134,7 +136,8 @@ export const parseSearchParams = (
 
 /** 서버가 실제로 쓰는 순서. 줄 세울 수 없는 조건이면 최신순으로 바꿈(JobSummarySearchReq.resolveSort) */
 export const usedSort = ({
-  sortBy = DEFAULT_SORT,
+  keyword,
+  sortBy = defaultSort(keyword),
   postingStatus,
   deadline,
 }: JobSummarySearchReq): string => {
@@ -153,6 +156,19 @@ export const withSort = (
   return usedSort(next) === sortBy
     ? next
     : { ...next, postingStatus: undefined, deadline: undefined };
+};
+
+/** 검색어를 바꿈. 직접 고른 순서는 두고 기본이던 순서만 새 기본으로 옮김 */
+export const withKeyword = (
+  req: JobSummarySearchReq,
+  keyword: string,
+): JobSummarySearchReq => {
+  const chosen = req.sortBy && req.sortBy !== defaultSort(req.keyword);
+  return {
+    ...req,
+    keyword,
+    sortBy: chosen ? req.sortBy : defaultSort(keyword),
+  };
 };
 
 /** 다른 직군의 직무가 남아 결과가 비지 않게 직무를 비움 */
@@ -191,7 +207,7 @@ export const withSearchDefaults = (
     (req.positionCategoryName ? [req.positionCategoryName] : undefined),
   positionNames:
     req.positionNames || (req.positionName ? [req.positionName] : undefined),
-  sortBy: req.sortBy || DEFAULT_SORT,
+  sortBy: req.sortBy || defaultSort(req.keyword),
 });
 
 const cleanList = (values: unknown[]) =>

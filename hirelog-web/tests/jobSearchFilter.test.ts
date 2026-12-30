@@ -11,6 +11,7 @@ import {
   toSearchParams,
   usedSort,
   withJobGroup,
+  withKeyword,
   withSort,
 } from "../src/utils/jobSearchFilter.ts";
 
@@ -115,6 +116,26 @@ test("주소에 순서가 없으면 추천순으로 열고, 있으면 그 순서
 
   assert.equal(sortOf(""), "RECOMMENDED");
   assert.equal(sortOf("sortBy=CREATED_AT_DESC"), "CREATED_AT_DESC");
+});
+
+test("검색어가 있고 주소에 순서가 없으면 관련도순으로 연다", () => {
+  const sortOf = (query: string) =>
+    parseSearchParams(new URLSearchParams(query)).sortBy;
+
+  assert.equal(sortOf("keyword=카카오"), "RELEVANCE");
+  assert.equal(sortOf("keyword=카카오&sortBy=RECOMMENDED"), "RECOMMENDED");
+  assert.equal(usedSort({ keyword: "카카오" }), "RELEVANCE");
+});
+
+test("검색어를 넣고 지우면 기본이던 순서만 따라 바뀐다", () => {
+  const list = parseSearchParams(new URLSearchParams(""));
+  const found = withKeyword(list, "카카오");
+
+  assert.equal(found.sortBy, "RELEVANCE");
+  assert.equal(withKeyword(found, "토스").sortBy, "RELEVANCE");
+  assert.equal(withKeyword(found, "  ").sortBy, "RECOMMENDED");
+  const chosen = { ...list, sortBy: "CREATED_AT_DESC" };
+  assert.equal(withKeyword(chosen, "카카오").sortBy, "CREATED_AT_DESC");
 });
 
 test("서버가 최신순으로 바꾸는 조건이면 화면도 최신순으로 보이고, 순서를 고르면 그 조건을 지운다", () => {

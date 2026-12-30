@@ -3,7 +3,11 @@ import { TbSearch } from "react-icons/tb";
 import { Link } from "react-router-dom";
 import { useRecentKeywords } from "../hooks/useRecentKeywords";
 import type { JobSummarySearchReq } from "../types/jobSummary";
-import { cleanSearchReq, withSearchDefaults } from "../utils/jobSearchFilter";
+import {
+  cleanSearchReq,
+  withKeyword,
+  withSearchDefaults,
+} from "../utils/jobSearchFilter";
 import { RecentKeywords } from "./jobs/RecentKeywords";
 import { SearchTips } from "./jobs/SearchTips";
 
@@ -70,7 +74,10 @@ export const JobSummarySearch = ({
   const recent = useRecentKeywords();
 
   const search = (keyword: string) => {
-    const cleaned = cleanSearchReq({ ...params, keyword });
+    // 입력 중인 값이 아니라 지금 적용된 검색어와 견줘야 기본 순서를 알 수 있음
+    const cleaned = cleanSearchReq(
+      withKeyword({ ...params, keyword: initialParams.keyword }, keyword),
+    );
     if (cleaned.keyword) recent.add(cleaned.keyword);
     onSearch(cleaned);
   };
