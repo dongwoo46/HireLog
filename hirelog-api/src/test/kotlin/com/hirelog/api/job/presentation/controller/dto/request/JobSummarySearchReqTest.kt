@@ -65,6 +65,14 @@ class JobSummarySearchReqTest {
     }
 
     @Test
+    fun `연차 구간은 시작과 끝을 모두 포함해 찾는다`() {
+        assertEquals(1..3, JobSummarySearchReq(years = 1, yearsTo = 3).toQuery().years)
+        assertEquals(2..Int.MAX_VALUE, JobSummarySearchReq(years = 2, yearsTo = 6).toQuery().years)
+        assertEquals(0..4, JobSummarySearchReq(yearsTo = 4).toQuery().years)
+        assertThrows<IllegalArgumentException> { JobSummarySearchReq(years = 4, yearsTo = 2).toQuery() }
+    }
+
+    @Test
     fun `상시채용은 마감 임박순 대신 최신순으로 준다`() {
         val req = JobSummarySearchReq(sortBy = "DEADLINE_ASC")
 

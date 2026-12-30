@@ -83,8 +83,9 @@ export interface JobSummarySearchReq {
   postingStatus?: PostingStatus;
   deadline?: DeadlineFilter;
 
-  /** 이 연차로 지원할 수 있는 공고 */
+  /** 이 연차로 지원할 수 있는 공고. yearsTo 가 있으면 구간의 시작 */
   years?: number;
+  yearsTo?: number;
   jobGroup?: JobGroup;
   regions?: JobRegion[];
   matchesMySkills?: boolean;
