@@ -5,6 +5,7 @@
     "templates/query-reuse-runtime/jpa/DevkitQueryReuseFilter.java": "74eb0509490e6103915fda25ceac80ad142d42342257256d392ca25d7e542a37",
     "templates/query-reuse-runtime/jpa/DevkitQueryReuseListener.java": "4c8c3bd02b222b47d7029a6431c9257b8bd3485fad61f22a4aff32f5f39d9ab4",
     "templates/query-reuse-runtime/node/devkit-query-reuse.cjs": "d4c59572f86827fd23d73c9a9894085de5ed5c91b2bd609aa0e52c7c11e1dae9",
+    "templates/query-reuse-runtime/sqlalchemy/__pycache__/devkit_query_reuse.cpython-315.pyc": "c02ccd5a339923b8f53746723a985c43f722c86c1560a4314d88c1b33e1f1f8f",
     "templates/query-reuse-runtime/sqlalchemy/devkit_query_reuse.py": "862460f345710f0974d851ce0caf3c971add42d0e85661241eb0407124c798f7",
     "templates/test-measure/pytest/devkit_test_measure.py": "95ae6ebe6cb5464947005b23056f9f50e79d67afb0096846df40fee4dbdfe45d",
     "templates/test-measure/vitest/devkit-test-measure.mjs": "b304258806aec1f9eaaedd0953352f9c133b263bd85c072ac187b33a9b84ea39",

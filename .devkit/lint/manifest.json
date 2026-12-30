@@ -57,7 +57,7 @@
     "runner/run.cjs": "62133a523ff3e4bcf8a92c8931dbeced312baa4809243bbdc44f4346fff55104",
     "runner/static-baseline.cjs": "7a99a19fd28d19014c2362ddf9a830850190b6a105445fa9dc2c0d045a306ee9",
     "runner/tool-edits.cjs": "f521ff6e4d9d59f9663518ceb46d742a93d0c63500053d296e9a87a92f075e8a",
-    "runner/wired-copies.json": "2a291d2f0c9e3878a46e9e5c012cc8a7e8aab164ee484397d6e50ca7faf9181c",
+    "runner/wired-copies.json": "f766a30d3db8da0cad310c353ac3a623fa029c55a54ddbfba8ecc79d86f0590c",
     "runner/wired-copy.cjs": "c971c2cef77249b9a550e04e303ef8cbb6099fe6177d3613bd2b4c41c7f80e9b",
     "semgrep/cors-wildcard-origin.py": "0f2d27e5d5f9e7db1be6e2dca8c08ae0e820b58ac556157cbec0743e12b6ef3e",
     "semgrep/cors-wildcard-origin.yml": "3b596598b70ba463766259425e3aff599589aabfdfcae482d474d4657dbb0943",
