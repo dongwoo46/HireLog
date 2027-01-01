@@ -1,6 +1,6 @@
 package com.hirelog.api.relation.application.jobpreference.port
 
-import com.hirelog.api.relation.application.jobpreference.ChosenWorkplace
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyChoice
 import com.hirelog.api.relation.application.jobpreference.JobPreference
 

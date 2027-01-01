@@ -1,6 +1,7 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { TbSearch } from "react-icons/tb";
+import { CompanyAddForm } from "../components/company/CompanyAddForm";
 import { CompanyFilterPanel } from "../components/company/CompanyFilterPanel";
 import { CompanyListResult } from "../components/company/CompanyListResult";
 import { useCompanies, useCompanyIndustries } from "../hooks/useCompanies";
@@ -17,6 +18,7 @@ export default function CompanyListPage() {
   const { query, page, filter } = parseCompanySearch(params);
   const { data, isError, refetch } = useCompanies(query, filter, page);
   const industries = useCompanyIndustries().data ?? [];
+  const [isAddOpen, setAddOpen] = useState(false);
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -62,6 +64,15 @@ export default function CompanyListPage() {
             <TbSearch size={18} aria-hidden /> 찾기
           </button>
         </form>
+        <button
+          type="button"
+          aria-expanded={isAddOpen}
+          onClick={() => setAddOpen(!isAddOpen)}
+          className="mb-4 min-h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700"
+        >
+          {isAddOpen ? "회사 추가 닫기" : "원하는 회사 추가"}
+        </button>
+        {isAddOpen && <CompanyAddForm />}
         <CompanyFilterPanel
           filter={filter}
           industries={industries}

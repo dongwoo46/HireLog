@@ -27,7 +27,7 @@ class CompanyBriefCatalogTest {
 
     @BeforeEach
     fun setUp() {
-        every { companyQuery.findAll() } returns listOf(CompanyRecord(1, "회사 1", emptyList()))
+        every { companyQuery.findAll() } returns listOf(CompanyRecord(1, "회사 1", emptyList(), "WANTED"))
         every { briefReader.read(any()) } returns view
     }
 
@@ -61,7 +61,7 @@ class CompanyBriefCatalogTest {
         every { companyQuery.findAll() } returns emptyList()
         assertThat(catalog.read()).isEmpty()
 
-        every { companyQuery.findAll() } returns listOf(CompanyRecord(1, "회사 1", emptyList()))
+        every { companyQuery.findAll() } returns listOf(CompanyRecord(1, "회사 1", emptyList(), "WANTED"))
         assertThat(catalog.read()).containsExactly(view)
     }
 
@@ -80,7 +80,7 @@ class CompanyBriefCatalogTest {
     @Test
     @DisplayName("동시에 처음 읽어도 한 번만 읽는다")
     fun loadsOnceForConcurrentCalls() {
-        val results = readTogether { listOf(CompanyRecord(1, "회사 1", emptyList())) }
+        val results = readTogether { listOf(CompanyRecord(1, "회사 1", emptyList(), "WANTED")) }
 
         results.forEach { assertThat(it.getOrThrow()).containsExactly(view) }
         verify(exactly = 1) { companyQuery.findAll() }

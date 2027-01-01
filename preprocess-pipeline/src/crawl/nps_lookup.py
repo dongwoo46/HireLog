@@ -8,8 +8,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from crawl.company_repository import SOURCE_WANTED
 from crawl.gov_repository import (
     SOURCE_CHOSEN,
+    SOURCE_DART,
     SOURCE_ESTIMATE,
+    SOURCE_FSC,
     SOURCE_NPS,
+    SOURCE_VENTURE,
     GovTarget,
     Lookup,
 )
@@ -21,6 +24,9 @@ from crawl.salary_estimate import estimate_salary
 _MAX_SILENT_MONTHS = 3
 _MONTHS_TO_COMPARE = 3
 _MAX_SAME_NAMES = 5
+# 국민연금의 사업자번호, 사업장 이름, 주소로 계산하거나 대조해 모은 출처
+_BUILT_ON_NPS = (SOURCE_ESTIMATE, SOURCE_FSC, SOURCE_DART, SOURCE_VENTURE)
+_NO_EVIDENCE = "NO_EVIDENCE"
 
 # 달마다 사업장 목록. 이름과 사업자번호 앞 6자리가 같은 곳이 여럿일 수 있음
 _Group = Dict[str, List[Workplace]]
@@ -29,10 +35,26 @@ _Group = Dict[str, List[Workplace]]
 def lookup_company(client: NpsClient, target: GovTarget, today: date) -> Lookup:
     """같은 회사로 확인한 사업장의 달마다 값. 확실하지 않으면 이유만 돌려준다."""
     reader = _MonthReader(client)
-    if SOURCE_CHOSEN in target.payloads:
-        return _lookup_chosen(client, reader, target, today)
-    if SOURCE_NPS in target.payloads:
+    stored = target.payloads.get(SOURCE_NPS)
+    if stored is not None:
+        if _is_from_chosen(stored, target.payloads):
+            return _reread_chosen(client, reader, target, stored)
         return _refresh(client, reader, target)
+    if SOURCE_CHOSEN in target.payloads:
+        found = _match_chosen(client, reader, target, today)
+        # 원티드 값으로 확인 못 한 사업장은 버리고 이름으로 대조 (사용자 결정 2026-12-30)
+        if found.payload is not None or SOURCE_WANTED not in target.payloads:
+            return found
+        if found.reason == _NO_EVIDENCE:
+            return _match_names(client, reader, target, today)._replace(
+                also_withdrawn=(SOURCE_VENTURE,), rejects_chosen=True
+            )
+    return _match_names(client, reader, target, today)
+
+
+def _match_names(
+    client: NpsClient, reader: "_MonthReader", target: GovTarget, today: date
+) -> Lookup:
     reason = "NAME_NOT_FOUND"
     for name in search_names(target.name):
         found = _match_name(client, reader, target, name, today)
@@ -54,22 +76,59 @@ def _refresh(client: NpsClient, reader: "_MonthReader", target: GovTarget) -> Lo
     return _merge(reader, {}, stored)
 
 
-def _lookup_chosen(
+def _is_from_chosen(
+    stored: Dict[str, Any], payloads: Dict[str, Dict[str, Any]]
+) -> bool:
+    chosen = payloads.get(SOURCE_CHOSEN)
+    return (
+        chosen is not None
+        and SOURCE_CHOSEN in stored["match"]["evidence"]
+        and stored["match"]["business_no"] == chosen["businessNo"]
+    )
+
+
+def _reread_chosen(
+    client: NpsClient,
+    reader: "_MonthReader",
+    target: GovTarget,
+    stored: Dict[str, Any],
+) -> Lookup:
+    group = _chosen_group(client, target.payloads[SOURCE_CHOSEN]) or {}
+    match = stored["match"]
+    # 원티드를 모으기 전에 저장한 값은 아직 대조 전
+    unchecked = match["evidence"] == [SOURCE_CHOSEN]
+    if group and unchecked and SOURCE_WANTED in target.payloads:
+        evidence = _evidence_of(reader, group, target)
+        if not evidence:
+            return Lookup(
+                reason=_NO_EVIDENCE,
+                withdrawn=True,
+                also_withdrawn=_BUILT_ON_NPS,
+                rejects_chosen=True,
+            )
+        stored = {**stored, "match": {**match, "evidence": [SOURCE_CHOSEN, *evidence]}}
+    return _merge(reader, group, stored)
+
+
+def _match_chosen(
     client: NpsClient, reader: "_MonthReader", target: GovTarget, today: date
 ) -> Lookup:
-    """회원이 고른 사업장. 근거를 따로 찾지 않고, 다른 지점과 다른 이름은 읽지 않음"""
+    """회원이 고른 사업장. 다른 지점과 다른 이름은 읽지 않음. 원티드 값이 있으면 근거가 있어야 채택"""
     chosen = target.payloads[SOURCE_CHOSEN]
     group = _chosen_group(client, chosen)
-    stored = target.payloads.get(SOURCE_NPS)
-    if stored is not None:
-        return _merge(reader, group or {}, stored)
     if group is None:
         return _unknown("TOO_MANY_WORKPLACES")
     if not group or not _is_active(group, today):
         return _unknown("NAME_NOT_FOUND")
     if any(len(places) > 1 for places in group.values()):
         return _unknown("SEVERAL_MATCHED")
-    match = {"business_no": chosen["businessNo"], "evidence": [SOURCE_CHOSEN]}
+    evidence = [SOURCE_CHOSEN]
+    if SOURCE_WANTED in target.payloads:
+        found = _evidence_of(reader, group, target)
+        if not found:
+            return _unknown(_NO_EVIDENCE)
+        evidence += found
+    match = {"business_no": chosen["businessNo"], "evidence": evidence}
     return _merge(reader, group, {"match": match, "months": {}})
 
 

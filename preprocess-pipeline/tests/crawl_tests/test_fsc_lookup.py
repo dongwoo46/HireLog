@@ -108,6 +108,18 @@ class LookupCorporationTest(unittest.TestCase):
 
         self.assertIsNotNone(found.payload)
 
+    def test_서비스_이름으로_없으면_국민연금_사업장_이름으로_찾는다(self):
+        nps = {"workplace": {"name": "(주)가나(일용)"}}
+
+        with mock.patch.dict(NPS, nps):
+            found = self.lookup(
+                lambda name: [corporation()] if name == "가나" else [], name="라마"
+            )
+
+        self.assertIsNotNone(found.payload)
+        searched = [call.args[0] for call in self.client.find_by_name.call_args_list]
+        self.assertEqual(searched, ["라마", "가나"])
+
     def test_재무가_없는_법인도_기본정보를_저장한다(self):
         self.client.read_finances.return_value = []
 

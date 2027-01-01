@@ -18,6 +18,7 @@ import com.hirelog.api.company.application.port.CompanySourceRecord
 import com.hirelog.api.company.application.view.CompanyMetricType
 import com.hirelog.api.company.application.view.CompanySourceStatus
 import com.hirelog.api.company.application.view.VentureMark
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.job.application.summary.port.JobSummaryQuery
 import com.hirelog.api.job.application.summary.view.JobSummaryDetailView
 import com.hirelog.api.job.domain.type.TechPractice
@@ -86,8 +87,9 @@ class JobComparisonServiceTest {
         """,
     )
 
-    private val mine = CompanyRecord(1, "지금회사", listOf(wantedSource(salary = 50_000_000, employees = 45, sales = 6_000_000_000)))
-    private val theirs = CompanyRecord(2, "공고회사", listOf(wantedSource(salary = 60_000_000, employees = 270, sales = 48_000_000_000)))
+    private val mine = CompanyRecord(1, "지금회사", listOf(wantedSource(salary = 50_000_000, employees = 45, sales = 6_000_000_000)), "WANTED")
+    private val theirs =
+        CompanyRecord(2, "공고회사", listOf(wantedSource(salary = 60_000_000, employees = 270, sales = 48_000_000_000)), "WANTED")
 
     @BeforeEach
     fun setUp() {

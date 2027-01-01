@@ -1,0 +1,65 @@
+name: Server Usage
+
+# 두 서버의 메모리, CPU, 디스크를 읽기만 함. 저장소가 공개라 로그도 공개됨: 주소와 환경변수는 출력하지 않음
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/server-usage.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  USAGE_SCRIPT: |
+    echo "== 부하(1분, 5분, 15분)와 코어 수"
+    cut -d' ' -f1-3 /proc/loadavg
+    nproc
+    echo "== 메모리(MB)"
+    free -m
+    echo "== 디스크"
+    df -h --output=size,used,avail,pcent /
+    echo "== 컨테이너별 사용량"
+    docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
+    echo "== 컨테이너 상태"
+    docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+    echo "== 다시 시작한 횟수, 메모리 부족으로 종료됐는지"
+    docker ps -aq | xargs docker inspect --format '{{.Name}} {{.RestartCount}} {{.State.OOMKilled}}'
+    echo "== 도커가 쓰는 디스크(RECLAIMABLE = 지워도 되는 크기)"
+    docker system df
+    echo "== 이미지(큰 순)"
+    docker image ls --format '{{.Size}}\t{{.Repository}}:{{.Tag}}\t{{.CreatedSince}}' | sort -rh | head -30
+    echo "== 컨테이너 로그(큰 순)"
+    docker ps -aq | xargs docker inspect --format '{{.LogPath}} {{.Name}}' | while read -r path name; do
+      printf '%s\t%s\n' "$(sudo sh -c "du -ch $path* 2>/dev/null | tail -1 | cut -f1")" "$name"
+    done | sort -rh
+    echo "== 쌓이는 자료"
+    for dir in /home/hirelog/data/* /home/hirelog/data/postgres/log /var/log "$HOME/.gradle"; do
+      if sudo test -d "$dir"; then sudo du -sh "$dir"; fi
+    done
+    echo "== 90일 지난 DB 로그 파일"
+    sudo find /home/hirelog/data/postgres/log -type f -mtime +90 -printf '%s\n' 2>/dev/null | awk '{n++; s+=$1} END {printf "%d개 %.0fMB\n", n, s/1048576}'
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: API server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: ${{ env.USAGE_SCRIPT }}
+
+      - name: Infra server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          script: ${{ env.USAGE_SCRIPT }}

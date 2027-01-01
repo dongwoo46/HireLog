@@ -24,7 +24,7 @@ class JobSummaryDetailReadServiceTest {
     @DisplayName("로그인하면 회사 번호와 내 관심 단계를 붙인다")
     fun attachesInterest() {
         every { jobSummaryQuery.findDetailById(42L, 1L) } returns detail
-        every { companies.findByPostingUrl("https://example.com/1") } returns CompanyRecord(5, "예시회사", emptyList())
+        every { companies.findByPostingUrl("https://example.com/1") } returns CompanyRecord(5, "예시회사", emptyList(), "WANTED")
         every { interests.findLevels(1L) } returns mapOf(5L to CompanyInterestLevel.TOP)
 
         val result = service.getDetail(42L, 1L)!!

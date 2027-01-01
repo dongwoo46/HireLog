@@ -44,7 +44,7 @@ class JobCardReaderTest {
     private val store = mockk<RecommendationStore>()
     private val recommendations = RecommendationReader(store, mockk())
     private val reader = JobCardReader(savedQuery, companyQuery, briefReader, interestQuery, judgeReader, recommendations)
-    private val company = CompanyRecord(5, "예시회사", emptyList())
+    private val company = CompanyRecord(5, "예시회사", emptyList(), "WANTED")
     private val brief = CompanyBriefView(5, "예시회사", null, null, emptyList(), null, null)
 
     @BeforeEach

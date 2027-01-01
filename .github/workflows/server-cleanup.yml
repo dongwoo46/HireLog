@@ -1,0 +1,119 @@
+name: Server Cleanup
+
+# 두 서버의 오래된 로그와 이미지 정리. preview 로 대상을 본 뒤에 나머지를 실행
+# 저장소가 공개라 로그도 공개됨: 이름과 크기만 출력
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'preview = 대상만 보임, install = 매주 실행 등록과 첫 실행, limit = 2번 서버 큰 로그 셋에 크기 제한'
+        required: true
+        type: choice
+        options:
+          - preview
+          - install
+          - limit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-cleanup
+
+env:
+  LOG_SCRIPT: |
+    set -eu
+    SRC=/home/hirelog/scripts/cleanup-old-logs.sh
+    if [ "$ACTION" = preview ]; then
+      sudo bash $SRC preview
+      echo "cron: $(systemctl is-active cron 2>/dev/null || systemctl is-active crond 2>/dev/null || true)"
+      exit 0
+    fi
+    # root 가 실행할 파일이라 일반 사용자가 못 고치는 자리에 둠
+    sudo install -o root -g root -m 755 $SRC /usr/local/sbin/hirelog-cleanup-old-logs
+    echo '20 4 * * 1 root /usr/local/sbin/hirelog-cleanup-old-logs run >> /var/log/hirelog-log-cleanup.log 2>&1' |
+      sudo tee /etc/cron.d/hirelog-log-cleanup > /dev/null
+    sudo chmod 644 /etc/cron.d/hirelog-log-cleanup
+    systemctl is-active --quiet cron || systemctl is-active --quiet crond || { echo "❌ cron 이 돌고 있지 않음"; exit 1; }
+    sudo /usr/local/sbin/hirelog-cleanup-old-logs run | sudo tee -a /var/log/hirelog-log-cleanup.log
+    echo "✅ 매주 월요일 04:20($(date +%Z)) 실행 등록"
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 없으면: 서버에 보낼 스크립트와 compose 파일이 없음
+      - uses: actions/checkout@v4
+
+      # 없으면: 1번 서버에 정리 스크립트가 없음
+      - name: Copy scripts to API server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: scripts/cleanup-old-logs.sh,scripts/prune-old-images.sh
+          target: /home/hirelog/
+
+      # 없으면: 2번 서버에 정리 스크립트와 크기 제한이 든 compose 가 없음
+      - name: Copy files to infra server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          source: scripts/cleanup-old-logs.sh,scripts/limit-container-logs.sh,docker/infra/docker-compose.prod.yml
+          target: /home/hirelog/cleanup/
+
+      # 없으면: 1번 서버의 시스템 로그가 계속 쌓임
+      - name: Clean logs on API server
+        if: inputs.action != 'limit'
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          ACTION: ${{ inputs.action }}
+        with:
+          host: ${{ secrets.SERVER_API_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: ACTION
+          script: ${{ env.LOG_SCRIPT }}
+
+      # 없으면: 2번 서버의 DB 로그와 시스템 로그가 계속 쌓임
+      - name: Clean logs on infra server
+        if: inputs.action != 'limit'
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          ACTION: ${{ inputs.action }}
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: ACTION
+          script: |
+            mkdir -p /home/hirelog/scripts
+            cp /home/hirelog/cleanup/scripts/cleanup-old-logs.sh /home/hirelog/scripts/
+            ${{ env.LOG_SCRIPT }}
+
+      # 없으면: 크기 제한이 없는 컨테이너 로그 셋이 계속 커짐
+      - name: Limit container logs on infra server
+        if: inputs.action != 'install'
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          ACTION: ${{ inputs.action }}
+        with:
+          host: ${{ secrets.SERVER_INFRA_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          proxy_host: ${{ secrets.SERVER_API_HOST }}
+          proxy_username: ${{ secrets.SERVER_USER }}
+          proxy_key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: ACTION
+          command_timeout: 10m
+          script: bash /home/hirelog/cleanup/scripts/limit-container-logs.sh "$ACTION"

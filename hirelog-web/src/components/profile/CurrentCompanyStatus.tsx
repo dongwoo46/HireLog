@@ -3,7 +3,11 @@ import type {
   CurrentCompanySourceView,
   CurrentCompanyView,
 } from "../../types/comparison";
-import { sourceEmptyMessage, type GovSource } from "../../utils/companyInfo";
+import {
+  isGoneRegistration,
+  sourceEmptyMessage,
+  type GovSource,
+} from "../../utils/companyInfo";
 
 const SOURCE_NAMES: Record<CompanyDataSource, string> = {
   WANTED: "원티드",
@@ -35,12 +39,6 @@ const Reason = ({
     </p>
   ) : null;
 
-/** 원티드에서 사라진 회사. 다른 출처도 찾지 않으므로 이유를 하나로 알림 */
-const isGone = ({ address, sources }: CurrentCompanyView) =>
-  !address &&
-  sources.some((s) => s.source === "WANTED" && s.status === "NO_MATCH") &&
-  !sources.some((s) => s.status === "FETCHED");
-
 export const CurrentCompanyStatus = ({
   company,
   disabled,
@@ -71,13 +69,12 @@ export const CurrentCompanyStatus = ({
       <p className="max-w-sm text-xs text-gray-500">
         {company.address}
         <br />
-        원티드는 이름으로 찾을 수 없어요. 원티드에 회사 페이지가 있으면 지우고
-        주소로 등록해 주세요.
+        원티드 값까지 보려면 지우고 회사 목록에서 추가한 뒤 골라 주세요.
       </p>
     )}
-    {isGone(company) && (
+    {isGoneRegistration(company) && (
       <p className="max-w-sm text-xs text-gray-500">
-        원티드에서 이 회사를 찾지 못했어요. 지우고 주소를 다시 확인해 주세요.
+        원티드에서 이 회사를 찾지 못했어요. 지우고 다시 골라 주세요.
       </p>
     )}
     <ul className="max-w-sm divide-y divide-gray-100">
@@ -95,7 +92,7 @@ export const CurrentCompanyStatus = ({
               {STATUS_NAMES[item.status]}
             </span>
           </div>
-          {!isGone(company) && <Reason item={item} />}
+          {!isGoneRegistration(company) && <Reason item={item} />}
         </li>
       ))}
     </ul>

@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 @DisplayName("회사 목록 API 의 조건 읽기 테스트")
 class CompanyProfileControllerTest {
     private val service = mockk<CompanyProfileReadService>()
-    private val mvc = MockMvcBuilders.standaloneSetup(CompanyProfileController(service)).build()
+    private val mvc = MockMvcBuilders.standaloneSetup(CompanyProfileController(service, mockk())).build()
 
     private fun expectFilter(filter: CompanyListFilter) = verify { service.findPage(null, 0, 20, filter) }
 

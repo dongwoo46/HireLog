@@ -67,6 +67,15 @@ class LookupCertificateTest(unittest.TestCase):
 
         self.assertEqual(_payload_of(found)["evidence"], ["DISTRICT"])
 
+    def test_서비스_이름으로_없으면_국민연금_사업장_이름으로_찾는다(self):
+        workplace = {"name": "(주)가나(일용)", "address": "서울특별시 강남구 선릉로"}
+
+        found = self.lookup(name="라마", NPS={"workplace": workplace})
+
+        self.assertIsNotNone(found.payload)
+        searched = [call.args[0] for call in self.client.find_by_name.call_args_list]
+        self.assertEqual(searched, ["라마", "가나"])
+
     def test_이름과_시군구가_같으면_확인서를_저장한다(self):
         found = self.lookup()
 

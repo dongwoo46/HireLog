@@ -4,7 +4,7 @@ import com.hirelog.api.common.config.security.AuthenticatedMember
 import com.hirelog.api.common.config.security.CurrentUser
 import com.hirelog.api.company.application.PensionWorkplaceSearchService
 import com.hirelog.api.company.application.PensionWorkplaceSearchView
-import com.hirelog.api.relation.application.jobpreference.ChosenWorkplace
+import com.hirelog.api.company.domain.ChosenWorkplace
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyChoice
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyService
 import com.hirelog.api.relation.application.jobpreference.CurrentCompanyView

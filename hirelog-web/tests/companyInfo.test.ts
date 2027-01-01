@@ -6,12 +6,14 @@ import {
   financeKind,
   formatMonth,
   formatWon,
+  isGoneRegistration,
   metricLabelWithYear,
   metricOrigin,
   metricValue,
   sourceEmptyMessage,
   ventureNote,
   venturePeriod,
+  wantedWaitingMessage,
 } from "../src/utils/companyInfo.ts";
 
 test("원 단위 금액을 억과 만으로 읽기 쉽게 바꾼다", () => {
@@ -22,6 +24,30 @@ test("원 단위 금액을 억과 만으로 읽기 쉽게 바꾼다", () => {
   assert.equal(formatWon(2000000000000), "2조원");
   assert.equal(formatWon(-150000000), "-1억 5,000만원");
   assert.equal(formatWon(0), "0원");
+});
+
+const unfound = {
+  name: null,
+  formerName: null,
+  sources: [{ source: "WANTED", status: "NO_MATCH" }],
+} as const;
+
+test("원티드에서 사라져 아무것도 못 모은 등록만 다시 고르라고 알린다", () => {
+  const gone = { ...unfound, sources: [...unfound.sources] };
+
+  assert.equal(isGoneRegistration(gone), true);
+  // 프로필이 있는 회사는 원티드가 없어도 고른 그대로 둠
+  assert.equal(isGoneRegistration({ ...gone, companyProfileId: 3 }), false);
+  assert.equal(isGoneRegistration({ ...gone, address: "서울" }), false);
+});
+
+test("원티드를 아직 못 모은 회사만 기다리는 안내를 낸다", () => {
+  assert.match(wantedWaitingMessage("PENDING") ?? "", /수집 중/);
+  assert.match(wantedWaitingMessage("FAILED") ?? "", /다시 시도/);
+  assert.equal(wantedWaitingMessage("FETCHED"), null);
+  assert.equal(wantedWaitingMessage("NO_MATCH"), null);
+  // 웹이 API 보다 먼저 배포되면 값이 없음
+  assert.equal(wantedWaitingMessage(undefined), null);
 });
 
 test("홈페이지는 http(s) 주소만 링크로 만든다", () => {

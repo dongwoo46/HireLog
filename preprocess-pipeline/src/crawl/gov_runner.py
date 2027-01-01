@@ -13,6 +13,7 @@ import psycopg
 from crawl.database import read_dsn
 from crawl.gov_client import GovApiError, GovApiStoppedError, GovSchemaChangedError
 from crawl.gov_repository import (
+    SOURCE_CHOSEN,
     GovTarget,
     Lookup,
     fetch_gov_targets,
@@ -32,6 +33,8 @@ MAX_COMPANIES = 20
 _MAX_ALERT_ATTEMPTS = 3
 _MIN_LOOKUPS_TO_JUDGE = 10
 _MIN_SCHEMA_FAILURES = 3
+# 원티드 값과 안 맞아 거둘 때 남기는 이유. API 의 CompanyNoMatchReason 값
+_MISMATCHED = "NO_EVIDENCE"
 
 # 회사 한 곳의 값이 예상과 다를 때 나는 예외
 _BROKEN_COMPANY_ERRORS = (
@@ -208,6 +211,14 @@ class _Round:
 
     def _save(self, target: GovTarget, found: Lookup) -> None:
         code = self._source.code
+        for source in found.also_withdrawn:
+            withdraw_gov_data(self._dsn, target.profile_id, source, _MISMATCHED)
+        self._save_own(target, code, found)
+        # 마지막에 지움. 먼저 지우면 중간에 멈췄을 때 잘못 저장한 값을 다시 대조하지 못함
+        if found.rejects_chosen:
+            withdraw_gov_data(self._dsn, target.profile_id, SOURCE_CHOSEN, _MISMATCHED)
+
+    def _save_own(self, target: GovTarget, code: str, found: Lookup) -> None:
         if found.payload is not None:
             payloads = {code: found.payload, **found.derived}
             save_gov_data(self._dsn, target.profile_id, payloads)

@@ -89,6 +89,14 @@ class JobSummaryOpenSearchQuery(
                 Fields.POSTING_STATUS,
                 Fields.CLOSED_DATE,
             )
+
+        // 본문 일치 점수(BM25)보다 이름 일치가 위에 오는 크기
+        private const val NAME_MATCH_BOOST = 100f
+        private const val MAX_NAME_KEYWORD_LENGTH = 100
+        private val WILDCARD_SYMBOL = Regex("[*?\\\\]")
+        private val NAME_FIELDS =
+            listOf(Fields.BRAND_NAME, Fields.COMPANY_NAME, Fields.POSITION_NAME, Fields.BRAND_POSITION_NAME)
+
         private val SEARCH_FIELDS =
             listOf(
                 Fields.POSITION_NAME,
@@ -409,16 +417,50 @@ class JobSummaryOpenSearchQuery(
         return Query.of { q -> q.bool(builder.build()) }
     }
 
-    private fun buildKeywordQuery(keyword: String): Query =
+    private fun buildKeywordQuery(keyword: String): Query {
+        val text =
+            Query.of { q ->
+                q.multiMatch(
+                    MultiMatchQuery
+                        .Builder()
+                        .query(keyword)
+                        .fields(SEARCH_FIELDS)
+                        .type(TextQueryType.BestFields)
+                        .build(),
+                )
+            }
+        return Query.of { q -> q.bool { it.should(listOf(text) + buildNameContainsQueries(keyword)).minimumShouldMatch("1") } }
+    }
+
+    /**
+     * 회사명, 직무명의 일부 글자 일치. 형태소 분석으로는 낱말 가운데를 못 찾음
+     *
+     * 띄어쓰기를 뺀 검색어도 함께 비교. 색인된 keyword 를 그대로 써 재색인 없음
+     */
+    private fun buildNameContainsQueries(keyword: String): List<Query> {
+        val trimmed = keyword.trim()
+        // 긴 와일드카드는 OpenSearch 가 거절. 이름의 일부로 보기엔 긴 검색어는 본문 검색만
+        if (trimmed.length > MAX_NAME_KEYWORD_LENGTH) return emptyList()
+        return listOf(trimmed, trimmed.filterNot(Char::isWhitespace))
+            .distinct()
+            .flatMap { text ->
+                val pattern = "*${text.replace(WILDCARD_SYMBOL) { "\\" + it.value }}*"
+                NAME_FIELDS.map { field -> nameContains("$field.${Fields.KEYWORD_SUFFIX}", pattern) }
+            }
+    }
+
+    private fun nameContains(
+        field: String,
+        pattern: String,
+    ): Query =
         Query.of { q ->
-            q.multiMatch(
-                MultiMatchQuery
-                    .Builder()
-                    .query(keyword)
-                    .fields(SEARCH_FIELDS)
-                    .type(TextQueryType.BestFields)
-                    .build(),
-            )
+            q.wildcard {
+                it
+                    .field(field)
+                    .value(pattern)
+                    .caseInsensitive(true)
+                    .boost(NAME_MATCH_BOOST)
+            }
         }
 
     /**

@@ -34,6 +34,7 @@ data class CompanyMetricCondition(
     /** 평균 연봉, 없으면 추정 연봉과 견줌 */
     val minSalary: Long? = null,
 ) {
+    /** 공고를 회사 값으로 거를 때 사용. 회사 목록은 같은 조건을 색인 질의로 적용 */
     fun matches(company: CompanyBriefView): Boolean {
         val headcount = company.valueOf(CompanyMetricType.EMPLOYEES)
         val revenue = company.valueOf(CompanyMetricType.SALES)

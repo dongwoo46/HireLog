@@ -5,6 +5,7 @@ import type {
   CompanyProfileDetailView,
   CompanyProfileListView,
 } from "../types/company";
+import type { PensionWorkplace } from "../types/comparison";
 import type { PagedResult } from "../types/jobSummary";
 
 const PAGE_SIZE = 20;
@@ -28,6 +29,17 @@ export const companyService = {
 
   getIndustries: async (): Promise<string[]> => {
     const response = await apiClient.get("/company-profiles/industries");
+    return response.data;
+  },
+
+  addCompany: async (
+    wantedAddress?: string,
+    workplace?: PensionWorkplace,
+  ): Promise<{ id: number; visible: boolean }> => {
+    const response = await apiClient.post("/company-profiles", {
+      wantedAddress,
+      workplace,
+    });
     return response.data;
   },
 

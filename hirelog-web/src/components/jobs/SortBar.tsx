@@ -6,10 +6,12 @@ import {
 } from "../../types/recommendation";
 import {
   DEADLINE_SORT,
+  defaultSort,
   JOB_GROUPS,
   LATEST_SORT,
   RECOMMEND_LEVELS,
   RECOMMENDED_SORT,
+  RELEVANCE_SORT,
   toggled,
   usedSort,
   withJobGroup,
@@ -61,6 +63,9 @@ const Segment = ({ isSelected, onClick, children }: SegmentProps) => (
 /** 목록의 순서. 자주 쓰는 셋은 단추로 */
 export const SortBar = ({ req, onChange }: Props) => {
   const sort = usedSort(req);
+  const mainSorts = req.keyword
+    ? [{ value: RELEVANCE_SORT, label: "관련도순" }, ...MAIN_SORTS]
+    : MAIN_SORTS;
   return (
     <>
       <div
@@ -68,7 +73,7 @@ export const SortBar = ({ req, onChange }: Props) => {
         aria-label="정렬"
         className="flex rounded-xl border border-gray-200 bg-white p-0.5"
       >
-        {MAIN_SORTS.map(({ value, label }) => (
+        {mainSorts.map(({ value, label }) => (
           <Segment
             key={value}
             isSelected={sort === value}
@@ -84,7 +89,7 @@ export const SortBar = ({ req, onChange }: Props) => {
         options={OTHER_SORTS}
         value={OTHER_SORTS.find(({ value }) => value === sort)?.value}
         onChange={(sortBy) =>
-          onChange(withSort(req, sortBy ?? RECOMMENDED_SORT))
+          onChange(withSort(req, sortBy ?? defaultSort(req.keyword)))
         }
       />
     </>

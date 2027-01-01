@@ -15,6 +15,7 @@ data class CompanyProfileDetailView(
     val id: Long,
     val name: String,
     val wanted: CompanyInfoView?,
+    val wantedStatus: CompanySourceStatus,
     val pension: CompanySourceView<CompanyPensionView>,
     val corporation: CompanySourceView<CompanyCorporationView>,
     val disclosure: CompanySourceView<CompanyDisclosureView>,

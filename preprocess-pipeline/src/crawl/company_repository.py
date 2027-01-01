@@ -41,6 +41,15 @@ WITH posted AS (
     SELECT DISTINCT current_company_external_id AS external_id
       FROM member_job_preference
      WHERE current_company_external_id IS NOT NULL AND current_company_workplace IS NULL
+     UNION
+    -- 회사 목록에서 추가한 회사(CompanyAddJdbcAdapter)
+    SELECT added.external_id
+      FROM company_profile added
+      JOIN company_source_data chosen ON chosen.company_profile_id = added.id
+     WHERE added.platform = 'WANTED' AND (chosen.source = 'CHOSEN'
+            -- 주소만으로 추가한 회사. 공고 회사의 실패 행은 순서를 앞당기지 않게 제외
+            OR (chosen.source = 'WANTED'
+                AND added.external_id NOT IN (SELECT external_id FROM posted WHERE external_id IS NOT NULL)))
 ), wanted AS (
     SELECT external_id, COALESCE(posted.name, '') AS name, posted.latest_id,
            registered.external_id IS NOT NULL AS is_registered

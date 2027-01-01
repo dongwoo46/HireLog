@@ -57,6 +57,7 @@ class CompanyDisclosureReaderTest {
                         LocalDateTime.of(2026, 12, 27, 1, 0),
                     ),
                 ),
+                "WANTED",
             ),
         )!!
 

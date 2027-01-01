@@ -2,7 +2,7 @@
 #
 # 정부 출처에서 읽을 회사를 고르고 출처마다 따로 저장
 
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from crawl.company_repository import (
     EXCLUDED_COMPANY_IDS_SQL,
@@ -11,7 +11,7 @@ from crawl.company_repository import (
     save_source_data,
 )
 from crawl.database import connect
-from crawl.nps_match import with_former_name
+from crawl.nps_match import with_former_name, with_workplace_name
 
 SOURCE_NPS = "NPS"
 # 국민연금 값으로 계산한 추정값
@@ -61,9 +61,10 @@ SELECT profile.id, profile.name, mine.former_name,
          WHERE collected.company_profile_id = profile.id AND collected.status = 'FETCHED'),
        COALESCE(own.status = 'NO_MATCH', FALSE)
   FROM company_profile profile
-  JOIN company_source_data basis
+  -- 원티드와 고른 사업장을 함께 가진 회사가 두 줄이 되지 않게 DISTINCT
+  JOIN (SELECT DISTINCT company_profile_id FROM company_source_data
+         WHERE source = ANY(%s) AND status = 'FETCHED') basis
     ON basis.company_profile_id = profile.id
-   AND basis.source = ANY(%s) AND basis.status = 'FETCHED'
   LEFT JOIN company_source_data own
     ON own.company_profile_id = profile.id AND own.source = %s
   LEFT JOIN current_company mine ON mine.profile_id = profile.id
@@ -125,6 +126,16 @@ class Lookup(NamedTuple):
     derived: Dict[str, Dict[str, Any]] = {}
     # 앞서 저장한 값이 다른 회사의 것으로 드러나 지움. reason 과 함께 씀
     withdrawn: bool = False
+    # 이번 조회로 다른 회사의 것으로 드러난 값으로 모은 다른 출처
+    also_withdrawn: Tuple[str, ...] = ()
+    # 회원이 고른 사업장이 원티드와 안 맞음
+    rejects_chosen: bool = False
+
+
+def names_to_search(target: GovTarget) -> List[str]:
+    """국민연금 다음 출처가 찾을 이름"""
+    workplace = target.payloads.get(SOURCE_NPS, {}).get("workplace") or {}
+    return with_workplace_name(target.name, workplace.get("name"))
 
 
 def seed_chosen_companies(dsn: str) -> None:
@@ -135,7 +146,7 @@ def seed_chosen_companies(dsn: str) -> None:
 
 def fetch_gov_targets(dsn: str, source: str, basis: str, limit: int) -> List[GovTarget]:
     """아직 읽지 않은 회사 먼저, 실패한 회사는 뒤로."""
-    # 원티드 값을 대조하는 출처는 고른 사업장도 읽음. 한 회사는 둘 중 하나만 가짐
+    # 원티드 값을 대조하는 출처는 고른 사업장도 읽음. 목록에서 추가한 회사는 둘 다 가짐
     bases = [basis, SOURCE_CHOSEN] if basis == SOURCE_WANTED else [basis]
     with connect(dsn) as connection:
         rows = connection.execute(

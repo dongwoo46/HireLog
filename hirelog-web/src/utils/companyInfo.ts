@@ -1,9 +1,11 @@
 import type { CompanyMetricType, CompanyMetricView } from "../types/jobSummary";
 import type {
+  CompanySourceStatus,
   CompanySourceView,
   CompanyVentureCertificateView,
   CompanyVentureView,
 } from "../types/company";
+import type { CurrentCompanyView } from "../types/comparison";
 
 const JO = 1_000_000_000_000;
 const EOK = 100_000_000;
@@ -135,6 +137,28 @@ export function sourceEmptyMessage(
     NO_MATCH_MESSAGES[source][reason ?? ""] ??
     "같은 회사인지 확인하지 못했어요."
   );
+}
+
+/** 원티드에서 사라져 아무것도 못 모은 등록. 다른 출처도 찾지 않으므로 다시 골라야 함 */
+export const isGoneRegistration = ({
+  companyProfileId,
+  address,
+  sources,
+}: Pick<CurrentCompanyView, "companyProfileId" | "address" | "sources">) =>
+  !companyProfileId &&
+  !address &&
+  sources.some((s) => s.source === "WANTED" && s.status === "NO_MATCH") &&
+  !sources.some((s) => s.status === "FETCHED");
+
+/** 원티드 값을 아직 못 모은 회사의 안내. 기다릴 것이 없으면 null */
+export function wantedWaitingMessage(
+  status?: CompanySourceStatus,
+): string | null {
+  if (status === "PENDING")
+    return "원티드 정보를 수집 중이에요. 매시 정각에 모아요.";
+  if (status === "FAILED")
+    return "원티드를 읽지 못했어요. 나중에 다시 시도해요.";
+  return null;
 }
 
 /** 벤처 확인을 어느 명단에서 무엇으로 찾았는지 */
